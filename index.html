@@ -801,8 +801,8 @@ body.labMode #switchMode{color:var(--gold)}
 <dialog id="about" aria-labelledby="aboutHeading">
 <div class="dialogTop"><h2 id="aboutHeading">使い方</h2><button id="close" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
 <p>「鐘を撞く」か鐘の絵を押すと、撞木が振り下ろされます。鐘や撞木の設定は次の一打から反映されます。再生中でも続けて撞けます。</p>
-<p>寺院を選ぶと「鐘を撞く」の隣に比較ボタンが現れます。「実録音」で現地の音を再生し、「鐘を撞く」で試奏に切り替えます。映像は別タブで開きます。参考映像は同じ寺の別の鐘や復元鐘の場合があります。</p>
-<p>「録音を選ぶ」またはフォルダーのボタンで手元の録音も聴けます。ファイルは端末の中だけで再生し、WAVには含めません。</p>
+<p>録音や映像がある寺院では「鐘を撞く」の隣に比較ボタンが現れます。「実録音」で現地の音を再生し、「鐘を撞く」で試奏に切り替えます。映像は別タブで開きます。参考映像は同じ寺の別の鐘や復元鐘の場合があります。</p>
+<p>寺院名の横にフォルダーのボタンがある場合は、手元の録音とも聴き比べられます。ファイルは端末の中だけで再生し、WAVには含めません。</p>
 <p>サイコロで一つずつ設定を変えられます。鐘の金色の点を上下に、人の姿を左右にドラッグできます。厚みを調整すると断面が現れます。</p>
 <p>寺院の設定は公開資料と推定によるものです。録音の再生と映像の閲覧にはインターネット接続が必要です。</p>
 <details class="expand"><summary>録音の出典</summary>
@@ -3481,18 +3481,19 @@ function setReferenceVolume(a){
 }
 function refreshReference(){
  const original=originals[templeIndex],video=videoSources[templeIndex];
+ const relatedVideo=[3,5,8].includes(templeIndex);
  const canPlay=!!customURL||!!original&&!failedSource;
  const linked=!canPlay&&(video||original);
- refButton.hidden=templeIndex<0||!!linked;
- refLink.hidden=templeIndex<0||!linked;
- $('chooseRef').hidden=templeIndex<0||!canPlay&&!linked;
+ refButton.hidden=!canPlay;
+ refLink.hidden=!linked;
+ $('chooseRef').hidden=!original&&(!video||relatedVideo);
  $('forgetRef').hidden=!customURL;
- refButton.textContent=reference?'■ 録音を停止':customURL?'▶ 手元の録音':canPlay?'▶ 実録音':'録音を選ぶ';
+ refButton.textContent=reference?'■ 録音を停止':customURL?'▶ 手元の録音':'▶ 実録音';
  refButton.setAttribute('aria-pressed',!!reference);
- refButton.title=reference?'録音を停止':customURL?'選んだ音声ファイルを再生':original?'現地の録音を再生':'端末にある録音を選んで聴き比べる';
+ refButton.title=reference?'録音を停止':customURL?'選んだ音声ファイルを再生':'現地の録音を再生';
  if(linked){
    refLink.href=original?original[1]:'https://www.youtube.com/watch?v='+video;
-   refLink.textContent=video?([3,5,8].includes(templeIndex)?'参考映像 ↗':'実録映像 ↗'):'録音元 ↗';
+   refLink.textContent=video?(relatedVideo?'参考映像 ↗':'実録映像 ↗'):'録音元 ↗';
    refLink.title=video?'YouTubeで開く':'録音元で聴く';
  }
 }
@@ -3513,7 +3514,7 @@ function forgetReference(){
 function audition(){
  if(reference){endReference();message('');return}
  const original=originals[templeIndex];
- if(!customURL&&!original){refFile.click();return}
+ if(!customURL&&(!original||failedSource))return;
  stop();
  const a=reference=new Audio();
  const failed=()=>{
