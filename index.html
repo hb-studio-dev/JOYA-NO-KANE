@@ -243,6 +243,15 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #moment{flex:1;min-width:30px}
 #momentVal{min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
 #strike[data-exchange]{font-size:clamp(13px,1.8vw,17px)}
+#wavDialog{max-width:min(448px,92vw);padding:clamp(16px,5vw,26px)}
+#wavDialog .note{margin:16px 0 0;line-height:1.75}
+#wavSummary{margin:7px 0 18px;font-size:14px}
+.wavChoice{width:100%;text-align:left;justify-content:space-between;gap:16px;white-space:normal;background:#172831;border:1px solid #354b56;border-radius:10px;padding:14px 16px}
+.wavChoice+.wavChoice{margin-top:10px}
+.wavChoice:hover,.wavChoice:focus-visible{background:#22323a;border-color:var(--gold2)}
+.wavChoice strong{color:var(--bright);font-size:16px;font-weight:600}
+.wavChoice small{display:block;margin-top:4px;color:#c1cfd4;font-size:13px;line-height:1.7}
+.wavChoice svg{color:var(--gold)}
 </style></head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -260,7 +269,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <header><div class="top">
 <h1><svg class="mark" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55"><circle cx="22" cy="22" r="20.4"/><path d="M6 28c14-1 5-18 16-18s2 17 16 18M10 31h24M14 27c6-3 2-13 8-13s2 10 8 13M22 6v4"/><circle cx="22" cy="23" r="1.8" fill="currentColor"/></svg>梵鐘<small>BONSHŌ</small></h1>
 <div class="vol"><button id="mute" class="mute" aria-label="消音" title="消音"><svg class="ico"><use href="#volumeIcon"/></svg></button><input id="volume" type="range" min="0" max="100" value="55" aria-label="再生音量"><output id="level" for="volume">55%</output></div>
-<div class="topTools"><button id="save" class="ghost" title="今の設定で一打分を保存"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>WAV保存</span></button>
+<div class="topTools"><button id="save" class="ghost" title="次の一打に含める音を選んで保存" aria-haspopup="dialog" aria-controls="wavDialog"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>WAV保存</span></button>
 <button id="info" aria-label="音の仕組みと使い方" title="音の仕組みと使い方"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.5" stroke-width="2.1"/></svg></button></div>
 </div></header>
 <main>
@@ -345,6 +354,22 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 </section>
 </section>
 </main>
+<dialog id="wavDialog" aria-labelledby="wavHeading" aria-describedby="wavSummary">
+ <div class="dialogTop">
+   <h2 id="wavHeading">WAV保存</h2>
+   <button id="wavClose" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+ </div>
+ <p id="wavSummary"></p>
+ <button class="wavChoice" id="wavFull" aria-labelledby="fullName" aria-describedby="fullDetails">
+   <span><strong id="fullName">落下物の音も含める</strong><small id="fullDetails">鐘と撞木の音に、破損したときの割れる音や破片の衝突音も加えます。</small></span>
+   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+ </button>
+ <button class="wavChoice" id="wavBell" aria-labelledby="bellName" aria-describedby="bellDetails">
+   <span><strong id="bellName">鐘本体のみ</strong><small id="bellDetails">鐘の振動と内部の空気の共鳴を残し、撞木の音や破断音、破片の衝突音を除きます。</small></span>
+   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+ </button>
+ <p class="note">どちらにも境内の反響が入ります。保存しても損傷は進みません。<br>ステレオ　48 kHz　16 bit</p>
+</dialog>
 <dialog id="about" aria-labelledby="aboutHeading">
 <div class="dialogTop"><h2 id="aboutHeading">梵鐘の音をつくる</h2><button id="close" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
 <p>「鐘を撞く」か鐘の絵を押すと、撞木が振り下ろされます。鐘や撞木の設定は次の一打から反映されます。再生中でも続けて撞けます。</p>
@@ -366,11 +391,12 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <p>打点、角度、紐の長さ、聴く位置を変えても損傷は残ります。鐘の形状・材質を変えると鐘を、撞木の寸法・質量・材質を変えると撞木を新しくします。「損傷を戻す」は両方を復元します。WAV保存は次の一打の予測で、損傷を進めません。</p>
 <h3>響きと聴く位置</h3>
 <p>各振動の強さは接触力の時間変化、打点での変位、表面から放射される音の干渉から求めます。減衰は材料・支持部の損失と空気中への放射から推定します。高さごとの内径から空気の通り道を32区間に分割し、軸方向の共鳴を最大6つ求めます。内壁の動きと音圧を連成させ、開口や損傷部からの放射と損失を計算します。空洞の横方向の共鳴や多重散乱は省略しています。グラフは水平方向の放射に、静止時の直接音と初期反射を加えた近似です。</p>
-<p>人を左右にドラッグして聴く距離を調整できます。身長170 cm、耳の高さ157 cm、鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れ、距離減衰、地面や壁での反射と残響を計算します。AudioWorklet対応時は再生中も聴く位置を移せます。</p>
+<p>人を左右にドラッグして聴く距離を調整できます。身長170 cm、耳の高さ157 cm、鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れや、地面と壁からの反射、残響を計算します。AudioWorklet対応時は再生中も聴く位置を移せます。</p>
+<p>鐘の音は遠くでも音量差が小さくなるように補正しています。離れるほど直接音の割合が下がり、反響が目立ちます。木や鐘の割れる音と破片の衝突音は補正せず、離れるほど小さくなり、高音も弱まります。</p>
 <p class="note" id="detailValues"></p>
 <p class="note">実測音の再現や構造設計を保証するものではありません。極端な寸法では誤差が増えます。出力は48 kHz、部分音は約20.6 kHzまで、接触は最長80 ms、再生と書き出しは一打につき最長5分です。強い一打は全体の音量を先に下げ、過大なピークは左右連動のリミッターで抑えます。小さな音量からお試しください。</p>
 
-<h3>保存</h3><p>WAV保存で現在の一打をステレオ、48 kHz、16 bit で書き出せます。上部の音量は試聴用です。保存しても損傷は進みません。</p>
+<h3>保存</h3><p>「WAV保存」で「鐘本体のみ」か「落下物の音も含める」を選ぶと、次の一打をステレオ、48 kHz、16 bit で書き出します。どちらにも聴く位置と反響が反映されます。上部の音量は試聴用です。保存しても損傷は進みません。</p>
 <p><a href="./index.html" download="bonsho.html" id="offline">オフライン用HTMLを保存</a></p>
 <div id="sources"><div class="note">参考資料</div>
 <a href="https://pubmed.ncbi.nlm.nih.gov/22352524/" target="_blank" rel="noreferrer">韓国鐘の空洞共鳴と音響伝達</a>
@@ -1648,7 +1674,7 @@ function eventAudio(events,world,scene=null){
      const ref=Math.hypot(d+o.x,(channel===snap?o.y:o.ground)-EAR_LEVEL);
      const range=Math.max(.25,Math.hypot(d+hit.x,-hit.y-EAR_LEVEL));
      time=Math.max(0,time+(range-ref)/C0);
-     energy*=sq(ref/range);
+     energy*=sq(fragmentLevel(range)/fragmentLevel(ref));
    }
    fragmentSound(channel,a.mat,time,hit.rise,energy*fraction,true);
    if(b)fragmentSound(channel,b.mat,time,hit.rise,energy*(1-fraction),true);
@@ -1657,9 +1683,6 @@ function eventAudio(events,world,scene=null){
 }
 
 const GAIN=.02;
-function startTone(p,b,c,dry,parts){
- for(const q of b.list)addMode(parts,dry,c,q.freq,-q.transfer*c.impulse,q.life,q.phase);
-}
 function duration(b,c){
  if(!c.impulse)return 2;
  let end=0;
@@ -1710,23 +1733,32 @@ function inspect(p){
 // The ground and the side façades are image sources. Only later, scattered
 // energy enters the feedback network. Its decay belongs to the courtyard.
 const walls=[{offset:7,reflection:.72},{offset:11,reflection:.60}];
+// Listening compensation is fixed by geometry, never by the audio envelope.
+// Keep a soft level slope around the original reference position (3 m).
+const listeningLevel=r=>.54*(3/Math.max(.75,r))**.07;
+// Small sources get no listening compensation. Approximate the extra
+// loss across the paving with a gradual roll-off beyond one courtyard.
+const fragmentLevel=r=>1.55/(Math.max(1.2,r)*Math.hypot(1,r/(walls[0].offset+walls[1].offset)));
+const airFilter=(rate,d,fragment=false)=>1-Math.exp(-TAU*18500/(rate*(1+(fragment ? .115 : .019)*d)));
+
 class Courtyard{
- constructor(rate,curve,arm,height,distance){
+ constructor(rate,curve,arm,height,distance,fragment=false){
+   this.fragment=fragment;
    this.rate=rate;this.curve=curve;this.arm=arm;this.height=height;
    this.distance=this.target=distance;
    this.ring=new Float32Array(2**Math.ceil(Math.log2(rate*.5)));
    this.mask=this.ring.length-1;this.index=0;
-   this.a=new Float64Array(12);this.b=new Float64Array(12);
-   this.old=new Float64Array(12);this.end=new Float64Array(12);
+   this.a=new Float64Array(13);this.b=new Float64Array(13);
+   this.old=new Float64Array(13);this.end=new Float64Array(13);
    this.fade=1;this.previous=distance;
    this.lpL=0;this.lpR=0;
-   this.echo=[.0311,.0427,.0539,.0683].map(t=>new Float32Array(Math.round(rate*t)));
+   this.echo=[.0311,.0427,.0539,.0683,.0177,.0229].map(t=>new Float32Array(Math.round(rate*t)));
    // Each return loses energy to both façades and the open sky. Derive
    // the feedback per delay from the mean flight between reflections.
    const flight=(walls[0].offset+walls[1].offset)/343;
    const retention=Math.sqrt(walls[0].reflection*walls[1].reflection*(1-.25));
    this.feedback=this.echo.map(r=>Math.pow(retention,r.length/(rate*flight)));
-   this.pos=new Uint32Array(4);this.lows=new Float64Array(4);
+   this.pos=new Uint32Array(this.echo.length);this.lows=new Float64Array(2);
  }
  paths(time,d,p){
    const ang=swingAt(this.curve,time-d/343);
@@ -1736,16 +1768,27 @@ class Courtyard{
    
    const k=this.rate/343;
    p[0]=direct*k;p[1]=ground*k;
-   p[2]=1.55/Math.max(.25,direct);
-   p[3]=.39*1.55/ground;
+   // Split the available power between early paths and the late field.
+   // All paths from a collision share the small-source falloff.
+   const level=this.fragment?fragmentLevel(direct):listeningLevel(direct);
+   const dl=Math.hypot(direct,2*walls[0].offset),dr=Math.hypot(direct,2*walls[1].offset);
+   const breadth=walls[0].offset+walls[1].offset;
+   const diffuse=.85*direct/(direct+.65*breadth);
+   const groundRatio=.26*direct/ground;
+   const sideL=.62*direct/dl,sideR=.62*direct/dr;
+   const norm=1+sq(groundRatio)+sq(sideL)*(sq(walls[0].reflection-.06)+sq(.06))
+     +sq(sideR)*(sq(walls[1].reflection+.06)+sq(.06));
+   const front=level*Math.sqrt((1-diffuse)/norm);
+   p[2]=front;
+   p[3]=front*groundRatio;
    for(let j=0;j<2;j++){
-     const ear=(j-.5)*.175;
-     const left=Math.hypot(direct,2*walls[0].offset+ear),right=Math.hypot(direct,2*walls[1].offset-ear);
-     const i=4+j*4;
-     p[i]=left*k;p[i+1]=right*k;
-     p[i+2]=(walls[0].reflection-.12*j)*1.55/left;
-     p[i+3]=(walls[1].reflection+.12*j)*1.55/right;
+     const ear=(j-.5)*.175,i=4+j*4;
+     p[i]=Math.hypot(direct,2*walls[0].offset+ear)*k;
+     p[i+1]=Math.hypot(direct,2*walls[1].offset-ear)*k;
+     p[i+2]=front*(walls[0].reflection-.12*j)*sideL;
+     p[i+3]=front*(walls[1].reflection+.12*j)*sideR;
    }
+   p[12]=level*Math.sqrt(diffuse);
  }
  tap(n,delay){
    const u=n-delay,j=Math.floor(u),frac=u-j;
@@ -1759,7 +1802,8 @@ class Courtyard{
    const t1=time+count/this.rate;
    this.paths(time,this.distance,a);this.paths(t1,this.distance,b);
    if(this.fade<1){this.paths(time,this.previous,old);this.paths(t1,this.previous,end)}
-   const cutoff=1-Math.exp(-TAU*18500/(this.rate*(1+.028*this.distance)));
+   const targetFilter=airFilter(this.rate,this.distance,this.fragment);
+   const lastFilter=this.fade<1?airFilter(this.rate,this.previous,this.fragment):targetFilter;
    for(let k=0;k<count;k++){
      const i=base+k,n=this.index++,f=k/count;
      this.ring[n&this.mask]=input?input[i]:0;
@@ -1768,25 +1812,34 @@ class Courtyard{
      // modulates pitch; dragging the distance slider never scrubs the audio.
      for(let j=0;j<(this.fade<1?2:1);j++){
        const u=j?old:a,v=j?end:b,mix=j?1-this.fade:this.fade,F=1-f;
-       const direct=this.tap(n,F*u[0]+f*v[0])*(F*u[2]+f*v[2]);
+       const incident=this.tap(n,F*u[0]+f*v[0]);
+       const direct=incident*(F*u[2]+f*v[2]);
        const ground=this.tap(n,F*u[1]+f*v[1])*(F*u[3]+f*v[3]);
-       const first=this.tap(n,F*u[4]+f*v[4])*u[6]+this.tap(n,F*u[5]+f*v[5])*u[7];
-       const second=this.tap(n,F*u[8]+f*v[8])*u[10]+this.tap(n,F*u[9]+f*v[9])*u[11];
+       const first=this.tap(n,F*u[4]+f*v[4])*(F*u[6]+f*v[6])+this.tap(n,F*u[5]+f*v[5])*(F*u[7]+f*v[7]);
+       const second=this.tap(n,F*u[8]+f*v[8])*(F*u[10]+f*v[10])+this.tap(n,F*u[9]+f*v[9])*(F*u[11]+f*v[11]);
        l+=mix*(direct+ground+first);
        r+=mix*(direct+ground+second);
-       scatter+=mix*(first+second)*.46;
+       scatter+=mix*incident*(F*u[12]+f*v[12]);
      }
+     const cutoff=lastFilter+this.fade*(targetFilter-lastFilter);
      if(this.fade<1)this.fade=Math.min(1,this.fade+1/(this.rate*.043));
-     let sum=0;
-     for(let j=0;j<4;j++){
-       lows[j]+=.52*(echo[j][pos[j]]-lows[j]);sum+=lows[j];
+     // Two delayed trains of scattered reflections. The all-pass sections
+     // spread an arrival into weaker returns without colouring sustained modes.
+     const m=echo[0][pos[0]],s=echo[1][pos[1]];
+     echo[0][pos[0]]=echo[1][pos[1]]=scatter;
+     let mid=m,side=s;
+     for(let j=2;j<echo.length;j+=2){
+       const nextM=echo[j][pos[j]]-feedback[j]*mid;
+       const nextS=echo[j+1][pos[j+1]]-feedback[j+1]*side;
+       echo[j][pos[j]]=mid+feedback[j]*nextM;
+       echo[j+1][pos[j+1]]=side+feedback[j+1]*nextS;
+       mid=nextM;side=nextS;
      }
-     for(let j=0;j<4;j++){
-       echo[j][pos[j]]=feedback[j]*(lows[j]-.5*sum)+(j%2?-1:1)*scatter;
-       if(++pos[j]===echo[j].length)pos[j]=0;
-     }
-     this.lpL+=cutoff*(l+.57*(lows[0]+lows[1]-lows[3])-this.lpL);
-     this.lpR+=cutoff*(r+.57*(lows[2]+lows[3]-lows[0])-this.lpR);
+     for(let j=0;j<echo.length;j++)if(++pos[j]===echo[j].length)pos[j]=0;
+     lows[0]+=.63*(mid-lows[0]);lows[1]+=.63*(side-lows[1]);
+     const common=.8*lows[0],width=.6*lows[1];
+     this.lpL+=cutoff*(l+common+width-this.lpL);
+     this.lpR+=cutoff*(r+common-width-this.lpR);
      left[i]=(add?left[i]:0)+this.lpL;
      right[i]=(add?right[i]:0)+this.lpR;
    }
@@ -1831,7 +1884,7 @@ class SoundField{
    const {curve,arm,height,distance,origin}=scene;
    this.main=new Courtyard(rate,curve,arm,height,distance);
    if(origin){
-     const fixed=h=>new Courtyard(rate,new Float32Array(2),0,h,distance+origin.x);
+     const fixed=h=>new Courtyard(rate,new Float32Array(2),0,h,distance+origin.x,true);
      this.snap=fixed(origin.y);this.floor=fixed(origin.ground);
      this.dx=origin.x;
    }
@@ -1877,31 +1930,32 @@ class PeakGuard{
    }
  }
 }
-function strikeGain(scene,dry,fx){
- // Leave quiet strikes alone. Reserve room for near-field and reflected
- // pressure with a single linear gain throughout a loud strike.
- const direct=(x,y)=>1.55/Math.max(.25,Math.hypot(x,y-EAR_LEVEL))+.61/Math.hypot(x,y+EAR_LEVEL)+.19;
- const bell=direct(scene.distance,scene.height),o=scene.origin;
- const snap=o?direct(scene.distance+o.x,o.y):0;
- const floor=o?direct(scene.distance+o.x,o.ground):0;
+function strikeGain(dry,fx){
+ // Keep the same safety margin as the listener moves. Do not normalize
+ // the mix after propagation, which would lift distant collisions back up.
  let peak=0;
  for(let i=0;i<dry.length;i++){
-   const extra=fx?snap*Math.abs(fx[0][i])+floor*Math.abs(fx[1][i]):0;
-   peak=Math.max(peak,bell*Math.abs(dry[i])+extra);
+   const extra=fx?Math.abs(fx[0][i])+Math.abs(fx[1][i]):0;
+   peak=Math.max(peak,.89*Math.abs(dry[i])+extra);
  }
  return Math.min(GAIN,.80/Math.max(.001,peak));
 }
 
-function* render(p,live=false,body=null){
+function* render(p,live=false,body=null,bellOnly=false){
  p=forStrike(p);
  const {b,c,before,events,world}=strikeSolution(p,body),n=Math.ceil(duration(b,c)*SR);
  const {bell,timber}=motionCurves(b,c,n/SR);
- const origin=events.length?{x:before.hitRadius+(c.snap?before.wood.span*.5:0),y:events[0].height,ground:0}:null;
+ const origin=(!bellOnly&&events.length)?{x:before.hitRadius+(c.snap?before.wood.span*.5:0),y:events[0].height,ground:0}:null;
  const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,origin};
  const space=live?null:new SoundField(SR,scene),guard=live?null:new PeakGuard(SR);
  const parts=[],dry=new Float32Array(BLOCK);
- startTone(p,b,c,dry,parts);
- if(c.snap){
+ // Solo after solving the coupled impact. Keep damage, the force history,
+ // cavity modes and moving acoustic paths, but omit the timber radiators.
+ for(const q of b.list){
+   if(bellOnly&&q.wood)continue;
+   addMode(parts,dry,c,q.freq,-q.transfer*c.impulse,q.life,q.phase);
+ }
+ if(c.snap&&!bellOnly){
    // The unbroken rod is audible for the portion preceding separation.
    // Crossfade at the unloading time, before the two new resonators ring.
    const n0=Math.min(BLOCK,Math.ceil(c.snap.t*SR));
@@ -1915,8 +1969,8 @@ function* render(p,live=false,body=null){
    const len=Math.min(n-base,BLOCK);
    if(base)dry.fill(0);
    runModes(parts,dry,base);
-   const fx=base?null:eventAudio(events,world,scene);
-   if(!base)gain=strikeGain(scene,dry,fx);
+   const fx=(base||bellOnly)?null:eventAudio(events,world,scene);
+   if(!base)gain=strikeGain(dry,fx);
    for(const channel of fx?[dry,...fx]:[dry]){
      for(let i=0;i<len;i++)channel[i]*=gain*Math.min(1,(n-1-base-i)/(SR*1.5));
    }
@@ -1934,9 +1988,9 @@ function* render(p,live=false,body=null){
 }
 
 
-function waveFile(p,progress){
+function waveFile(p,progress,bellOnly=false){
  let buf,dv;
- for(const {left,right,n,base} of render(p)){
+ for(const {left,right,n,base} of render(p,false,null,bellOnly)){
    if(!base){
      const bytes=4*n;buf=new ArrayBuffer(44+bytes);dv=new DataView(buf);
      const put=(off,str)=>{for(let i=0;i<str.length;i++)dv.setUint8(off+i,str.charCodeAt(i))};
@@ -2891,10 +2945,10 @@ function applyDent(s){
 // Estimate the listener's initial partial spectrum with the same direct,
 // ground and wall paths as playback. Excludes late reverberation and motion.
 function spectrumAtEar(p,b,d){
- const paths=new Float64Array(12);
+ const paths=new Float64Array(13);
  const field=new Courtyard(SR,new Float32Array(2),b.sourceArm,b.sourceHeight,p.distance);
  field.paths(0,p.distance,paths);
- const a=1-Math.exp(-TAU*18500/(SR*(1+.028*p.distance)));
+ const a=airFilter(SR,p.distance);
  const entries=d.spectrum.map(q=>{
    const r=TAU*q.freq/SR;
    let energy=0;
@@ -3035,7 +3089,7 @@ function engineWorker(){
  self.onmessage=({data})=>{
    if(data.inspect){postMessage(inspect(data.inspect));return}
    if(data.export){
-     const buffer=waveFile(data.export,progress=>postMessage({progress}));
+     const buffer=waveFile(data.export,progress=>postMessage({progress}),data.bellOnly);
      postMessage({buffer},[buffer]);return;
    }
    if(data.start)stream=render(data.start,data.live,data.body);
@@ -3045,17 +3099,17 @@ function engineWorker(){
  const url=URL.createObjectURL(new Blob([$('dsp').textContent,impl],{type:'text/javascript'}));
  try{return new Worker(url)}catch{return null}finally{URL.revokeObjectURL(url)}
 }
-function exportAudio(p,show){
+function exportAudio(p,show,bellOnly){
  return new Promise((resolve,reject)=>{
    const worker=engineWorker();
-   const fallback=()=>setTimeout(()=>{try{resolve(waveFile(p,show))}catch(e){reject(e)}},20);
+   const fallback=()=>setTimeout(()=>{try{resolve(waveFile(p,show,bellOnly))}catch(e){reject(e)}},20);
    if(!worker){fallback();return}
    worker.onmessage=({data})=>{
      if(data.buffer){worker.terminate();resolve(data.buffer)}
      else show(data.progress);
    };
    worker.onerror=e=>{e.preventDefault();worker.terminate();fallback()};
-   worker.postMessage({export:p});
+   worker.postMessage({export:p,bellOnly});
  })
 }
 function chunkPlayer(p,live,first,fail){
@@ -3394,24 +3448,36 @@ $('scene').onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault(
 $('stop').onclick=stop;
 $('reset').onclick=()=>{current={...defaults};stop();update()};
 $('info').onclick=()=>$('about').showModal();$('close').onclick=()=>$('about').close();
-$('about').addEventListener('click',e=>{if(e.target===$('about')){let r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});
+for(const dialog of [$('about'),$('wavDialog')])dialog.addEventListener('click',e=>{
+ if(e.target!==dialog)return;
+ const r=dialog.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+});
 window.addEventListener('keydown',e=>{
- if($('about').open||e.defaultPrevented)return;
+ if($('about').open||$('wavDialog').open||e.defaultPrevented)return;
  if(e.key==='Escape')stop();
  if(e.code==='Space'&&!e.target.closest('input,button,summary,a,[role="button"]')){e.preventDefault();if(!e.repeat)play()}
 });
-$('save').onclick=async()=>{
+$('save').onclick=()=>{
+ $('wavSummary').textContent='聴く距離 '+current.distance.toFixed(1)+' m で、次の一打を保存します。';
+ $('wavDialog').showModal();
+};
+$('wavClose').onclick=()=>$('wavDialog').close();
+$('wavFull').onclick=()=>saveWav(false);
+$('wavBell').onclick=()=>saveWav(true);
+async function saveWav(bellOnly){
+ $('wavDialog').close();
  const btn=$('save'),txt=btn.querySelector('span'),p={...current};
  btn.disabled=true;txt.textContent='作成中…';
  try{
-   const wav=await exportAudio(p,percent=>{txt.textContent=percent+'%'});
+   const wav=await exportAudio(p,percent=>{txt.textContent=percent+'%'},bellOnly);
    const file=new Blob([wav],{type:'audio/wav'});
    const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;
-   a.download=`bonsho-${materialName(p)}-${shapeName(p)}-${p.diameter}cm-${p.angle}deg-${p.hit}pct-${p.distance}m.wav`;
+   a.download=`bonsho-${materialName(p)}-${shapeName(p)}-${p.diameter}cm-${p.angle}deg-${p.hit}pct-${p.distance}m-${bellOnly?"bell":"full"}.wav`;
    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  }catch(e){message('WAVを保存できませんでした。',4200);console.error(e)}
  finally{txt.textContent='WAV保存';btn.disabled=false}
-};
+}
 function pin(){
  const stuck=innerWidth<=600&&innerHeight<530&&$('transportSpace').getBoundingClientRect().bottom<0;
  document.body.classList.toggle('pinned',stuck);
