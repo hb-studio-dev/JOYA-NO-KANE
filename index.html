@@ -67,6 +67,8 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 .sectionView strong{font-size:14px}
 #mixBar{display:flex;height:10px;border-radius:4px;overflow:hidden;margin:11px 0 18px;background:#263339}
 #mixBar i{height:100%}
+#material #alloyNote{margin:4px 0 13px}
+#alloyLink{color:var(--gold);white-space:nowrap;text-underline-offset:3px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
 .pane .note{margin:12px 0 0;line-height:1.65;font-size:13px;color:#aabcc4}
 #recipeParams .tune+.tune{margin-top:clamp(4px,1.25vh,12px)}
@@ -663,6 +665,7 @@ body.labMode #switchMode{color:var(--gold)}
 <div id="material" class="pane" hidden>
  <div class="caption">材質プリセット<span class="tag" id="metalTag"></span></div>
  <div class="options metals" role="group" aria-label="鐘の材質" id="metals"></div>
+ <p id="alloyNote" class="note" hidden><span id="alloyDetail"></span> <a id="alloyLink" target="_blank" rel="noopener noreferrer">参考資料 ↗</a></p>
  <div class="value"><span class="caption">元素の配合率</span><small id="sum">合計 100%</small></div>
  <div id="mixBar" aria-hidden="true"></div><div id="recipeParams"></div>
  <p class="note">質量の割合です。動かした成分を優先し、残りを自動調整します。</p>
@@ -680,10 +683,10 @@ body.labMode #switchMode{color:var(--gold)}
 </div>
 </div>
 <details class="expand examples"><summary>変形や破損を試す</summary><div class="experiments">
-  <button id="uniform">均一な和鐘</button><button id="soft">薄いスズ</button><button id="brittle">薄い鋳鉄</button><button id="splinter">スギの撞木</button>
+  <button id="uniform">均一な和鐘</button><button id="soft">薄いスズ</button><button id="brittle">薄い鋳鉄</button><button id="splinter">細長いスギ</button>
   <button id="snapWood">撞木の折損</button>
  </div>
- <p class="note">「薄い鋳鉄」で破片の衝突、「スギの撞木」で木口の割れ、「撞木の折損」で中央から折れる様子を試せます。選ぶと損傷履歴がリセットされます。</p>
+ <p class="note">「薄い鋳鉄」で破片の衝突、「細長いスギ」で木口の割れ、「撞木の折損」で中央から折れる様子を試せます。選ぶと損傷履歴がリセットされます。</p>
 </details>
 <section class="group physics" aria-label="計算結果">
  <div class="groupHead"><h2 id="nextLabel">次の一打</h2><span id="calcState">解析中…</span></div>
@@ -746,6 +749,8 @@ body.labMode #switchMode{color:var(--gold)}
   <p>円周方向2〜6次の最低振動を第1〜5部分音の候補としています。対に分かれた振動は周波数と減衰時間を平均し、周波数差の逆数をうなりの周期とします。実録音では別の振動が強くなるため、特に高次の対応は不確かです。</p>
   <p>共通式は知恩院・方広寺・妙心寺・観世音寺・法隆寺西院・新薬師寺・平等院・石山寺・建長寺・円覚寺の10口から推定しました。周波数には縁厚と口径の比、音圧には口径を使って計算と資料のずれを回帰し、外れ値の影響を抑えています。極端な形状ではこの補正を弱めます。録音や寺名を発音計算には渡しません。</p>
   <p>「予測」はその鐘の音を使わず、寸法と質量の記載を断面に反映します。測定誤差が不明なため重みは仮定です。知恩院・方広寺は3口の概算範囲を緩い制約とし、知恩院では70 tの記載も低い重みで考慮しました。断面の端の組合せから外れても誤記とは断定できません。</p>
+  <p>配合率は質量比です。東大寺は原料の記録から推定し、ほかの鐘は類例または一般的な配合を仮定しています。鋳造時の損失、偏析や微量元素を含む実物の分析値は未確認です。材質タブから根拠を確認できます。</p>
+  <p>配合から密度、ポアソン比、強度、靱性などを求めます。「個別調整」では配合を固定し、断面と実効ヤング率、内部損失を再推定しました。配合スライダーではヤング率と内部損失の推定値に合金モデルの相対変化を反映します。材質ボタンを押すと選んだ材料の標準値に切り替わります。</p>
   <p>「個別調整」は寸法・質量の差と部分音のずれを同時に抑えた断面の候補です。損失や厚みのむらも推定します。増上寺と永観堂では各1打のピーク、減衰、打撃直後の音量、音色の推移から、内部粘性や聴く方向を含む候補を比較しました。東大寺は公表された撞木を使い、文献の測定値と比較しました。個別調整後の一致は未知の鐘に対する予測精度を表しません。</p>
   <p>「実測値から微調整」は現在の鐘を起点に最大4回の反復で、測定値との残差と変更量を同時に抑えます。数値を入れた金属の質量や周波数に強制的に合わせる処理はありません。60 dB減衰を空にすると内部損失は固定します。候補を反映した後も各スライダーを調整できます。</p>
   <p>ハワイ平等院では2録音から、周波数と減衰を共有して振幅と位相を録音ごとに変える減衰正弦波を同時に当てはめました。共通の断面・物性を求め、別の録音者の2本で検証しています。受音点の高さは鏡像法で地面反射と直接音の行路差に、むらの向きは円周方向の振動の励起と打点の局所厚に影響します。</p>
@@ -817,7 +822,8 @@ body.labMode #switchMode{color:var(--gold)}
 <h3>変形と破断</h3>
 <p>接触面の圧力と曲げ荷重に応じて、木のつぶれや鐘の永久変形を求めます。座屈は打点近くを浅いアーチとみなして、押し込むと荷重が下がり始める点から推定します。亀裂は応力拡大係数と破壊靱性、または引き伸ばされた割合で判定し、変形に使えるエネルギーから進展量を求めます。亀裂が局所的な破片を囲む長さに達すると、その部分が脱落します。</p>
 <p>損傷後の断面を円周方向に平均し、厚さや剛性、欠けた部分の質量と空洞の開口を更新して再び振動を解きます。一打の接触力を変形後の振動に投影して余韻を合成します。数値の矢印は打撃前と打撃後の予測です。亀裂の細かな枝や破片の輪郭は模式図です。三次元の非線形破壊解析は省略しています。</p>
-<p>木口の圧縮と繊維方向の割れも同じ衝突の中で計算します。繊維に直角な引張強さから割れ始める荷重を推定し、割れを進める仕事が先端の一部を切り離す量に達すると木片が落ちます。残った長さ、質量、変形と割れによる剛性の低下から撞木の縦振動を求め直します。</p>
+<p>木口の押し込みのうち、衝突後に戻る分と残るつぶれを分けます。木の圧縮強さとヤング率から回復できるひずみを、接触時間と木を伝わる波の速さから圧縮を受ける長さを推定します。前回までのつぶれを超えた分だけが残ります。打撃の間に回復が完了すると仮定し、長期間の疲労や乾燥割れは扱いません。</p>
+<p>鐘の傾き、木口の中心からのずれ、接触面の広がりから繊維を押し広げる力を見積もります。木の繊維に直交する引張強さを超えると、割れを開く仕事に応じて亀裂が進みます。先端の一部を切り離す長さに達すると木片が落ちます。「細長いスギ」は木部32 kg、長さ3.5 m、振り上げ75°の例です。残った長さ、質量、変形と割れによる剛性の低下から撞木の縦振動を求め直します。</p>
 <p>撞木の一次曲げ振動から中央の応力を求め、曲げ強さと破断に必要なエネルギーの両方を超えると二つに折れます。両側の木はそれぞれ元の紐に残り、独立して揺れます。吊り紐は切れないものとします。「撞木の折損」は曲げ強さを6 MPaと仮定した実験用の設定です。「交換して撞く」で同じ設定の新品を使えます。</p>
 <p>亀裂が進んだときの解放音と、落ちた破片が石の地面で跳ねる音も合成します。破片の数は割れに要する仕事から推定し、一度の欠落で最大4個とします。破片を円、折れた撞木を両端の丸い棒に近似し、平面上で重力、回転、反発と摩擦を計算します。衝突時はその位置に金色の輪が現れます。音は相対速度・質量・材質を使って衝突で失うエネルギーから求め、両方の破片の振動を合成します。</p>
 <p>破片の運動は一打につき3.35秒、1秒あたり960回計算します。小さな接触や連続する接触音を間引き、一打で最大64回の衝突音を扱います。地面の破片は直前の計算終了位置に最大8個残ります。短い間隔で続けて撞く場合も前の破片は静止したものとします。拡大図の¼速再生は映像のみです。地面の硬さ、反発係数、音に変わる割合は仮定です。</p>
@@ -832,6 +838,8 @@ body.labMode #switchMode{color:var(--gold)}
 <h3>保存</h3><p>「WAV保存」で「鐘本体のみ」か「落下物の音も含める」を選ぶと、次の一打をステレオ、48 kHz、16 bit で書き出します。どちらにも聴く位置と反響が反映されます。上部の音量は試聴用です。保存しても損傷は進みません。</p>
 </div><p><a href="./index.html" download="bonsho.html" id="offline">オフライン用HTMLを保存</a></p>
 <div class="labOnly" id="sources"><div class="note">参考資料</div>
+<a href="https://research.fs.usda.gov/treesearch/37427" target="_blank" rel="noreferrer">米国森林局　木材の力学的性質</a>
+<a href="https://www.sciencedirect.com/science/article/pii/S092150930101721X" target="_blank" rel="noreferrer">木材の繊維に直交する引張力による割裂の研究</a>
 <a href="https://pubmed.ncbi.nlm.nih.gov/22352524/" target="_blank" rel="noreferrer">韓国鐘の空洞共鳴と音響伝達</a>
 <a href="https://www.jstage.jst.go.jp/article/jasj/53/3/53_KJ00003053938/_article/-char/ja/" target="_blank" rel="noreferrer">大熊恒靖「梵鐘の音の減衰時間に関する時代的変遷」表1</a>
 <a href="https://www.kptc.jp/mtc/wp-content/uploads/2010_07-8_013-014.pdf" target="_blank" rel="noreferrer">梵鐘の音色と原料の配合</a>
@@ -953,38 +961,58 @@ function contactPatch(p,z,R,b){
  const at=localShell(p,main).groove&&near<R?edge:main;
  return {z:at,spot:localShell(p,at),samples,rimHit:true,fraction:limit(area/(full||1),.04,1)};
 }
-// Approximate transverse splitting of a round timber loaded at its end.
-// A diametral strip carries the transverse component of the contact force.
-// Work spent opening the split pays for two fracture faces plus friction.
+// The axial impact compresses the end grain. Splitting needs tension
+// across it. Resolve the local normal, the couple F*offset carried over
+// one diameter, and the outward pressure on each half of the contact.
+// For a Hertz disk the centroid of a half-disk of pressure is 3a/8.
+// This is a reduced model, not a crack solver for a particular species.
 function splitLaw(p,b){
- const {wood:w}=b,D=2*w.radius,L=p.span/100;
+ const {wood:w,flex}=b,D=2*w.radius,L=p.span/100;
  const depth=Math.min(.13*D,w.zone);
- const gc=limit(p.cleave*1e6*.000075,40,1500);
- const load=PI*D*depth*.5*p.cleave*1e6/.45;
+ const strength=p.cleave*1e6;
+ // Triangular cohesive traction, with an assumed final opening of
+ // 0.15 mm. Use only the opening component of work for crack growth.
+ const gc=limit(.5*strength*.00015,40,1500);
+ const baseLoad=.5*PI*D*depth*strength*Math.sqrt(b.area);
  const maxLoss=.48*L;
- let split=w.split,work=0,start=null;
+ let split=w.split,work=0,start=null,side=0;
  return {
-   capacity(){
+   capacity(radius){
      if(w.lost>=maxLoss-1e-9)return Infinity;
-     return load*Math.sqrt(b.area)*(1-.85*split/w.zone);
+     const lateral=Math.hypot(flex.normal,flex.offset/D,.375*radius/b.hitRadius);
+     side=lateral/Math.hypot(1,lateral);
+     return side>0?baseLoad*(1-.85*split/w.zone)/side:Infinity;
    },
-   flow(x,f,t){
+   flow(x,f,t,available){
      if(x<=0)return;
+     const openingWork=Math.min(x*f*sq(side),Math.max(0,available));
+     const da=Math.min(w.zone-split,openingWork/(gc*D));
+     if(da<=0)return;
      start??=t;
-     const da=Math.min(w.zone-split,x*f*.22/(gc*D));
      split+=da;work+=gc*D*da;
    },
    failed:()=>split>=w.zone*.9999,
-   finish(crush){
+   finish(shortening,seconds){
      const broken=this.failed();
      const lost=broken?Math.min(maxLoss-w.lost,w.zone*.24):0;
-     const set=Math.min(.2*L,w.crush+crush);
+     // The compliant contact branch dissipates work during one pulse.
+     // Its full travel is not permanent timber loss. Approximate the
+     // loaded length by the distance reached in half a pulse, limited
+     // by the shaft. Below the longitudinal proof strain the delayed
+     // indentation recovers after separation, without a second impulse.
+     const loaded=Math.min(w.span,w.wave*seconds*.5);
+     const proof=p.hard*1e6/(p.woodE*1e9);
+     // Reloading traverses the seated end. Only excess beyond the
+     // previous envelope leaves additional set. Keep real cracks.
+     const set=limit(shortening-proof*loaded,w.crush,.2*L);
+     const crush=set-w.crush;
      const wear={crush:broken?Math.max(0,set-lost):set,split:broken?0:split,lost:w.lost+lost,chips:w.chips+Number(broken)};
-     const changed=broken||set-w.crush>1e-8||split>w.split;
-     return {woodNext:changed?wear:null,woodWork:work,woodStart:start,woodAdded:split-w.split,woodBroken:broken,lost};
+     const changed=broken||crush>1e-8||split>w.split;
+     return {woodNext:changed?wear:null,woodWork:work,woodStart:start,woodAdded:split-w.split,woodBroken:broken,lost,crush,shortening};
    }
  };
 }
+
 
 const defaults={...shapeOf('classic',110),height:150,wall:92,bodyRatio:34.25,roofRatio:43,viscNS:0,azimuth:0,micHeight:1.57,castAngle:0,lipScale:110,belly:0,uneven:1,...recipe('bronze'),angle:32,mass:32,hardware:0,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[],wear:cleanWood(),rubble:[]};
 const toRad=d=>PI*d/180;
@@ -1053,8 +1081,11 @@ function thicknessAt(p,t){
  return p.wall*((.325+.07*t)*(1+offset*(1-lip))+.605*lip)*(1+.01*p.belly*bulge);
 }
 
+function nominalAlloy(p){
+ return alloy({...p,strength:null,elastic:null,tough:null,lossPPM:null});
+}
 function estimates(p){
- const m=alloy({...p,strength:null,elastic:null,tough:null,lossPPM:null});
+ const m=nominalAlloy(p);
  return {...p,lossPPM:Math.round(1e6*m.loss),tough:Math.max(1,Math.round(m.tough)),strength:Math.round(m.strength),elastic:+m.E.toFixed(1)};
 }
 Object.assign(defaults,estimates(defaults));
@@ -1743,7 +1774,7 @@ function flexure(p,b,requested){
  const alpha=(.016+.09*damage)*omega;
  const freq=omega/TAU;
  const transfer=1.2*omega*(2*r*L)*drive/(4*PI*modalMass)*Math.min(.25,sq(omega*L/C0)/70);
- return {drive,omega,modalMass,stressScale,cost,strength,
+ return {normal,offset,drive,omega,modalMass,stressScale,cost,strength,
     mode:{freq,alpha,life:Math.log(1000)/alpha,wood:true,flex:true,invMass,transfer,phase:0}};
 }
 
@@ -1874,7 +1905,7 @@ function describe(p){
 }
 // Integrate contact at 192 kHz. The timber and the suspended body translate,
 // while each modal velocity feeds back into the indentation at the contact.
-// Elastic Hertz loading, with irreversible flow at a local pressure limit
+// Elastic Hertz loading, with dissipative flow at a local pressure limit
 // or the shell's plastic bending load, followed by an energy-limited tear.
 function contact(p,b){
  const dt=1/(4*SR),{wood,m,list,thick}=b;
@@ -1901,7 +1932,7 @@ function contact(p,b){
      snap={t,energy:available,cost:flex.cost,x,velocity};
    }
  }
- let approach=b.v,overlap=0,opening=0,dent=0,crush=0,work=0,impulse=0,force=0;
+ let approach=b.v,overlap=0,opening=0,dent=0,shortening=0,work=0,impulse=0,force=0;
  let impulses=[],previous=0,contactEnd=0;
  const clippingDepth=Math.min(.8*b.hitRadius,wood.span);
  for(let i=0;b.v>0&&!law.failed()&&!split.failed()&&i<.08/dt;i++){
@@ -1909,28 +1940,32 @@ function contact(p,b){
    const free=overlap-opening+.5*dt*approach;
    const compliance=.25*dt*dt*total;
    let f=0;
-   if(free>dent+crush){
+   if(free>dent+shortening){
      const bend=law.capacity(dent);
      const pressure=Math.min(woodPressure,metalPressure)*PI*R*b.area;
-     const splitLoad=split.capacity();
-     const cap=Math.min(bend,splitLoad,pressure*(free+wood.crush)/(1+pressure*compliance));
-     let elastic=free-dent-crush;
+     // Limit the bearing area to the remaining face. As the patch
+     // spreads, the outward component of normal pressure changes.
+     const radius=Math.min(wood.radius,Math.sqrt(R*free));
+     const splitLoad=split.capacity(radius);
+     const faceLoad=Math.min(woodPressure,metalPressure)*PI*sq(wood.radius)*b.area;
+     const cap=Math.min(bend,splitLoad,faceLoad,pressure*free/(1+pressure*compliance));
+     let elastic=free-dent-shortening;
      for(let step=0;step<4;step++){
        const u=compliance*k*Math.sqrt(elastic);
-       elastic=(free-dent-crush+.5*u*elastic)/(1+1.5*u);
+       elastic=(free-dent-shortening+.5*u*elastic)/(1+1.5*u);
      }
      f=k*elastic**1.5;
      if(f>cap&&cap>0){
        f=cap;
-       const flow=Math.max(0,free-compliance*f-(f/k)**(2/3)-dent-crush);
+       const flow=Math.max(0,free-compliance*f-(f/k)**(2/3)-dent-shortening);
        if(cap===bend){
          if(law.fracturing&&flow>0)crackStart??=i*dt;
          const delta=law.flow(flow,f,dent);
          dent+=delta;opening+=flow-delta;
        }else if(cap===splitLoad){
-         split.flow(flow,f,i*dt);opening+=flow;
+         split.flow(flow,f,i*dt,b.energy-work);opening+=flow;
        }else if(metalPressure<woodPressure)dent+=flow;
-       else crush+=flow;
+       else shortening+=flow;
        work+=flow*f;
      }
    }
@@ -1951,7 +1986,7 @@ function contact(p,b){
      checkBend(fq.z,fq.u,(i+1)*dt);
      if(snap)break;
    }
-   if(dent+crush>clippingDepth||overlap<opening+dent+crush&&previous>overlap&&approach<0&&i>2)break;
+   if(dent+shortening>clippingDepth||overlap<opening+dent+shortening&&previous>overlap&&approach<0&&i>2)break;
  }
  // A short pulse can end before the first maximum of bending strain.
  if(fq&&!snap&&contactEnd){
@@ -1959,13 +1994,13 @@ function contact(p,b){
    const decay=Math.exp(-a*flex.mode.alpha/fq.w);
    checkBend((fq.z*Math.cos(a)+fq.u*Math.sin(a))*decay,0,impulses.length*dt+a/fq.w);
  }
- const timber=split.finish(crush);
+ const timber=split.finish(shortening,contactEnd*dt);
  if(snap){
    timber.woodNext={...(timber.woodNext||p.wear),snapped:true};
    work+=snap.cost;
  }
- const exceeded=dent+crush>clippingDepth||impulses.length>=.08/dt-1;
- return {...law.finish(dent),...timber,snap,maxStress,crackStart,impulse,impulses,returnSpeed:impulse/wood.mass-b.v,force,dent,crush,work,seconds:contactEnd*dt,exceeded};
+ const exceeded=dent+shortening>clippingDepth||impulses.length>=.08/dt-1;
+ return {...law.finish(dent),...timber,snap,maxStress,crackStart,impulse,impulses,returnSpeed:impulse/wood.mass-b.v,force,dent,work,seconds:contactEnd*dt,exceeded};
 }
 // A short unloading pulse excites a local strip. Detached pieces are
 // represented by a free beam of equivalent volume and bending thickness.
@@ -2279,10 +2314,10 @@ function inspect(p){
    return {freq:q.freq,amplitude:Math.abs(q.transfer)*force,
      direct:q.transfer*force,scattered:(q.scatter||0)*force,delta:(q.scatterPhase??phase)-phase,life:q.life,n:q.n,wood:!!q.wood,air:!!q.air};
  }).sort((a,b)=>b.amplitude-a.amplitude);
- const {force,seconds,crush,dent,work,exceeded}=c;
+ const {force,seconds,crush,shortening,dent,work,exceeded}=c;
  const collisions=world?.hits.filter(q=>q.kind==='pair')||[];
  const landing=world?.hits.find(q=>q.kind==='floor'&&q.t>c.seconds);
- return {before,events,collisions,landing,fragments:world?.bodies.filter(q=>q.t>0).length||0,maxStress:c.maxStress,snap:c.snap,body:b,mark:c.mark,critical:c.critical,woodAdded:c.woodAdded,woodBroken:c.woodBroken,woodWork:c.woodWork,added:c.added,fractureWork:c.fractureWork,changed:c.changed,f:b.f,decay:b.decay,split:b.split,spectrum,force,seconds,crush,dent,work,exceeded,time:duration(b,c)};
+ return {before,events,collisions,landing,fragments:world?.bodies.filter(q=>q.t>0).length||0,maxStress:c.maxStress,snap:c.snap,body:b,mark:c.mark,critical:c.critical,woodAdded:c.woodAdded,woodBroken:c.woodBroken,woodWork:c.woodWork,added:c.added,fractureWork:c.fractureWork,changed:c.changed,f:b.f,decay:b.decay,split:b.split,spectrum,force,seconds,crush,shortening,dent,work,exceeded,time:duration(b,c)};
 }
 
 // Both AudioWorklet and WAV use these same moving paths. A facing listener
@@ -3276,11 +3311,19 @@ function balance(p,key,value){
 function woodName(p){
  return choices.wood.find(k=>ranges.woodParams.every(([x])=>p[x]===woods[k][x]))||'custom';
 }
+// A small change to composition must not suddenly discard an inferred
+// modulus and loss. Keep the relative calibration across slider steps.
+// An explicit material preset instead starts from the nominal alloy.
+function editMixture(p,key,value){
+ const q=balance(p,key,value),a=nominalAlloy(p),b=nominalAlloy(q);
+ return {...estimates(q),elastic:limit(p.elastic*b.E/a.E,1,400),
+   lossPPM:limit(p.lossPPM*b.loss/a.loss,10,5000),dents:[],rubble:[]};
+}
 function withValue(p,key,value){
  if(key==='form')return {...p,...shapeOf(value,p.diameter),dents:[],rubble:[]};
  if(key==='metal')return estimates({...p,...recipe(value),dents:[],rubble:[]});
  if(key==='wood')return {...p,...woods[value],wear:cleanWood()};
- if(ids.includes(key))return estimates({...balance(p,key,value),dents:[],rubble:[]});
+ if(ids.includes(key))return editMixture(p,key,value);
  const cast=[...ranges.bodyParams,...ranges.metalParams].some(([k])=>key===k);
  const newLog=key==='span'||key==='mass'||key==='hardware'||ranges.woodParams.some(([k])=>key===k);
  return {...p,[key]:value,dents:cast?[]:p.dents,rubble:cast?[]:p.rubble,wear:newLog?cleanWood():p.wear};
@@ -3340,42 +3383,63 @@ const temples=[
 // Structure-only and acoustic inverse estimates. Never pass the identity
 // or the observations into the vibration or rendering routines.
 const physicalProfiles=[
- {"upper":235.3687,"middle":244.7102,"roofRatio":44.9721,"lipScale":115.1614,"belly":2.7622,"elastic":105.0,"bodyRatio":36.0867,"wall":290.0048},
- {"upper":228.8026,"middle":238.6913,"roofRatio":38.2185,"lipScale":99.977,"belly":-8.9321,"elastic":105.0,"bodyRatio":43.8814,"wall":231.9912},
- {"upper":235.98,"middle":245.64,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"elastic":105.0,"bodyRatio":30.0,"wall":270.0},
- {"upper":73.53,"middle":76.54,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"elastic":105.0,"bodyRatio":49.0505,"wall":53.0001},
- {"upper":73.701,"middle":76.718,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"elastic":105.0,"bodyRatio":34.0,"wall":60.0},
- {"upper":101.061,"middle":105.198,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"elastic":105.0,"bodyRatio":29.907,"wall":127.0004},
- {"upper":89.1765,"middle":92.827,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"elastic":105.0,"bodyRatio":34.0,"wall":64.0},
- {"upper":68.6565,"middle":71.467,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"elastic":105.0,"bodyRatio":34.0,"wall":91.0},
- {"upper":104.822,"middle":109.4273,"roofRatio":37.0719,"lipScale":94.2339,"belly":-9.4363,"elastic":105.0,"bodyRatio":34.5137,"wall":120.9727},
- {"upper":75.924,"middle":79.032,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"elastic":105.0,"bodyRatio":34.0,"wall":100.0},
- {"upper":109.0318,"middle":112.979,"roofRatio":50.0681,"lipScale":125.1627,"belly":9.1684,"elastic":105.0,"bodyRatio":29.4992,"wall":106.038},
- {"upper":121.752,"middle":126.736,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"elastic":105.0,"bodyRatio":34.0,"wall":148.0},
- {"upper":151.9706,"middle":158.4279,"roofRatio":48.9378,"lipScale":123.8189,"belly":11.4486,"elastic":105.0,"bodyRatio":41.7838,"wall":190.0282},
- {"upper":83.5975,"middle":87.0585,"roofRatio":42.0396,"lipScale":107.8487,"belly":-1.5634,"elastic":105.0,"bodyRatio":32.7438,"wall":83.2036}];
+ {"upper":235.3687,"middle":244.7102,"roofRatio":44.9721,"lipScale":115.1614,"belly":2.7622,"bodyRatio":36.0867,"wall":290.0048},
+ {"upper":228.8026,"middle":238.6913,"roofRatio":38.2185,"lipScale":99.977,"belly":-8.9321,"bodyRatio":43.8814,"wall":231.9912},
+ {"upper":235.98,"middle":245.64,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"bodyRatio":30.0,"wall":270.0},
+ {"upper":73.53,"middle":76.54,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"bodyRatio":49.0505,"wall":53.0001},
+ {"upper":73.701,"middle":76.718,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"bodyRatio":34.0,"wall":60.0},
+ {"upper":101.061,"middle":105.198,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"bodyRatio":29.907,"wall":127.0004},
+ {"upper":89.1765,"middle":92.827,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"bodyRatio":34.0,"wall":64.0},
+ {"upper":68.6565,"middle":71.467,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"bodyRatio":34.0,"wall":91.0},
+ {"upper":104.822,"middle":109.4273,"roofRatio":37.0719,"lipScale":94.2339,"belly":-9.4363,"bodyRatio":34.5137,"wall":120.9727},
+ {"upper":75.924,"middle":79.032,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"bodyRatio":34.0,"wall":100.0},
+ {"upper":109.0318,"middle":112.979,"roofRatio":50.0681,"lipScale":125.1627,"belly":9.1684,"bodyRatio":29.4992,"wall":106.038},
+ {"upper":121.752,"middle":126.736,"roofRatio":43.0,"lipScale":110.0,"belly":0.0,"bodyRatio":34.0,"wall":148.0},
+ {"upper":151.9706,"middle":158.4279,"roofRatio":48.9378,"lipScale":123.8189,"belly":11.4486,"bodyRatio":41.7838,"wall":190.0282},
+ {"upper":83.5975,"middle":87.0585,"roofRatio":42.0396,"lipScale":107.8487,"belly":-1.5634,"bodyRatio":32.7438,"wall":83.2036}];
 const inferred=[
- {"upper":226.9216,"middle":226.0062,"roofRatio":41.1603,"lipScale":47.0068,"belly":-11.1897,"elastic":89.6921,"bodyRatio":30.1587,"wall":289.9639,"uneven":15.57,"lossPPM":540},
- {"upper":236.5187,"middle":236.1072,"roofRatio":39.0914,"lipScale":143.1978,"belly":-28.1733,"elastic":104.2877,"bodyRatio":43.5916,"wall":232.021,"lossPPM":249.0855,"viscNS":0,"uneven":1.264},
- {"upper":226.8667,"middle":243.2777,"roofRatio":44.4444,"lipScale":139.8067,"belly":14.2694,"elastic":118.7241,"bodyRatio":30.1723,"wall":270.014,"lossPPM":421},
- {"upper":74.6281,"middle":81.6005,"roofRatio":43.3228,"lipScale":150.4423,"belly":-18.4023,"elastic":112.101,"bodyRatio":48.5647,"wall":53.1995,"uneven":27.6,"lossPPM":361},
- {"upper":70.6119,"middle":81.9605,"roofRatio":43.5239,"lipScale":96.7098,"belly":-2.8076,"elastic":103.6458,"bodyRatio":35.2034,"wall":59.9406,"uneven":10.25,"lossPPM":456},
- {"upper":99.887,"middle":107.7266,"roofRatio":43.5728,"lipScale":99.2772,"belly":2.8889,"elastic":102.8846,"bodyRatio":29.9542,"wall":126.987,"uneven":18.84,"lossPPM":352},
- {"upper":86.9628,"middle":86.8466,"roofRatio":41.8292,"lipScale":64.1801,"belly":-6.0999,"elastic":94.983,"bodyRatio":35.2594,"wall":63.868,"uneven":13.52,"lossPPM":446},
- {"upper":70.0225,"middle":70.0036,"roofRatio":42.1069,"lipScale":87.2427,"belly":2.8745,"elastic":97.5148,"bodyRatio":29.452,"wall":90.9324,"uneven":9.21,"lossPPM":397},
- {"upper":102.4776,"middle":109.3126,"roofRatio":36.9835,"lipScale":84.1195,"belly":1.9774,"elastic":108.1137,"bodyRatio":34.7028,"wall":120.9753,"lossPPM":230},
- {"upper":73.5232,"middle":83.6868,"roofRatio":43.9209,"lipScale":88.1996,"belly":-10.3783,"elastic":99.4976,"bodyRatio":33.7676,"wall":99.9523,"uneven":2.86,"lossPPM":289},
- {"upper":103.9263,"middle":107.679,"roofRatio":49.7211,"lipScale":161.0105,"belly":4.3844,"elastic":120.5651,"bodyRatio":29.6918,"wall":106.1195,"uneven":3.88,"lossPPM":779},
- {"upper":124.4164,"middle":125.2506,"roofRatio":42.8666,"lipScale":110.8775,"belly":0.4064,"elastic":103.7786,"bodyRatio":31.1037,"wall":147.983,"uneven":6.29,"lossPPM":501},
- {"upper":166.8755,"middle":165.9958,"roofRatio":85.9267,"lipScale":163.1041,"belly":-6.3568,"elastic":100.4169,"bodyRatio":41.4429,"wall":190.0967,"lossPPM":46,"viscNS":393,"uneven":2.48,"angle":29.6482,"mass":78.3132,"hit":18.1988,"azimuth":96},
- {"upper":81.7637,"middle":88.6473,"roofRatio":41.1598,"lipScale":119.4998,"belly":-10.7106,"elastic":110.2955,"bodyRatio":32.2589,"wall":90.1472,"lossPPM":93,"viscNS":224,"uneven":2.77,"angle":32.877,"mass":21.4911,"hit":29.0197,"azimuth":72}];
+ {"upper":227.06431,"middle":225.75909,"roofRatio":41.00142,"lipScale":47.26364,"belly":-11.54917,"elastic":90.29811,"bodyRatio":30.06054,"wall":289.9639,"uneven":15.57,"lossPPM":540.11551},
+ {"upper":236.14837,"middle":235.11564,"roofRatio":33.23012,"lipScale":140.72432,"belly":-30.66751,"elastic":108.22778,"bodyRatio":43.5916,"wall":232.021,"lossPPM":247.1842,"viscNS":0,"uneven":1.264},
+ {"upper":226.86021,"middle":243.30629,"roofRatio":44.442,"lipScale":139.9617,"belly":14.17254,"elastic":119.57894,"bodyRatio":30.1723,"wall":270.014,"lossPPM":420.20573},
+ {"upper":74.64195,"middle":81.58615,"roofRatio":43.3081,"lipScale":150.1844,"belly":-18.24498,"elastic":113.92134,"bodyRatio":48.5647,"wall":53.1995,"uneven":27.6,"lossPPM":362.00163},
+ {"upper":70.59733,"middle":81.98614,"roofRatio":43.53457,"lipScale":96.27272,"belly":-2.70176,"elastic":105.46581,"bodyRatio":35.25028,"wall":59.9406,"uneven":10.25,"lossPPM":457.36552},
+ {"upper":99.88685,"middle":107.69257,"roofRatio":43.58863,"lipScale":98.56478,"belly":3.27861,"elastic":104.53741,"bodyRatio":29.9542,"wall":126.987,"uneven":18.84,"lossPPM":354.35129},
+ {"upper":86.97975,"middle":86.78126,"roofRatio":41.79647,"lipScale":63.88503,"belly":-6.22285,"elastic":96.64007,"bodyRatio":35.26155,"wall":63.868,"uneven":13.52,"lossPPM":447.19303},
+ {"upper":70.02994,"middle":69.98933,"roofRatio":42.09065,"lipScale":87.14383,"belly":2.9035,"elastic":98.41042,"bodyRatio":29.44649,"wall":90.9324,"uneven":9.21,"lossPPM":397.24099},
+ {"upper":102.34452,"middle":109.13405,"roofRatio":34.43062,"lipScale":82.33244,"belly":0.86335,"elastic":109.8705,"bodyRatio":34.7028,"wall":120.9753,"lossPPM":231.02559},
+ {"upper":73.50926,"middle":83.7088,"roofRatio":43.95021,"lipScale":87.93241,"belly":-10.34544,"elastic":100.34522,"bodyRatio":33.81316,"wall":99.9523,"uneven":2.86,"lossPPM":289.5134},
+ {"upper":103.89839,"middle":107.7779,"roofRatio":50.13558,"lipScale":161.88151,"belly":3.94264,"elastic":122.56199,"bodyRatio":29.6918,"wall":106.1195,"uneven":3.88,"lossPPM":774.47574},
+ {"upper":124.41745,"middle":125.25723,"roofRatio":42.86969,"lipScale":110.95288,"belly":0.38438,"elastic":104.93747,"bodyRatio":31.0854,"wall":147.983,"uneven":6.29,"lossPPM":500.5906},
+ {"upper":167.12393,"middle":165.92595,"roofRatio":86.00618,"lipScale":163.05038,"belly":-6.36756,"elastic":100.75991,"bodyRatio":41.44441,"wall":190.0967,"lossPPM":45.79564,"viscNS":393,"uneven":2.48,"angle":29.6482,"mass":78.3132,"hit":18.1988,"azimuth":96},
+ {"upper":81.72851,"middle":88.66583,"roofRatio":40.99619,"lipScale":118.86019,"belly":-10.56578,"elastic":110.58483,"bodyRatio":32.35115,"wall":90.1472,"lossPPM":94.07502,"viscNS":224,"uneven":2.77,"angle":32.877,"mass":21.4911,"hit":29.0197,"azimuth":72}];
+// Ratios describe historical charges or explicitly labelled proxies.
+// A casting can lose metal or segregate. None is a bulk assay.
+const materialSources={
+ todaiji:{cu:958,sn:42,zn:0,kind:'史料推定',detail:'『東大寺要録』から推定した大鐘の原料比です。',link:'https://www.jstage.jst.go.jp/article/jasj/53/3/53_KJ00003053938/_pdf#page=4'},
+ early:{cu:950,sn:50,zn:0,kind:'参考配合',detail:'配合は未確認です。東大寺と興福寺の記録の平均を整数％に丸めました。',link:'https://www.jstage.jst.go.jp/article/jsmemag/87/790/87_KJ00004490145/_pdf/-char/ja#page=4'},
+ lowTin:{cu:900,sn:100,zn:0,kind:'仮の配合',detail:'配合は未確認です。一般的な青銅の例からスズが少ない側を採用しました。',link:'https://www.jstage.jst.go.jp/article/jinstmet1950a/14/12/14_12_22/_pdf/-char/ja#page=2'},
+ edo:{cu:870,sn:110,zn:20,kind:'参考配合',detail:'配合は未確認です。江戸時代の『釣鐘請負帳』3例からの推定値です。',link:'https://www.jstage.jst.go.jp/article/jasj/53/3/53_KJ00003053938/_pdf#page=4'},
+ modern:{cu:850,sn:150,zn:0,kind:'仮の配合',detail:'配合は未確認です。現代の梵鐘工房の配合例を使っています。',link:'https://www.kptc.jp/mtc/wp-content/uploads/2010_07-8_013-014.pdf#page=1'}
+};
+const sourceForBell={
+ '知恩院':'edo','東大寺':'todaiji','方広寺':'edo','妙心寺':'early','観世音寺':'early',
+ '法隆寺西院':'early','新薬師寺':'early','神護寺':'lowTin','平等院':'lowTin','石山寺':'lowTin',
+ '建長寺':'lowTin','円覚寺':'lowTin','増上寺':'edo','永観堂':'edo','ハワイ平等院':'modern'
+};
+function materialSource(r){return materialSources[sourceForBell[r.name]]}
+function castingStock(r){
+ const {cu,sn,zn}=materialSource(r);
+ return estimates({...defaults,cu,sn,zn});
+}
+
 function templeParams(r,useEstimate=true){
- if(r===temples[14])return useEstimate?{...sharedOahu}:{...defaults,diameter:118,height:152.4,wall:120,bodyRatio:35,middle:106,upper:101,angle:24,mass:34,hit:24,length:165,span:150};
+ const stock=castingStock(r);
+ if(r===temples[14])return useEstimate?{...stock,...sharedOahu}:{...stock,diameter:118,height:152.4,wall:120,bodyRatio:35,middle:106,upper:101,angle:24,mass:34,hit:24,length:165,span:150};
 
  const {D,H,h,T,upperWall}=r,height=+(H/.86).toFixed(1),diameter=D;
  const span=Math.round(D*1.28),mass=+(32*(D/110)**2).toFixed(1);
  const striker=r.name==='東大寺'?{...woods.zelkova,mass:180,hardware:20,span:448}:{mass,span};
- return {...defaults,...shapeOf('classic',diameter),upper:D*.855,middle:D*.89,height,hit:+(100*h/height).toFixed(2),
+ return {...stock,...shapeOf('classic',diameter),upper:D*.855,middle:D*.89,height,hit:+(100*h/height).toFixed(2),
     wall:T,uneven:9,bodyRatio:upperWall?Math.round(2000*upperWall/T)/20:34,
     ...striker,angle:32-14*limit((D-160)/80,0,1),length:Math.round(D*1.4),distance:3,...(useEstimate?inferred:physicalProfiles)[temples.indexOf(r)]};
 }
@@ -3393,7 +3457,7 @@ temples.push({name:'ハワイ平等院',city:'オアフ島',D:118,H:131.064,h:36
 partialLevels.push([40,37,21.5,18,13.5]);
 const fieldVideos=['3aMcrTGyrcQ','CYviPZKDQWQ','TCyzfx7Jcso'];
 
-const benchmarks={"12":{"raw":[87.5,213.5,15],"env":[[-13.5,-8.8,-7.1,-3.9,-2.0,-6.2,-11.1,-11.3,-2.6,-2.5,-8.3,-10.5,-3.8,-5.9,-17.0,-13.7,-3.1,-2.9,-9.3,-5.6,-3.4,-1.5,-7.2,-13.5,-9.3,-3.6,-5.7,-2.1,-4.3,-3.0,-5.7,-7.1,-7.5,-9.0,-8.5,-9.5,-1.6,-9.6,-12.1,-2.7,-5.5,-3.4,-11.1,-3.3,-3.8,-8.6,-6.6,-3.4,0.0,-3.2,-4.1,-6.1,-7.0,-2.9,-5.3,-6.6,-5.3,-3.8,-11.8,-3.1],[-22.2,-8.3,-1.4,-3.4,-2.6,-5.1,-18.6,-4.6,-2.2,-2.2,-1.6,-3.2,-5.4,-3.0,-12.9,-9.5,-4.1,-3.6,0.0,-4.3,-2.2,-7.0,-11.4,-17.3,-4.4,-6.6,-0.2,-2.5,-6.0,-6.3,-4.3,-8.2,-9.4,-2.5,-10.7,-1.8,-2.8,-12.1,-12.1,-1.1,-7.5,-6.7,-1.5,-6.8,-6.3,-5.2,-13.0,-22.7,-0.8,-3.6,-8.9,-4.1,-9.1,-5.0,-11.4,-7.1,-12.4,-2.3,-2.5,-11.3],[-25.4,-7.7,-9.4,-11.4,-1.1,-5.0,-13.0,-2.4,-3.5,-8.1,-8.0,-6.6,-6.5,0.0,-11.5,-11.4,-2.0,-11.9,-7.9,-8.2,-7.8,-3.0,-7.2,-15.0,-3.1,-8.9,-11.0,-2.9,-12.8,-18.0,-2.6,-12.3,-7.2,-4.7,-6.6,-5.0,-1.6,-14.1,-7.1,-2.1,-10.5,-5.8,-8.6,-6.2,-0.0,-9.3,-10.2,-0.4,-7.9,-8.9,-4.1,-4.2,-2.5,-2.6,-8.4,-3.6,-1.2,-13.3,-3.4,-6.1]],"rows":[[80.5,198.0,9.458,4.77,9.11,6.59],[85.75,247.25,11.299877602827198,3.76,4.83,5.36],[87.5,214.25,12.401210288297326,3.84,3.18,5.84]],"drops":[[[0.0,-7.8,-10.0,-8.6,-6.5],[0.0,-14.1,-27.2,-37.2,-41.9]],[[0.0,-4.4,-5.1,-10.3,-12.6],[0.0,-7.5,-18.4,-31.6,-40.4]],[[0.0,-3.0,-10.6,-6.6,-5.4],[0.0,-8.0,-21.3,-33.1,-42.7]]]},"13":{"raw":[134.75,313.25,1.2],"env":[[-22.0,-10.1,-6.9,-4.4,-12.3,-3.8,-5.1,-4.7,-8.2,-2.9,-6.6,-12.6,-6.3,-1.3,-2.9,-12.2,-3.8,-1.2,-6.7,-10.5,-2.6,-3.4,-5.4,-5.9,0.0,-3.7,-7.9,-5.0,-0.6,-7.2,-6.5,-1.2,-1.3,-8.4,-7.9,-3.1,-5.1,-6.5,-2.5,-0.5,-6.6,-9.8,-5.2,-4.8,-10.1,-2.2,-1.7,-3.3,-12.7,-4.3,-5.2,-8.7,-3.8,-1.5,-3.9,-13.9,-6.4,-2.1,-5.6,-10.7],[-16.4,-2.2,-2.0,-2.7,-5.4,-7.4,-5.3,-0.1,-3.3,-2.5,-7.0,-10.0,-1.1,-1.9,-4.6,-1.4,-13.5,-13.9,-0.2,-4.9,-1.3,-5.2,-9.5,-3.4,0.0,-9.1,-1.0,-15.5,-10.5,-1.7,-5.8,-2.6,-3.2,-11.1,-6.4,-1.8,-6.7,-2.8,-11.7,-7.9,-4.1,-5.2,-5.3,-2.2,-15.3,-14.0,-8.4,-6.9,-3.6,-7.5,-16.9,-7.9,-12.8,-8.6,-4.2,-10.6,-9.7,-13.8,-7.1,-4.7],[-24.3,-3.0,-6.7,-3.4,-2.4,-9.8,-6.3,0.0,-5.6,-6.6,-3.1,-7.1,-3.0,-3.7,-2.1,-10.1,-5.2,-3.4,-4.1,-5.5,-1.6,-6.9,-7.3,-1.8,-7.9,-7.3,-2.3,-7.9,-7.5,-0.8,-11.2,-5.0,-4.9,-7.5,-6.6,-2.3,-7.0,-7.2,-4.6,-5.4,-4.8,-5.6,-5.6,-5.2,-4.9,-2.7,-5.4,-6.1,-5.0,-2.5,-4.6,-1.5,-9.3,-6.7,-5.4,-3.1,-6.1,-0.6,-8.2,-4.9]],"rows":[[122.75,316.5,1.38,3.96,4.56,4.4],[117.75,297.25,1.2555897388801347,4.66,5.34,4.66],[134.75,313.25,1.3339716769020693,3.42,1.22,2.2]],"drops":[[[0.0,-0.9,-3.9,-6.4,-9.0],[0.0,-6.4,-24.3,-37.5,-47.6]],[[0.0,-3.1,-6.2,-10.4,-13.4],[0.0,-6.5,-16.2,-27.9,-35.6]],[[0.0,-1.1,-4.9,-6.7,-9.0],[0.0,-9.0,-23.5,-39.8,-50.2]]]}},limitsByTemple={"0":[18368.539467293354,44407.20325639433,47.96216646541367,61.959125697772706,91],"1":[21326.913498016616,35452.21410327208,42.71881684410113,53.35114315524119,88],"2":[19688.74646455456,35059.61181081793,43.93167117285595,57.40015334886559,88],"8":[2081.0051482718272,3691.1200068895973,97.09590699726544,121.80494935745742,90],"10":[1678.924845283586,3094.112004119409,83.53152847269135,108.94010525727387,87],"12":[5675.295169057024,13643.295530873589,71.94337952333446,94.87625836922574,88],"13":[599.7230540420849,2537.159032125209,98.96582716068598,155.66140079147328,87]};
+const benchmarks={"12":{"raw":[87.5,213.5,15],"env":[[-13.5,-8.8,-7.1,-3.9,-2.0,-6.2,-11.1,-11.3,-2.6,-2.5,-8.3,-10.5,-3.8,-5.9,-17.0,-13.7,-3.1,-2.9,-9.3,-5.6,-3.4,-1.5,-7.2,-13.5,-9.3,-3.6,-5.7,-2.1,-4.3,-3.0,-5.7,-7.1,-7.5,-9.0,-8.5,-9.5,-1.6,-9.6,-12.1,-2.7,-5.5,-3.4,-11.1,-3.3,-3.8,-8.6,-6.6,-3.4,0.0,-3.2,-4.1,-6.1,-7.0,-2.9,-5.3,-6.6,-5.3,-3.8,-11.8,-3.1],[-21.4,-8.9,-1.6,-3.8,-2.4,-5.5,-18.5,-4.6,-2.1,-2.5,-1.3,-3.4,-5.5,-3.3,-13.1,-9.5,-4.1,-3.4,0.0,-3.8,-2.6,-6.9,-11.8,-16.8,-4.4,-6.8,-0.2,-2.5,-5.9,-6.1,-4.2,-8.4,-9.2,-2.5,-10.0,-1.7,-3.1,-11.9,-12.1,-1.1,-7.3,-6.4,-1.4,-7.6,-5.7,-5.4,-14.0,-21.7,-0.8,-3.5,-9.3,-4.0,-9.4,-4.9,-11.7,-7.2,-12.2,-2.3,-2.4,-10.5],[-24.2,-8.2,-12.8,-11.4,-0.8,-4.9,-13.3,-2.7,-3.5,-8.5,-8.0,-6.8,-6.6,-0.3,-11.4,-11.9,-2.9,-12.2,-8.8,-9.1,-8.2,-3.2,-8.2,-14.0,-3.0,-10.9,-11.5,-3.5,-12.8,-18.2,-3.7,-12.4,-5.5,-5.7,-6.3,-4.0,-1.7,-14.5,-7.2,-3.4,-8.1,-4.8,-10.1,-6.8,0.0,-12.4,-16.5,-1.9,-6.9,-6.9,-3.5,-3.8,-2.2,-2.8,-12.7,-3.8,-2.8,-12.2,-2.7,-6.8]],"rows":[[80.5,198.0,9.458,4.77,9.11,6.59],[85.75,247.25,11.349339625466026,3.69,5.41,5.35],[87.5,213.75,12.46278019220803,4.02,3.19,5.52]],"drops":[[[0.0,-7.8,-10.0,-8.6,-6.5],[0.0,-14.1,-27.2,-37.2,-41.9]],[[0.0,-4.2,-4.8,-9.7,-11.8],[0.0,-7.0,-17.4,-29.8,-38.1]],[[0.0,-3.0,-10.6,-6.6,-5.4],[0.0,-8.0,-21.1,-32.9,-42.4]]]},"13":{"raw":[134.75,313.25,1.2],"env":[[-22.0,-10.1,-6.9,-4.4,-12.3,-3.8,-5.1,-4.7,-8.2,-2.9,-6.6,-12.6,-6.3,-1.3,-2.9,-12.2,-3.8,-1.2,-6.7,-10.5,-2.6,-3.4,-5.4,-5.9,0.0,-3.7,-7.9,-5.0,-0.6,-7.2,-6.5,-1.2,-1.3,-8.4,-7.9,-3.1,-5.1,-6.5,-2.5,-0.5,-6.6,-9.8,-5.2,-4.8,-10.1,-2.2,-1.7,-3.3,-12.7,-4.3,-5.2,-8.7,-3.8,-1.5,-3.9,-13.9,-6.4,-2.1,-5.6,-10.7],[-19.8,-2.3,-2.2,-3.7,-4.3,-8.1,-5.0,0.0,-5.4,-2.3,-4.6,-10.3,-1.5,-2.3,-5.0,-2.5,-5.5,-14.5,-0.6,-4.5,-4.2,-2.0,-9.1,-3.9,-0.1,-10.8,-2.4,-5.5,-12.2,-2.3,-4.8,-5.6,-1.4,-11.5,-8.4,-1.5,-7.6,-3.1,-9.6,-7.7,-5.3,-4.3,-7.6,-1.6,-12.7,-19.3,-8.3,-8.1,-3.6,-6.4,-19.3,-10.7,-8.9,-8.3,-4.4,-8.8,-11.9,-13.2,-7.5,-5.3],[-23.7,-2.7,-6.6,-3.0,-2.2,-9.1,-5.3,0.0,-5.1,-6.2,-2.9,-7.0,-2.6,-3.6,-1.7,-9.0,-5.6,-3.1,-3.5,-4.7,-1.1,-7.3,-5.4,-1.4,-7.7,-7.1,-1.6,-8.2,-5.6,-0.5,-10.5,-3.8,-4.7,-7.4,-5.5,-2.0,-5.6,-6.2,-5.2,-4.5,-3.8,-6.2,-4.5,-4.5,-5.2,-2.2,-4.5,-7.5,-3.6,-2.4,-3.8,-1.5,-9.3,-5.8,-5.2,-2.6,-6.2,-0.1,-8.6,-3.8]],"rows":[[122.75,316.5,1.38,3.96,4.56,4.4],[117.75,297.25,1.2610857283299697,4.45,5.8,4.79],[134.5,313.5,1.3413234309119402,3.46,1.22,1.94]],"drops":[[[0.0,-0.9,-3.9,-6.4,-9.0],[0.0,-6.4,-24.3,-37.5,-47.6]],[[0.0,-2.9,-5.7,-9.5,-12.4],[0.0,-6.0,-15.0,-25.8,-32.9]],[[0.0,-1.1,-4.9,-6.7,-9.0],[0.0,-9.0,-23.5,-39.8,-50.2]]]}},limitsByTemple={"0":[18368.539467293354,44407.20325639433,47.96216646541367,61.959125697772706,91],"1":[21326.913498016616,35452.21410327208,42.71881684410113,53.35114315524119,88],"2":[19688.74646455456,35059.61181081793,43.93167117285595,57.40015334886559,88],"8":[2081.0051482718272,3691.1200068895973,97.09590699726544,121.80494935745742,90],"10":[1678.924845283586,3094.112004119409,83.53152847269135,108.94010525727387,87],"12":[5675.295169057024,13643.295530873589,71.94337952333446,94.87625836922574,88],"13":[599.7230540420849,2537.159032125209,98.96582716068598,155.66140079147328,87]};
 let templeIndex=-1,templeOriginal=null;
 
 // Recordings are only auditioned on request. They never enter render() or a WAV.
@@ -3825,7 +3889,7 @@ $('usePeaks').onclick=()=>{
 function fieldReport(i){
  const {raw,rows,env,drops}=benchmarks[i],r=temples[i];
  return {
-   temple:r.name,source:i===12?'https://freesound.org/people/Echograin/sounds/843521/':'https://www.eikando.or.jp/keidaizu.html',
+   temple:r.name,compositionSource:materialSource(r),source:i===12?'https://freesound.org/people/Echograin/sounds/843521/':'https://www.eikando.or.jp/keidaizu.html',
    credit:i===12?'Gerhard Funabiki-Senz / Echograin, CC BY 4.0, mono analysis of preview':'永観堂',
    note:'保存済みの一打の解析値。録音は含みません。質量は資料の値で永観堂は概算です。撞木は推定。調整後は同一録音への当てはめです。現在の編集内容は含みません。',
    onsetSeconds:i===12?.459:.214, sampleRate:48000, fft:{centerSeconds:.8,hannSeconds:1.28,stepHz:.25,bandsHz:i===12?[[72,106],[165,260]]:[[105,160],[270,335]]},
@@ -3969,7 +4033,7 @@ $('openStudy').onclick=()=>{
  const cast='上部・中部の幅、縁の高さ、下胴の増減、'+(r.upperWall?'':'胴厚、')+'ヤング率と内部損失係数';
  $('assumptions').textContent='肩から下の高さを笠を含む高さに換算します。口径・高さを固定し、記載のある厚さには小さな誤差を許容しています。'+
  ($('inferInputs').checked?cast+'などは音響・構造の両方から推定した一例です。':cast+'などは個別の音を使わず、寸法と入手できた質量情報から推定しています。')+
- '青銅の配合、打ち方、聴く位置は仮定です。'+
+ 'プリセットの配合については、'+materialSource(r).detail+'打ち方と聴く位置は仮定です。'+
  (i===1?'撞木は東大寺公表のケヤキ、長さ448 cm、木部180 kg、直径30 cm、金具込み約200 kgです。密度は寸法から換算し、ヤング率・圧縮・曲げ強さはケヤキの代表値、繊維に直交する引張強さは仮定です。':'撞木はヒノキを仮定し、口径から寸法と重さを推定しています。');
  $('logStudy').hidden=i!==1;
  $('chionStudy').hidden=i!==0;
@@ -4023,7 +4087,7 @@ function valueText(k,v,unit){
  if(k==='roofRatio')return (capThickness(current)*1000).toFixed(1)+' mm ('+v+'%)';
  if(k==='lipScale')return (lipHeight(current)*1000).toFixed(1)+' mm ('+v+'%)';
  if(k==='uneven')return v.toFixed(2)+'%';
- const t=ids.includes(k)?(v/10).toFixed(1):k==='length'?(v/100).toFixed(3):v;
+ const t=ids.includes(k)?(v/10).toFixed(1):k==='lossPPM'||k==='elastic'?+v.toFixed(2):k==='length'?(v/100).toFixed(3):v;
  return t+(['°','%'].includes(unit)?'':' ')+unit;
 }
 // Compare the emitted PCM, including contact, propagation and reflections,
@@ -4182,7 +4246,7 @@ function fillControls(){
  $('repair').onclick=()=>{current={...current,dents:[],rubble:[],wear:cleanWood()};stop();update()};
  $('replaceWood').onclick=()=>{current={...current,wear:cleanWood()};stop();update()};
  $('snapWood').onclick=()=>{clearTemple();current={...defaults,...shapeOf('flare',110),...woods.cedar,mass:20,span:238,length:220,angle:72,cleave:12,woodBend:6,hit:10};stop();update()};
- $('splinter').onclick=()=>{clearTemple();current={...defaults,...woods.cedar,angle:75};stop();update()};
+ $('splinter').onclick=()=>{clearTemple();current={...defaults,...woods.cedar,span:350,angle:75};stop();update()};
  $('uniform').onclick=()=>{clearTemple();current={...defaults,uneven:0};stop();update()};
  $('brittle').onclick=()=>{clearTemple();current=estimates({...defaults,...recipe('iron'),angle:78,wall:22});stop();update()};
  $('soft').onclick=()=>{clearTemple();current=estimates({...defaults,wall:22,cu:0,sn:1000});stop();update()};
@@ -4296,7 +4360,7 @@ function damageView(p){
  $('nextLabel').textContent=p.wear.snapped?'次の一打（撞木を交換後）':'次の一打';
  const bell=state.broken?'欠損 '+state.broken+'か所':state.crack?'亀裂 '+millimetres(state.crack):
    (state.buckled?'座屈 ':'凹み ')+millimetres(state.depth);
- const end=p.wear.snapped?'撞木が折損':w.chips?'木口の欠損 '+w.chips+'回':w.split?'木の割れ '+millimetres(w.split):'木のつぶれ '+millimetres(w.crush);
+ const end=p.wear.snapped?'撞木が折損':w.chips?'木口の欠損 '+w.chips+'回':w.split?'木の割れ '+millimetres(w.split):'木口のつぶれ '+millimetres(w.crush);
  $('replaceWood').hidden=!wood;
  $('wear').hidden=$('damageInfo').hidden=!(p.dents.length||wood);
  $('wearValue').textContent=[p.dents.length?bell:'',wood&&(p.wear.snapped||w.chips||w.split||!p.dents.length)?end:''].filter(Boolean).join(' ／ ');
@@ -4675,7 +4739,7 @@ function showResult(p,d){
    (d.collisions.length?row('破片同士の初回衝突',d.collisions[0].t.toFixed(3)+' 秒後')+row('衝突時の相対速度',d.collisions[0].speed.toFixed(2)+' m/s'):'')
 +row('楕円振動',change(b.f,d.f,' Hz'))+row('楕円振動の周波数差',d.f?d.split.toFixed(3)+' Hz':'—')+row('楕円振動の60 dB減衰',d.decay?fmt(d.decay)+' 秒':'—')+
    row('最大接触力',(d.force/1000).toFixed(2)+' kN')+row('接触時間',(d.seconds*1000).toFixed(2)+' ms')+
-   row('塑性変形に使うエネルギー',Math.max(0,d.work-d.fractureWork-d.woodWork-(d.snap?.cost||0)).toFixed(2)+' J')+row('木のつぶれ',millimetres(d.crush))+row('鐘に残る凹みの増分',millimetres(d.dent))+
+   row('変形・接触損失（破断を除く）',Math.max(0,d.work-d.fractureWork-d.woodWork-(d.snap?.cost||0)).toFixed(2)+' J')+row('木口の押し込み',millimetres(d.shortening))+row('木口に残るつぶれの増分',millimetres(d.crush))+row('鐘に残る凹みの増分',millimetres(d.dent))+
    row('鐘の亀裂の進展',millimetres(d.added))+row('鐘の破断に使うエネルギー',d.fractureWork.toFixed(2)+' J')+
    row('木の割れの進展',millimetres(d.woodAdded))+row('木の破断に使うエネルギー',(d.woodWork+(d.snap?.cost||0)).toFixed(2)+' J')+
    row('撞木の質量',change(b.wood.mass,d.body.wood.mass,' kg'))+
@@ -4727,7 +4791,15 @@ function update(key){
  const selected={form:shapeName(current),metal:materialName(current),wood:woodName(current)};
  for(const k of ['form','metal','wood'])document.querySelectorAll('[data-'+k+']').forEach(el=>el.setAttribute('aria-pressed',el.dataset[k]===selected[k]));
  $('shapeTag').textContent=selected.form==='custom'?'カスタム':'';
- $('metalTag').textContent=selected.metal==='custom'?'自由配合':'';
+ const src=templeOriginal&&materialSource(temples[templeIndex]);
+ const originalMix=src&&ids.every(k=>Math.abs(current[k]-templeOriginal[k])<1e-7);
+ $('metalTag').textContent=originalMix?src.kind:src?'配合を変更中':selected.metal==='custom'?'自由配合':'';
+ $('alloyNote').hidden=!src;
+ if(src){
+   $('alloyDetail').textContent=originalMix?src.detail:'「元に戻す」で寺院の設定に戻ります。';
+   $('alloyLink').hidden=!originalMix;
+   $('alloyLink').href=src.link;
+ }
  for(const [k,name,lo,hi,step,unit] of fields){
    const el=$(k); el.value=current[k];track(el);
    const val=valueText(k,+current[k].toFixed(3),unit);
