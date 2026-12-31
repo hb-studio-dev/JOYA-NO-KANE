@@ -78,7 +78,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #cutaway svg{width:17px;height:17px}
 #cutaway:hover,#cutaway[aria-pressed=true]{color:var(--gold);border-color:#d6b674}
 #machine{pointer-events:none}
-#sway{will-change:transform}
+#sway,#log,#cord0,#cord1{will-change:transform}
 #guide,#sectionPath{pointer-events:none}
 #hitInfo>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
 #edgeView text,.aux text{font-family:inherit}
@@ -830,7 +830,7 @@ body.labMode #switchMode{color:var(--gold)}
 <p>打点、角度、紐の長さ、聴く位置を変えても損傷は残ります。鐘の形状・材質を変えると鐘を、撞木の寸法・質量・材質を変えると撞木を新しくします。「損傷を戻す」は両方を復元します。WAV保存は次の一打の予測で、損傷を進めません。</p>
 <h3>響きと聴く位置</h3>
 <p>各振動の強さは接触力の時間変化、打点での変位、表面から放射される音の干渉から求めます。減衰は材料・支持部の損失と空気中への放射から推定します。高さごとの内径から空気の通り道を32区間に分割し、軸方向の共鳴を最大6つ求めます。内壁の動きと音圧を連成させ、開口や損傷部からの放射と損失を計算します。空洞の横方向の共鳴や多重散乱は省略しています。グラフは水平方向の放射に、静止時の直接音と初期反射を加えた近似です。</p>
-<p>人を左右にドラッグして聴く距離を調整できます。シルエットは身長170 cm。受音点は初期値が地上157 cmで、変更すると黄色の点が動き、直接音と地面反射の到達時間差も変わります。鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れや、地面と壁からの反射、残響を計算します。AudioWorklet対応時は再生中も聴く位置を移せます。</p>
+<p>人を左右にドラッグして聴く距離を調整できます。シルエットは身長170 cm。受音点は初期値が地上157 cmで、変更すると黄色の点が動き、直接音と地面反射の到達時間差も変わります。鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れや、地面と壁からの反射、残響を計算します。スマートフォンでは残響まで含めて一打分の音を先に計算します。同じ条件では準備済みの音を再利用します。再生中に距離を変えると、新しい位置での計算が終わってから音が切り替わります。長い余韻でメモリが足りない場合は次の一打から反映されます。</p>
 <p>鐘の音は遠くでも音量差が小さくなるように補正しています。離れるほど直接音の割合が下がり、反響が目立ちます。木や鐘の割れる音と破片の衝突音は補正せず、離れるほど小さくなり、高音も弱まります。</p>
 <p class="note" id="detailValues"></p>
 <p class="note">実測音の再現や構造設計を保証するものではありません。極端な寸法では誤差が増えます。出力は48 kHz、部分音は約20.6 kHzまで、接触は最長80 ms、再生と書き出しは一打につき最長5分です。強い一打は全体の音量を先に下げ、過大なピークは左右連動のリミッターで抑えます。小さな音量からお試しください。</p>
@@ -2989,7 +2989,10 @@ function paintGuide(){
 // hit targets stay independent. Fall back to the vector if decoding fails.
 let snapshotTimer;
 function cacheLayer(node,defs,bounds){
- const [x,y,w,h]=bounds,k=Math.min(2.6,Math.max(1.5,devicePixelRatio*1.3));
+ const [x,y,w,h]=bounds;
+ // Account for the SVG viewBox. A tall bell on a small display may
+ // occupy only a fraction of a screen pixel per local unit.
+ const k=preRender?limit(diagram.pixelScale*devicePixelRatio*1.15,.7,2.6):Math.min(2.6,Math.max(1.5,devicePixelRatio*1.3));
  const width=Math.ceil(w*k),height=Math.ceil(h*k);
  const xml=new XMLSerializer();
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${bounds.join(' ')}">${xml.serializeToString(defs)}${xml.serializeToString(node)}</svg>`;
@@ -3000,11 +3003,19 @@ function cacheLayer(node,defs,bounds){
      const canvas=document.createElement('canvas');
      canvas.width=width;canvas.height=height;
      canvas.getContext('2d').drawImage(image,0,0);
-     const raster=document.createElementNS('http://www.w3.org/2000/svg','image');
-     for(const [key,v] of Object.entries({x,y,width:w,height:h}))raster.setAttribute(key,v);
-     raster.onload=()=>{if(node.isConnected)node.replaceWith(raster)};
-     raster.setAttribute('href',canvas.toDataURL('image/png'));
-     node.parentNode.appendChild(raster);
+     canvas.toBlob(blob=>{
+       if(!blob||!node.isConnected)return;
+       const raster=document.createElementNS('http://www.w3.org/2000/svg','image');
+       for(const [key,v] of Object.entries({x,y,width:w,height:h}))raster.setAttribute(key,v);
+       const url=URL.createObjectURL(blob);
+       raster.onload=()=>{
+         URL.revokeObjectURL(url);
+         if(node.isConnected)node.replaceWith(raster);
+       };
+       raster.onerror=()=>{URL.revokeObjectURL(url);raster.remove()};
+       raster.setAttribute('href',url);
+       node.parentNode.appendChild(raster);
+     });
    }catch{/* Keep vector rendering on restricted browsers. */}
  };
  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
@@ -4754,7 +4765,7 @@ function showResult(p,d){
 function schedulePreview(){
  clearTimeout(analysisTimer);
  const key=keyOf(current),rev=++version;
- if(latest?.key===key){showResult(current,latest.result);return}
+ if(latest?.key===key){showResult(current,latest.result);warmHit();return}
  updateComparison(current,null);
  $('freq').textContent='…';$('calcState').textContent='解析中…';$('warning').textContent='';
  $('peaks').textContent='';$('numbers').setAttribute('aria-busy','true');$('partials').replaceChildren();
@@ -4764,7 +4775,7 @@ function schedulePreview(){
    inspector??=engineWorker();
    const accept=result=>{
      if(rev!==version)return;
-     waiting=false;latest={key,result};showResult(current,result);
+     waiting=false;latest={key,result};showResult(current,result);warmHit();
    };
    const local=()=>{
      try{accept(inspect(p))}catch(e){
@@ -4782,6 +4793,10 @@ function schedulePreview(){
 
 let refresh=0;
 function update(key){
+ if(preRender){
+   changedInputs();
+   if(pendingStream){pendingStream.close();pendingStream=null}
+ }
  clearFit();checkBatch();activeCase();
  $('reset').title=templeIndex<0?'初期値に戻す':'この寺院の設定に戻す';
  $('reset').setAttribute('aria-label',$('reset').title);
@@ -4815,7 +4830,8 @@ function update(key){
  if(key==='distance'&&diagram){
    diagram.p.distance=current.distance;
    $('listener').innerHTML=listenerArt(current.distance);paintGuide();
-   if(voices.some(v=>v.start&&!v.field))message('このブラウザでは次の一打から距離が変わります',2100);
+   if(preRender&&voices.at(-1)?.params)moveBufferedListener(current.distance);
+   else if(voices.some(v=>v.start&&!v.field))message('このブラウザでは次の一打から距離が変わります',2100);
    return;
  }
  if(!swing){
@@ -4895,7 +4911,126 @@ function chunkPlayer(p,live,first,fail){
  next();
  return {free(){queued--;next()},close(){closed=true;worker?.terminate()}};
 }
-let spatialReady;
+// Mobile playback uses the complete stereo WAV render (before quantisation).
+// Native Web Audio handles playback, with no script on the audio thread.
+// Keep just one prepared result. The key includes wear, debris and listener.
+const preRender=!!navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
+  (navigator.maxTouchPoints>1&&navigator.platform==='MacIntel')||matchMedia('(pointer: coarse)').matches;
+let preparedHit=null,preparing=null,prepareTimer=0;
+function cancelPreparation(){
+ clearTimeout(prepareTimer);
+ if(preparing){
+   preparing.stream?.close();
+   preparing=null;
+ }
+}
+function changedInputs(){
+ cancelPreparation();
+ if(pending){++epoch;pending=false;message('')}
+ if(preparedHit&&preparedHit.key!==JSON.stringify(forStrike(current)))preparedHit=null;
+}
+function prepareHit(p,complete,fail){
+ const key=JSON.stringify(p);
+ clearTimeout(prepareTimer);
+ if(preparing?.key===key){
+   // A tap may join a background warm-up or a listener move.
+   const prior=preparing.complete;
+   preparing.complete=hit=>{prior(hit);complete(hit)};
+   preparing.fail=fail;
+   return;
+ }
+ cancelPreparation();
+ if(preparedHit?.key===key){complete(preparedHit);return}
+ preparedHit=null;
+ const job=preparing={key,complete,fail,percent:-1};
+ const failure=e=>{
+   if(preparing!==job)return;
+   cancelPreparation();job.fail(e);
+ };
+ try{
+   job.stream=chunkPlayer(p,false,r=>{
+     if(preparing!==job)return;
+     if(r.first){
+       job.first=r.first;
+       // A single allocation, filled in bounded blocks before the source
+       // starts. Repeated hits read the same immutable PCM.
+       const active=new Set();
+       for(const v of voices)if(v.params)for(const s of v.sources)active.add(s.buffer);
+       let frames=r.n;
+       for(const data of active)frames+=data.length;
+       if(frames*8>160*1024*1024){failure(new Error('PCM budget'));return}
+       job.buffer=ctx?ctx.createBuffer(2,r.n,SR):new AudioBuffer({length:r.n,numberOfChannels:2,sampleRate:SR});
+     }
+     job.buffer.copyToChannel(r.left,0,r.base);
+     job.buffer.copyToChannel(r.right,1,r.base);
+     if(r.last){
+       job.stream.close();preparing=null;
+       const hit={key,buffer:job.buffer,first:job.first};
+       preparedHit=hit;
+       job.complete(hit);
+     }else{
+       const percent=Math.floor((r.base+r.left.length)*100/r.n);
+       if(pending&&percent!==job.percent){
+         job.percent=percent;
+         $('strike').querySelector('span').textContent='音を準備中 '+percent+'%';
+       }
+       job.stream.free();
+     }
+   },failure);
+ }catch(e){failure(e)}
+}
+// Do not precompute every slider step, start an AudioContext without a
+// gesture, or run a speculative render over the current strike.
+function warmHit(){
+ if(!preRender||pending||swing||voices.length||preparing||preparedHit||!window.Worker||!window.AudioBuffer)return;
+ clearTimeout(prepareTimer);
+ prepareTimer=setTimeout(()=>{
+   if(pending||swing||voices.length||reference||previewVoice||document.hidden||!descent(current).v)return;
+   prepareHit(forStrike(current),()=>{},()=>{});
+ },420);
+}
+function bufferedSource(v,buffer,at,offset=0){
+ const src=ctx.createBufferSource(),layer=ctx.createGain();
+ src.buffer=buffer;
+ if(v.layer){
+   // Keep the per-strike gain independent so Stop fades both positions.
+   const end=at+.09;
+   layer.gain.setValueAtTime(0,at);layer.gain.linearRampToValueAtTime(1,end);
+   v.layer.gain.setValueAtTime(1,at);v.layer.gain.linearRampToValueAtTime(0,end);
+   for(const s of v.sources)try{s.stop(end+.01)}catch{}
+ }
+ v.layer=layer;
+ src.connect(layer).connect(v.gain);v.sources.add(src);
+ src.onended=()=>{
+   src.disconnect();layer.disconnect();v.sources.delete(src);
+   if(v.dead||v.sources.size)return;
+   silence(v);voices=voices.filter(w=>w!==v);state();startFrame();
+ };
+ src.start(at,offset);
+}
+// Re-render only when the listener actually moves. Preserve the original
+// impact time and crossfade at the current playhead, never replay the attack.
+function moveBufferedListener(distance){
+ const last=voices.at(-1);
+ if(!last?.params||last.params.distance===distance||pending)return;
+ const previous=last.params,position={...previous,distance};
+ const delayed=()=>message('聴く距離は次の一打から変わります',2100);
+ // Avoid holding two very long stereo buffers on a memory-limited device.
+ if(last.duration*SR*8>80*1024*1024){delayed();return}
+ prepareTimer=setTimeout(()=>{
+   if(last.dead||pending)return;
+   prepareHit(position,hit=>{
+     for(const v of voices){
+       if(v.dead||!v.params||JSON.stringify(v.params)!==JSON.stringify(previous))continue;
+       const at=Math.max(ctx.currentTime+.05,v.start),offset=at-v.start;
+       if(offset+.15>=hit.buffer.duration)continue;
+       bufferedSource(v,hit.buffer,at,offset);v.params=position;
+     }
+   },delayed);
+ },200);
+}
+
+let spatialReady,pendingStream;
 function setupPropagation(){
  if(!ctx.audioWorklet||!window.AudioWorkletNode)return Promise.resolve(false);
  if(!spatialReady){
@@ -4984,7 +5119,7 @@ function state(){
  // If worklets are unavailable each streamed voice has already passed
  // through PeakGuard in the worker. Reserve space for overlapping voices.
  if(limiter?.gain)limiter.gain.setTargetAtTime(1/Math.max(1,voices.length),ctx.currentTime,.012);
- $('strike').disabled=pending||!!swing;$('strike').querySelector('span').textContent=pending?'音を計算中…':swing?'撞木を振っています…':current.wear.snapped?'交換して撞く':'鐘を撞く';
+ $('strike').disabled=pending||!!swing;$('strike').querySelector('span').textContent=pending?(preRender?'音を準備中…':'音を計算中…'):swing?'撞木を振っています…':current.wear.snapped?'交換して撞く':'鐘を撞く';
  $('strike').toggleAttribute('data-exchange',!!current.wear.snapped);
  $('scene').setAttribute('aria-label',current.wear.snapped?'撞木を交換して撞く':'鐘を撞く');
  $('stop').disabled=!pending&&!swing&&!voices.length&&!previewVoice&&!reference;
@@ -4994,13 +5129,17 @@ function silence(v,fade=.08){
  if(v.dead)return;
  v.dead=true;v.stream?.close();
  const t=ctx.currentTime;
- v.gain.gain.cancelScheduledValues(t);v.gain.gain.setTargetAtTime(0,t,fade/5);
+ v.gain.gain.cancelScheduledValues(t);
+ v.gain.gain.setValueAtTime(v.gain.gain.value,t);
+ v.gain.gain.linearRampToValueAtTime(0,t+fade*.9);
  for(const src of v.sources)try{src.stop(t+fade)}catch{}
  setTimeout(()=>{
    v.field?.port.postMessage({stop:true});v.field?.disconnect();v.gain.disconnect();
  },fade*1000+80);
 }
 function stop(){
+ cancelPreparation();
+ pendingStream?.close();pendingStream=null;
  endReference();stopPathAudio();
  ++epoch;pending=false;swing=null;released=null;motions=[];
  voices.splice(0).forEach(v=>silence(v));state();message('');drawBell(current);startFrame()
@@ -5028,7 +5167,8 @@ async function play(){
  stopPathAudio();
  if(!descent(current).v){message('振り幅が足りず、鐘に届きません',2400);return}
  const id=++epoch;pending=true;state();message('');
- const p=forStrike({...current}),key=JSON.stringify({...p,distance:0,wear:undefined,dents:undefined,rubble:undefined});cancelAnimationFrame(refresh);
+ const p=forStrike({...current}),key=JSON.stringify({...p,distance:0,wear:undefined,dents:undefined,rubble:undefined});
+ cancelAnimationFrame(refresh);clearTimeout(prepareTimer);
  let v;
  const fail=e=>{
    if(v){silence(v);voices=voices.filter(w=>w!==v)}
@@ -5037,37 +5177,61 @@ async function play(){
  };
  try{
    await audioInit();
-   const live=await setupPropagation();
+   const live=preRender?false:await setupPropagation();
    if(id!==epoch)return;
    if(ctx.state!=='running')throw Error('Web Audio context suspended');
-   v={gain:ctx.createGain(),sources:new Set(),key};
-   v.gain.connect(analyser);voices.push(v);
-   v.stream=chunkPlayer(p,live,r=>{
-     if(v.dead)return;
-     if(r.first){
-       const {scene,b,timber,damage,wear,events,world}=r.first;
-       if(id!==epoch){silence(v);return}
-       voices=voices.filter(w=>{if(w.key!==key){silence(w,.19);return false}return true});
-       if(voices.length>4)silence(voices.shift(),.18);
-       motions=motions.filter(w=>w.key===key).slice(-3);
-       const start=ctx.currentTime+.05;
-       if(current.wear.snapped){
-         released=null;current={...current,wear:p.wear};
-         damageView(current);
-       }
-       const lift=prepareLift(start,p);
-       const impact=start+lift.duration+b.flight;
-       if(live)bindField(v,scene,impact);
-       v.start=impact;
-       swing={p,b,start,impact,damage,wear,events,world,timber,curve:scene.curve,key,lift};
-       hideGuide();released=null;
-       if(p.wear!==diagram.p.wear||p.dents!==diagram.p.dents||fields.some(([k])=>k!=='distance'&&p[k]!==diagram.p[k]))drawBell({...p,distance:current.distance});
-       renderMotion(ctx.currentTime);queueMotion(swing);
-       pending=false;state();startFrame();
-       if(!+volume.value)message('消音中です',1700);
+   const begin=(first,buffer)=>{
+     const {scene,b,timber,damage,wear,events,world}=first;
+     voices=voices.filter(w=>{if(w.key!==key){silence(w,.19);return false}return true});
+     if(voices.length>=4)silence(voices.shift(),.18);
+     v.gain.connect(analyser);voices.push(v);
+     motions=motions.filter(w=>w.key===key).slice(-3);
+     if(current.wear.snapped){
+       released=null;current={...current,wear:p.wear};
+       damageView(current);
      }
-     addChunk(v,r);
-   },fail);
+     hideGuide();
+     if(p.wear!==diagram.p.wear||p.dents!==diagram.p.dents||fields.some(([k])=>k!=='distance'&&p[k]!==diagram.p[k]))drawBell({...p,distance:current.distance});
+     const start=ctx.currentTime+(preRender ? .10 : .05);
+     const lift=prepareLift(start,p),impact=start+lift.duration+b.flight;
+     if(live)bindField(v,scene,impact);
+     swing={p,b,start,impact,damage,wear,events,world,timber,curve:scene.curve,key,lift};
+     released=null;
+     renderMotion(ctx.currentTime);queueMotion(swing);v.start=swing.impact;
+     if(buffer){
+       // A strike with irreversible changes can be consumed only once.
+       if(damage||wear||world)preparedHit=null;
+       v.params=p;v.duration=buffer.duration;
+       bufferedSource(v,buffer,v.start);
+     }
+     pending=false;state();startFrame();
+     if(!+volume.value)message('消音中です',1700);
+   };
+   const stream=()=>{
+     if(id!==epoch)return;
+     v={gain:ctx.createGain(),sources:new Set(),key};
+     pendingStream=v.stream=chunkPlayer(p,live,r=>{
+       if(v.dead)return;
+       if(r.first){
+         pendingStream=null;
+         if(id!==epoch){silence(v);return}
+         begin(r.first);
+       }
+       addChunk(v,r);
+     },fail);
+   };
+   if(preRender){
+     // If contiguous buffer allocation is unavailable, fall back to
+     // pre-mixed stereo blocks. Never invoke the live worklet on mobile.
+     prepareHit(p,hit=>{
+       if(id!==epoch)return;
+       try{
+         if(ctx.state!=='running')throw Error('Web Audio context suspended');
+         v={gain:ctx.createGain(),sources:new Set(),key};
+         begin(hit.first,hit.buffer);
+       }catch(e){fail(e)}
+     },stream);
+   }else stream();
  }catch(e){fail(e)}
 }
 
@@ -5143,7 +5307,7 @@ function frame(){
    }else if($('ripples').firstChild)$('ripples').replaceChildren();
  }
  plot();
- if(voices.length||swing)startFrame();
+ if(swing||(voices.length&&(labMode||t-impactTime<40)))startFrame();
 }
 // Supply a continuous trajectory to the browser before releasing the log.
 // Native animation can interpolate between samples even if a JS frame is
@@ -5158,44 +5322,73 @@ function queueMotion(strike){
  if(!$('log').animate||!document.timeline)return;
  const {start,impact,curve,timber}=strike,flight=impact-start;
  const duration=flight+26,wood=[],ropes=[],rotations=[];
+ // Reduce the tracks by bounding the interpolated error in screen space.
+ // Work with raw angles first. Solve the 3-D contact envelope only at
+ // retained keys. Always keep the impact and the extremes of the lift.
+ const path=[];
  const sample=dt=>{
    const time=start+dt,q=dt-flight;
    let turn=swingAt(curve,q);
    for(const m of motions)turn+=swingAt(m.curve,time-m.impact);
    let angle=q<0?timberAngle(time):swingAt(timber,q);
-   // A preceding strike can leave the surface displaced at the next impact.
    if(motions.length&&Math.abs(q)<.22){
-     const residual=turn-swingAt(curve,q);
-     const face=strikerFace(diagram,residual,diagram.y);
+     const face=strikerFace(diagram,turn-swingAt(curve,q),diagram.y);
      const shift=Number.isFinite(face)?(face-diagram.x)/diagram.L:0;
-     const w=.5+.5*Math.cos(PI*q/.22);
-     angle=Math.asin(limit(Math.sin(angle)+w*shift,-.99,.99));
+     angle=Math.asin(limit(Math.sin(angle)+(.5+.5*Math.cos(PI*q/.22))*shift,-.99,.99));
    }
-   const {base,dx,v,dy,a}=pose(angle,turn);
-   const offset=dt/duration;
-   const degrees=turn*180/PI,P=diagram.pivot;
-   rotations.push({offset,transform:`translateY(${P}px) rotate(${degrees}deg) translateY(${-P}px)`});
-   wood.push({offset,transform:`translate(${base+dx}px,${v+dy}px)`});
-   ropes.push({offset,transform:`rotate(${-a*180/PI}deg)`});
+   path.push({dt,turn,angle,x:Math.sin(angle),y:Math.cos(angle)});
  };
  const count=Math.ceil(flight*60);
  for(let i=0;i<count;i++)sample(flight*i/count);
  for(let i=0;i<240;i++)sample(flight+i/60);
  for(let i=80;i<=520;i++)sample(flight+i/20);
+ const key=({dt,angle,turn})=>{
+   const {base,dx,v,dy,a}=pose(angle,turn);
+   const offset=dt/duration,degrees=turn*180/PI,P=diagram.pivot;
+   rotations.push({offset,transform:`translateY(${P}px) rotate(${degrees}deg) translateY(${-P}px)`});
+   wood.push({offset,transform:`translate(${base+dx}px,${v+dy}px)`});
+   ropes.push({offset,transform:`rotate(${-a*180/PI}deg)`});
+ };
+ if(!preRender)path.forEach(key);
+ else{
+   const radius=diagram.bottom-diagram.pivot+diagram.R,tolerance=.12/diagram.pixelScale;
+   function section(i,j){
+     const a=path[i],b=path[j];
+     let worst=tolerance,split=i;
+     for(let k=i+1;k<j;k++){
+       const v=path[k],u=(v.dt-a.dt)/(b.dt-a.dt);
+       const bell=radius*Math.abs(v.turn-a.turn-u*(b.turn-a.turn));
+       const wood=diagram.L*Math.max(Math.abs(v.x-a.x-u*(b.x-a.x)),Math.abs(v.y-a.y-u*(b.y-a.y)),Math.abs(v.angle-a.angle-u*(b.angle-a.angle)));
+       const error=Math.max(bell,wood);
+       if(error>worst){split=k;worst=error}
+     }
+     if(split===i){key(b);return}
+     section(i,split);section(split,j);
+   }
+   key(path[0]);section(0,count);section(count,path.length-1);
+ }
+
  try{
-   const opts={duration:duration*1000,easing:'linear'};
-   const clock=document.timeline.currentTime+(start-ctx.currentTime)*1000;
+   const opts={duration:duration*1000,easing:'linear',fill:'backwards'};
    for(const [id,keys] of [['log',wood],['cord0',ropes],['cord1',ropes],['sway',rotations]]){
      const animation=$(id).animate(keys,opts);
-     animation.startTime=clock;
      tracks.push(animation);
    }
+   // Building keyframes can consume the lead time on a slower phone.
+   // Set both clocks after layout and keep the entire downswing visible.
+   if(preRender){
+     strike.start=Math.max(strike.start,ctx.currentTime+.06);
+     strike.impact=strike.start+flight;
+   }
+   const clock=(preRender?performance.now():document.timeline.currentTime)+(strike.start-ctx.currentTime)*1000;
+   for(const animation of tracks)animation.startTime=clock;
  }catch{clearTracks()}
 }
 function syncTracks(t){
  if(!tracks.length||(!swing&&!released))return false;
  const time=(t-(swing||released).start)*1000;
- if(tracks[0].playState==='finished'||time<0)return false;
+ if(time<0)return preRender;
+ if(tracks[0].playState==='finished')return false;
  if(Math.abs(tracks[0].currentTime-time)>65){
    const start=document.timeline.currentTime-time;
    for(const a of tracks)a.startTime=start;
