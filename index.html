@@ -456,7 +456,7 @@ body.labMode #switchMode{color:var(--gold)}
 </defs></svg>
 <header><div class="top">
 <h1><svg class="mark" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55"><circle cx="22" cy="22" r="20.4"/><path d="M6 28c14-1 5-18 16-18s2 17 16 18M10 31h24M14 27c6-3 2-13 8-13s2 10 8 13M22 6v4"/><circle cx="22" cy="23" r="1.8" fill="currentColor"/></svg>梵鐘<small>BONSHŌ</small></h1>
-<div class="vol"><button id="mute" class="mute" aria-label="消音" title="消音"><svg class="ico"><use href="#volumeIcon"/></svg></button><input id="volume" type="range" min="0" max="100" value="55" aria-label="再生音量"><output id="level" for="volume">55%</output></div>
+<div class="vol"><button id="mute" class="mute" aria-label="消音" title="消音"><svg class="ico"><use href="#volumeIcon"/></svg></button><input id="volume" type="range" min="0" max="100" value="75" aria-label="再生音量"><output id="level" for="volume">75%</output></div>
 <div class="topTools"><button id="save" class="ghost" title="次の一打に含める音を選んで保存" aria-haspopup="dialog" aria-controls="wavDialog"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>WAV保存</span></button>
 <button id="info" aria-label="使い方" title="使い方"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.5" stroke-width="2.1"/></svg></button></div>
 </div></header>
@@ -833,7 +833,7 @@ body.labMode #switchMode{color:var(--gold)}
 <p>人を左右にドラッグして聴く距離を調整できます。シルエットは身長170 cm。受音点は初期値が地上157 cmで、変更すると黄色の点が動き、直接音と地面反射の到達時間差も変わります。鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れや、地面と壁からの反射、残響を計算します。スマートフォンでは残響まで含めて一打分の音を先に計算します。同じ条件では準備済みの音を再利用します。再生中に距離を変えると、新しい位置での計算が終わってから音が切り替わります。長い余韻でメモリが足りない場合は次の一打から反映されます。</p>
 <p>鐘の音は遠くでも音量差が小さくなるように補正しています。離れるほど直接音の割合が下がり、反響が目立ちます。木や鐘の割れる音と破片の衝突音は補正せず、離れるほど小さくなり、高音も弱まります。</p>
 <p class="note" id="detailValues"></p>
-<p class="note">実測音の再現や構造設計を保証するものではありません。極端な寸法では誤差が増えます。出力は48 kHz、部分音は約20.6 kHzまで、接触は最長80 ms、再生と書き出しは一打につき最長5分です。強い一打は全体の音量を先に下げ、過大なピークは左右連動のリミッターで抑えます。小さな音量からお試しください。</p>
+<p class="note">実測音の再現や構造設計を保証するものではありません。極端な寸法では誤差が増えます。出力は48 kHz、部分音は約20.6 kHzまで、接触は最長80 ms、再生と書き出しは一打につき最長5分です。再生とWAV保存では、打撃の強弱が残るよう補正幅を抑え、一打ごとに音量を整えます。過大なピークは左右連動のリミッターで抑えます。小さな音量からお試しください。</p>
 
 <h3>保存</h3><p>「WAV保存」で「鐘本体のみ」か「落下物の音も含める」を選ぶと、次の一打をステレオ、48 kHz、16 bit で書き出します。どちらにも聴く位置と反響が反映されます。上部の音量は試聴用です。保存しても損傷は進みません。</p>
 </div><p><a href="./index.html" download="bonsho.html" id="offline">オフライン用HTMLを保存</a></p>
@@ -2272,7 +2272,8 @@ function eventAudio(events,world,scene=null){
  return [snap,floor];
 }
 
-const GAIN=.02;
+// Keep the physical decay cutoff independent of playback normalization.
+const GAIN=.02, MAX_LIFT=1.75, PEAK_LIMIT=.87;
 function duration(b,c){
  if(!c.impulse)return 2;
  let end=0;
@@ -2513,7 +2514,7 @@ class PeakGuard{
    for(let k=0;k<L.length;k++){
      const i=this.i,a=l?.[k]||0,b=r?.[k]||0;
      const peak=Math.max(Math.abs(a),Math.abs(b));
-     if(peak>.87)this.current=Math.min(this.current,.87/peak);
+     if(peak>PEAK_LIMIT)this.current=Math.min(this.current,PEAK_LIMIT/peak);
      // Current and preceding window cover every sample still in the delay.
      this.release=Math.min(this.current,this.previous,this.release+(1-this.release)*this.speed);
      this.sum+=this.release-this.gains[i];this.gains[i]=this.release;
@@ -2534,7 +2535,10 @@ function strikeGain(dry,fx,offAxis){
    const extra=fx?Math.abs(fx[0][i])+Math.abs(fx[1][i]):0;
    peak=Math.max(peak,.89*Math.max(Math.abs(dry[i]),.50*Math.abs(dry[i]+offAxis[i]))+extra);
  }
- return Math.min(GAIN,.80/Math.max(.001,peak));
+ // One gain for the entire strike, before propagation. Limit the lift
+ // for quiet sources so a light tap remains quiet. Intermediate samples
+ // are floating point. PeakGuard bounds the stereo output after the field.
+ return Math.min(GAIN*MAX_LIFT,1.20/Math.max(.001,peak));
 }
 
 function* render(p,live=false,body=null,bellOnly=false){
@@ -3488,7 +3492,7 @@ let reference=null,customURL='',failedSource=false;
 // seconds of each unedited preset. Never feed this back into the model.
 function setReferenceVolume(a){
  const trim=customURL ? .35 : ({12:.38,13:.24,14:.15}[templeIndex]??.35);
- a.volume=trim*Number(volume.value)/100;a.muted=!Number(volume.value);
+ a.volume=Math.min(1,trim*MAX_LIFT)*Number(volume.value)/100;a.muted=!Number(volume.value);
 }
 function refreshReference(){
  const original=originals[templeIndex],video=videoSources[templeIndex];
@@ -3526,7 +3530,7 @@ function audition(){
  if(reference){endReference();message('');return}
  const original=originals[templeIndex];
  if(!customURL&&(!original||failedSource))return;
- stop();
+ handOffAudio();
  const a=reference=new Audio();
  const failed=()=>{
    if(reference!==a)return;
@@ -3544,7 +3548,7 @@ function audition(){
  a.play().catch(failed);
 }
 refButton.onclick=audition;
-refLink.onclick=()=>stop();
+refLink.onclick=$('fieldVideo').onclick=handOffAudio;
 $('chooseRef').onclick=()=>refFile.click();
 $('forgetRef').onclick=()=>{forgetReference();message('')};
 refFile.onchange=()=>{
@@ -4570,8 +4574,8 @@ function showParts(p,world=null,impact=0){
  const at=bodies.find(a=>a.cord)?.t||0;
  hideWhole(snapped&&!world);
  const tick=()=>{
-   const time=world?Math.max(0,ctx.currentTime-impact):PIECE_END;
    if(!layer.isConnected||activeParts!==tick)return;
+   const time=world&&ctx?Math.max(0,ctx.currentTime-impact):PIECE_END;
    if(snapped&&time>=at)hideWhole(true);
    draw(time,world?.hits);
    if(world&&time<PIECE_END)requestAnimationFrame(tick);
@@ -4632,9 +4636,9 @@ function review(world,impact){
  pause();
  $('reviewTitle').textContent=(snap?'撞木の折損':'破片の動き')+' ・ 相互衝突 '+pairs.length+'回';
  $('replayBox').hidden=false;
- const token=reviewRun;
+ const token=reviewRun,clock=ctx;
  function follow(){
-   if(token!==reviewRun)return;
+   if(token!==reviewRun||ctx!==clock)return;
    const now=ctx.currentTime-impact;
    if(now>end){
      update(snap?.72:(focus?.t||0)+.014);
@@ -4961,6 +4965,7 @@ function prepareHit(p,complete,fail){
        if(frames*8>160*1024*1024){failure(new Error('PCM budget'));return}
        job.buffer=ctx?ctx.createBuffer(2,r.n,SR):new AudioBuffer({length:r.n,numberOfChannels:2,sampleRate:SR});
      }
+     trackPeaks(job,r);
      job.buffer.copyToChannel(r.left,0,r.base);
      job.buffer.copyToChannel(r.right,1,r.base);
      if(r.last){
@@ -5003,7 +5008,8 @@ function bufferedSource(v,buffer,at,offset=0){
  src.connect(layer).connect(v.gain);v.sources.add(src);
  src.onended=()=>{
    src.disconnect();layer.disconnect();v.sources.delete(src);
-   if(v.dead||v.sources.size)return;
+   if(v.dead)return;
+   if(v.sources.size){mixLevel();return}
    silence(v);voices=voices.filter(w=>w!==v);state();startFrame();
  };
  src.start(at,offset);
@@ -5026,12 +5032,14 @@ function moveBufferedListener(distance){
        if(offset+.15>=hit.buffer.duration)continue;
        bufferedSource(v,hit.buffer,at,offset);v.params=position;
      }
+     mixLevel();
    },delayed);
  },200);
 }
 
 let spatialReady,pendingStream;
 function setupPropagation(){
+ const ac=ctx;
  if(!ctx.audioWorklet||!window.AudioWorkletNode)return Promise.resolve(false);
  if(!spatialReady){
    const processor=`
@@ -5063,7 +5071,8 @@ function setupPropagation(){
     registerProcessor('bell-guard',BellGuard);
    `;
    const url=URL.createObjectURL(new Blob([$('dsp').textContent,processor],{type:'text/javascript'}));
-   spatialReady=ctx.audioWorklet.addModule(url).then(()=>{
+   spatialReady=ac.audioWorklet.addModule(url).then(()=>{
+     if(ac!==ctx||ac.state==='closed')return false;
      const node=new AudioWorkletNode(ctx,'bell-guard',{channelCount:2,channelCountMode:'explicit',outputChannelCount:[2]});
      analyser.disconnect();analyser.connect(node).connect(master);
      limiter=node;
@@ -5080,6 +5089,7 @@ function bindField(v,scene,impact){
  });
  field.connect(v.gain);
  field.onprocessorerror=()=>{
+    if(v.dead||field.context!==ctx)return;
     spatialReady=Promise.resolve(false);
     message('音声処理を切り替えます。もう一度撞いてください。',4000);
     silence(v);voices=voices.filter(w=>w!==v);state();
@@ -5091,19 +5101,80 @@ function listenHere(d){
 }
 
 
-function audioInit(){
- if(!ctx||ctx.state==='closed'){
-   spatialReady=null;
-   const AC=window.AudioContext||window.webkitAudioContext;
-   if(!AC)throw Error('このブラウザは Web Audio に対応していません。');
-   ctx=new AC({latencyHint:'interactive'});master=ctx.createGain();analyser=ctx.createAnalyser();
-   analyser.fftSize=2048;
-   limiter=ctx.createGain();
-   master.gain.value=+volume.value/100;analyser.connect(limiter).connect(master).connect(ctx.destination);
- }
- if(ctx.state!=='running')return ctx.resume();
+// Video apps and media elements may take over the phone's audio session.
+// Leave the rendered PCM and all bell parameters intact. Only a subsequent
+// user gesture may open another Web Audio output.
+let healthTimer=0,finishFade=null;
+function closeOutput(fade=false){
+ const old=ctx;
+ if(!old)return;
+ clearTimeout(healthTimer);
+ old.onstatechange=null;
+ ctx=master=analyser=limiter=spatialReady=null;
+ const close=()=>{
+   if(finishFade===close)finishFade=null;
+   if(old.state!=='closed')old.close().catch(()=>{});
+ };
+ if(fade&&!document.hidden&&old.state==='running'){
+   finishFade=close;
+   setTimeout(()=>{if(finishFade===close)close()},90);
+ }else close();
 }
-const volume=$('volume');let remembered=55;
+function handOffAudio(){
+ const playing=voices.length||previewVoice||comparisonVoice;
+ stop();endComparison();
+ closeOutput(playing);
+}
+// Returning via the OS or a restored tab can also bypass the video link.
+// Do not resume sounds automatically. Verify a running clock as well as
+// the state so an interrupted swing cannot leave the strike button locked.
+function checkOutput(){
+ // A backgrounded browser may defer the fade timer until the next tap.
+ if(document.hidden)finishFade?.();
+ clearTimeout(healthTimer);
+ const ac=ctx;
+ if(!ac||document.hidden)return;
+ const time=ac.currentTime;
+ healthTimer=setTimeout(()=>{
+   if(ac!==ctx||document.hidden)return;
+   if(ac.state==='running'&&ac.currentTime>time)return;
+   if(pending)return; // audioInit has its own bounded startup check
+   handOffAudio();
+ },450);
+}
+document.addEventListener('visibilitychange',checkOutput);
+window.addEventListener('pageshow',checkOutput);
+window.addEventListener('focus',checkOutput);
+function startOutput(){
+ finishFade?.();
+ spatialReady=null;
+ const AC=window.AudioContext||window.webkitAudioContext;
+ if(!AC)throw Error('このブラウザは Web Audio に対応していません。');
+ ctx=new AC({latencyHint:'interactive'});master=ctx.createGain();analyser=ctx.createAnalyser();
+ analyser.fftSize=2048;
+ limiter=ctx.createGain();
+ master.gain.value=+volume.value/100;
+ analyser.connect(limiter).connect(master).connect(ctx.destination);
+ ctx.onstatechange=checkOutput;
+}
+// Call resume synchronously inside the tap. Some interruptions leave the
+// promise unsettled even after the page becomes visible.
+async function audioInit(){
+ if(!ctx||ctx.state==='closed')startOutput();
+ const ac=ctx,time=ac.currentTime,begin=performance.now();
+ let error;
+ if(ac.state!=='running')ac.resume().catch(e=>{error=e});
+ while(ctx===ac){
+   if(ac.state==='running'&&ac.currentTime>time)return;
+   if(error||ac.state==='closed'||performance.now()-begin>1500){
+     throw error||new Error('Audio clock did not start');
+   }
+   await new Promise(done=>setTimeout(done,25));
+ }
+ throw new Error('Audio session replaced');
+}
+
+const volume=$('volume');let remembered=+volume.value;
 function vol(){
  const x=+volume.value;if(x)remembered=x;
  $('level').textContent=x+'%';track(volume);
@@ -5115,10 +5186,47 @@ function vol(){
 volume.oninput=vol;$('mute').onclick=()=>{volume.value=+volume.value?0:remembered;vol()};
 let msgTimer;
 function message(s,ms=0){clearTimeout(msgTimer);$('notice').textContent=s;if(ms)msgTimer=setTimeout(()=>message(''),ms)}
+// A prepared strike can last minutes. Reserve headroom for its remaining
+// peaks instead of treating an almost silent tail as a full-strength hit.
+// Cache suffix maxima in half-second bins. No PCM scanning during playback.
+const remainingPeaks=new WeakMap(),binFrames=SR/2;
+function trackPeaks(job,r){
+ const peaks=job.peaks??=new Float32Array(Math.ceil(r.n/binFrames));
+ for(let k=0;k<r.left.length;k+=binFrames){
+   let peak=0;
+   const end=Math.min(k+binFrames,r.left.length);
+   for(let j=k;j<end;j++)peak=Math.max(peak,Math.abs(r.left[j]),Math.abs(r.right[j]));
+   peaks[(r.base+k)/binFrames]=peak;
+ }
+ if(r.last){
+   for(let j=peaks.length-2;j>=0;j--)peaks[j]=Math.max(peaks[j],peaks[j+1]);
+   remainingPeaks.set(job.buffer,peaks);
+ }
+}
+function mixLevel(){
+ // Desktop worklet applies PeakGuard to the bus after summation.
+ if(!limiter?.gain)return;
+ const t=ctx.currentTime;
+ let total=0;
+ for(const v of voices){
+   if(!v.params){total+=PEAK_LIMIT;continue}
+   const index=Math.max(0,Math.floor((t-v.start)*SR/binFrames));
+   let peak=0;
+   // Old and new positions are crossfaded with complementary weights.
+   for(const s of v.sources)peak=Math.max(peak,remainingPeaks.get(s.buffer)?.[index]??PEAK_LIMIT);
+   total+=peak;
+ }
+ const target=total>PEAK_LIMIT?PEAK_LIMIT/total:1;
+ const gain=limiter.gain,level=gain.value;
+ gain.cancelScheduledValues(t);
+ gain.setValueAtTime(level,t);
+ // Reduce before the next attack. Let a retiring voice finish its fade
+ // before making the remaining voices louder.
+ if(target>level)gain.setValueAtTime(level,t+.19);
+ gain.linearRampToValueAtTime(target,t+(target<level ? .025 : .24));
+}
 function state(){
- // If worklets are unavailable each streamed voice has already passed
- // through PeakGuard in the worker. Reserve space for overlapping voices.
- if(limiter?.gain)limiter.gain.setTargetAtTime(1/Math.max(1,voices.length),ctx.currentTime,.012);
+ mixLevel();
  $('strike').disabled=pending||!!swing;$('strike').querySelector('span').textContent=pending?(preRender?'音を準備中…':'音を計算中…'):swing?'撞木を振っています…':current.wear.snapped?'交換して撞く':'鐘を撞く';
  $('strike').toggleAttribute('data-exchange',!!current.wear.snapped);
  $('scene').setAttribute('aria-label',current.wear.snapped?'撞木を交換して撞く':'鐘を撞く');
@@ -5128,7 +5236,7 @@ function state(){
 function silence(v,fade=.08){
  if(v.dead)return;
  v.dead=true;v.stream?.close();
- const t=ctx.currentTime;
+ const t=v.gain.context.currentTime;
  v.gain.gain.cancelScheduledValues(t);
  v.gain.gain.setValueAtTime(v.gain.gain.value,t);
  v.gain.gain.linearRampToValueAtTime(0,t+fade*.9);
@@ -5164,6 +5272,7 @@ let motions=[];
 async function play(){
  endReference();
  if(pending||swing)return;
+ if(ctx&&ctx.state!=='running')handOffAudio();
  stopPathAudio();
  if(!descent(current).v){message('振り幅が足りず、鐘に届きません',2400);return}
  const id=++epoch;pending=true;state();message('');
@@ -5171,16 +5280,22 @@ async function play(){
  cancelAnimationFrame(refresh);clearTimeout(prepareTimer);
  let v;
  const fail=e=>{
+   if(id!==epoch&&!v)return;
    if(v){silence(v);voices=voices.filter(w=>w!==v)}
-   if(id===epoch){clearTracks();pending=false;swing=null;state();message('音声を準備できませんでした。もう一度お試しください。',4500)}
+   if(id===epoch){
+     handOffAudio();
+     message('音声を準備できませんでした。もう一度「鐘を撞く」を押してください。',4500);
+   }
    console.error(e);
  };
  try{
    await audioInit();
+   if(id!==epoch)return;
    const live=preRender?false:await setupPropagation();
    if(id!==epoch)return;
    if(ctx.state!=='running')throw Error('Web Audio context suspended');
    const begin=(first,buffer)=>{
+     if(ctx.state!=='running')throw Error('Web Audio interrupted during render');
      const {scene,b,timber,damage,wear,events,world}=first;
      voices=voices.filter(w=>{if(w.key!==key){silence(w,.19);return false}return true});
      if(voices.length>=4)silence(voices.shift(),.18);
@@ -5204,7 +5319,7 @@ async function play(){
        v.params=p;v.duration=buffer.duration;
        bufferedSource(v,buffer,v.start);
      }
-     pending=false;state();startFrame();
+     pending=false;state();checkOutput();startFrame();
      if(!+volume.value)message('消音中です',1700);
    };
    const stream=()=>{
@@ -5226,7 +5341,6 @@ async function play(){
      prepareHit(p,hit=>{
        if(id!==epoch)return;
        try{
-         if(ctx.state!=='running')throw Error('Web Audio context suspended');
          v={gain:ctx.createGain(),sources:new Set(),key};
          begin(hit.first,hit.buffer);
        }catch(e){fail(e)}
