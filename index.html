@@ -331,6 +331,30 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #viewAngle{display:inline-block;width:44px;vertical-align:middle;margin-right:6px}
 #templeCard [hidden]{display:none!important}
 
+
+#multiLab{margin:6px 0 10px;border-radius:9px;border:1px solid #405457;background:#0d1b23;padding:0 11px;min-width:0}
+#multiLab>summary{color:var(--gold);padding:10px 0}
+#multiLab .note,#batchSummary,#batchCandidates{font-size:12px;line-height:1.65;margin:6px 0 9px;color:#bacad1;overflow-wrap:anywhere}
+#multiLab h3{color:var(--bright);font:500 16px var(--mincho);margin:10px 0 6px}
+#multiLab :is(select,input[type=number]){border-radius:6px;border:1px solid #43555b;background:#111e27;color:var(--bright);color-scheme:dark;font:14px sans-serif;width:100%;min-width:0;padding:7px 6px;margin:3px 0}
+#multiLab label:not(.infer){display:block;color:var(--sub);font-size:12px;margin-top:6px}
+#repeatFiles{font-size:13px;margin:5px 0;max-width:100%}
+#multiLab #caseActive,#multiLab #batchStatus{color:var(--gold)}
+#multiLab details{border-top:1px solid #ffffff20}
+#multiLab .ab{gap:6px;flex-wrap:wrap}
+#multiLab .ab button{flex:1 1 auto;min-height:36px;min-width:0}
+#multiLab summary:focus-visible{outline:2px solid var(--gold)}
+#pointMap{max-width:100%;display:block;width:100%;background:#09161e;border-radius:7px}
+#multiLab [hidden]{display:none!important}
+#multiLab #starts label{display:grid;align-items:center;gap:6px;grid-template-columns:minmax(0,1fr) 99px;overflow-wrap:anywhere}
+#batchCandidates>div{border-top:1px solid #ffffff24;padding:8px 0}
+#multiLab .cmp td,#multiLab .cmp th{font-size:12px}
+#multiLab #starts input{font-size:16px}
+#multiLab .studyLinks a{color:var(--gold);font-size:12px}
+@media(max-width:410px){#multiLab{padding:0 8px}#multiLab select{font-size:13px}}
+
+
+#batchSummary,#batchCandidates{white-space:pre-line}
 </style></head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -377,8 +401,67 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 </div></div>
 <div class="templePicker">
  <label for="templeSelect">実在の梵鐘</label>
- <select id="templeSelect" aria-controls="templeCard"><option value="">寺院を選ぶ（14口）</option></select>
+ <select id="templeSelect" aria-controls="templeCard"><option value="">寺院を選ぶ（15口）</option></select>
 </div>
+<details id="multiLab" class="lab">
+ <summary>同じ鐘で複数の録音を比較</summary>
+ <p class="note">鐘と撞木を固定し、振り上げ角・打つ高さ・聴く距離・方角・受音点の高さだけを変えます。</p>
+ <div class="ab" id="goOahu"><button id="loadOahu">ハワイ平等院の検証結果を開く</button></div>
+ <section id="hawaii" hidden>
+  <h3>ハワイ平等院 ・ 4録音 17打</h3>
+  <p class="note">Filmscoreの2録音から同じ鐘の振動を推定し、Mista Bumpyの別の2録音で検証しました。宇治の平等院とは別の鐘です。録音者による位置・強さの実測値はありません。</p>
+  <label>検証する打撃<select id="observed"></select></label>
+  <label>変更する条件<select id="strategy">
+    <option value="fixed">録音ごとに位置を固定して撞き方を変更</option>
+    <option value="first">最初の一打で決めた条件を全打に使用</option>
+    <option value="strike">撞き方だけ変更</option>
+    <option value="mic">聴く位置だけ変更</option>
+    <option value="all">毎回、位置と撞き方を変更</option>
+  </select></label>
+  <p id="targetNote" class="note"></p>
+  <svg id="pointMap" role="img" viewBox="0 0 336 128" aria-label="打点からの方角と聴く位置の比較"></svg>
+  <div class="ab"><button id="replayBase">基準をセット</button><button id="replayCase">候補をセット</button></div>
+  <p class="note" id="caseActive" role="status"></p>
+  <p class="note">セットすると共通の鐘・撞木と無傷の状態に戻ります。「鐘を撞く」で試聴できます。下の表は保存済みの結果です。</p>
+  <label>平均誤差の対象<select id="scopeSet">
+   <option value="test">検証用の全15打</option><option value="later">各録音の初打を除いた13打</option>
+   <option value="232333">録音 C ・ 8打</option><option value="257721">録音 D ・ 7打</option>
+   <option value="item">選択中の一打</option></select></label>
+  <table class="cmp"><thead><tr><th>誤差（dB）</th><th>基準</th><th>候補</th><th>差</th></tr></thead><tbody id="fieldScores"></tbody></table>
+  <p class="note">小さいほど録音に近い値です。基準は調整用録音だけで決めた設定。各録音の初打を除いて「最初の一打で決めた条件」を選ぶと、後続の録音を使わずに予測した結果になります。</p>
+  <details><summary>共通する振動と一打ごとの減衰</summary>
+   <p class="note">調整用2本で周波数と減衰を共有し、各録音で振幅と位相を別に推定しました。下表は近い2成分ずつを分離した結果です。</p>
+   <table class="cmp"><thead><tr><th>周波数 Hz</th><th>減衰 dB/秒</th><th>A 内 dB</th><th>B 内 dB</th></tr></thead>
+   <tbody><tr><th>123.66</th><td>0.39</td><td>0.0</td><td>0.0</td></tr>
+   <tr><th>124.24</th><td>0.35</td><td>−28.4</td><td>−27.7</td></tr>
+   <tr><th>305.10</th><td>5.50</td><td>0.0</td><td>0.0</td></tr>
+   <tr><th>304.01</th><td>5.94</td><td>−14.6</td><td>−11.4</td></tr></tbody></table>
+   <p class="note">各対の強い成分が0 dB。録音の特性や直前の余韻も含む推定値です。</p>
+   <p class="note" id="measTitle"></p>
+   <table class="cmp"><thead><tr><th>経過</th><th>実録音</th><th>基準</th><th>候補</th></tr></thead><tbody id="multiDrops"></tbody></table>
+  </details>
+  <details><summary>比較条件と録音の出典</summary>
+   <p class="note">候補は一打の最初の1.44秒で選択。5通りの撞き方と66通りの受音位置を組み合わせ、打撃の包絡、帯域別の音圧とエネルギー分布を比較しました。録音の絶対音量は不明で、角度や位置は一意に決まりません。検証に使った2本に録音機器を統一した記録はありません。</p>
+   <p class="note">検証用の打撃直後の音量差は録音C内で10.8 dB、D内で11.9 dB（260〜1,550 Hzの最初の120 msの実効値）。打撃力以外に位置・収録ゲイン・前の打撃も影響し得ます。2.5秒以降に使えた時間窓は15打で計41個です。</p>
+   <p class="note">各打の先頭120 msは40〜2,000 Hz・2 msの実効値を比較。音色は0.8、2.5、5、8、10秒を中心とした1.28秒窓、50〜1,600 Hzの1/6オクターブ分布。0.8秒の最大帯域を基準に−45 dBまで比較します。減衰は110〜140 Hzと280〜330 Hzのピーク±2 Hzで0.8秒からの変化（下限−55 dB）。次の打撃やファイル末尾にかかる窓を除外し、一打ずつ絶対誤差を平均しています。</p>
+   <p class="note">MP3試聴版を48 kHz・モノラルに変換して解析。録音は再配布せず、合成音は毎回計算します。Dの冒頭の物音と終盤の硬貨の音は評価から除外しました。</p>
+   <div id="oahuSources" class="studyLinks"></div>
+   <div class="ab"><button id="multiExport">全17打の数値と設定を保存（JSON）</button></div>
+  </details>
+ </section>
+ <details id="personalStudy">
+  <summary>手元の録音で位置と撞き方を推定</summary>
+  <p class="note">一打ずつの音声を1〜6本選択。開始秒が空欄なら先頭12秒から自動検出。各32 MBまで。録音はブラウザ内だけで解析します。複数選ぶと共通のピークと録音ごとのばらつきも表示します。</p>
+  <input type="file" accept="audio/*" multiple id="repeatFiles" aria-label="同じ鐘の録音を選択">
+  <div id="starts"></div>
+  <label class="infer"><input type="checkbox" id="holdMic">最初の録音と同じ位置で計算</label>
+  <div class="ab"><button id="runBatch" disabled>現在の鐘を固定して計算</button><button id="resetBatch">クリア</button></div>
+  <p id="batchStatus" role="status" class="note"></p>
+  <div id="batchSummary"></div><div id="batchCandidates"></div>
+  <p class="note">自動検出では冒頭の雑音を打撃と取り違えることがあります。その場合は開始秒を入力してください。数十秒かかる場合があります。候補には聴く位置と撞き方の変化以外に、建物・マイクの違いも混ざり得ます。</p>
+ </details>
+</details>
+
 <section id="templeCard" hidden aria-label="実測値と計算値の比較">
  <div class="cmpTop"><strong id="templeName"></strong><button id="restoreTemple">設定を戻す</button></div>
  <label class="infer"><input type="checkbox" id="inferInputs" checked>この鐘の音も使って個別調整</label>
@@ -437,7 +520,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  <summary>質量と断面を確認<span id="massNow"></span></summary>
  <p class="note" id="massParts"></p><p class="note" id="massAssumptions"></p>
  <p id="recordCheck"></p>
- <details><summary>試算の範囲と仮定</summary>
+ <details id="boundsNotes"><summary>試算の範囲と仮定</summary>
  <p class="note">資料の口径と高さを固定し、上部の幅を口径の77.1〜93.9%、中部を81.6〜96.4%、笠厚を縁厚の15〜71%、縁の高さを48〜172%、下胴の増減を±30%としました。上部の幅が中部を超える組合せを省きました。</p>
  <p class="note">縁厚は資料の±1 mm（永観堂は64〜112 mm）、胴厚は資料の±2 mm、未測定なら縁厚の24〜44%。質量はこれらの端の組合せを比較。基音はヤング率87〜123 GPaを含む128候補のうち上記条件に合うものを使い、5〜95パーセンタイルを示しています。振動の対の平均を使い、内部空気との結合はこの試算では省きました。</p>
  <p class="note">この幅は感度を見る仮定です。資料の測定精度や統計的な信頼区間は示していません。現在の編集内容には連動しません。</p></details>
@@ -470,7 +553,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 </details>
 </section>
 <div id="listenerParams"></div>
- <p id="azNote"><svg id="viewAngle" aria-label="打点と聴く方角の平面図" role="img" viewBox="0 0 48 48"><circle cx="24" cy="24" r="11" fill="none" stroke="#e9bc79" stroke-width="3"/><path stroke="#e9bc79" d="M2 24H13" stroke-width="4"/><g id="viewMark"><path d="M5 24H24" stroke="#88e6da"/><circle cx="5" cy="24" r="3.5" fill="#88e6da"/></g></svg>上から見た打点と聴く方角。方角は次の一打に反映します。</p>
+ <p id="azNote"><svg id="viewAngle" aria-label="打点と聴く方角の平面図" role="img" viewBox="0 0 48 48"><circle cx="24" cy="24" r="11" fill="none" stroke="#e9bc79" stroke-width="3"/><path stroke="#e9bc79" d="M2 24H13" stroke-width="4"/><g id="viewMark"><path d="M5 24H24" stroke="#88e6da"/><circle cx="5" cy="24" r="3.5" fill="#88e6da"/></g></svg>上から見た打点と聴く方角。方角と受音点の高さは次の一打に反映します。人の身長は固定で、黄色の点が受音点です。</p>
 <nav class="tabs" aria-label="設定の種類">
 <button aria-pressed="true" data-panel="shape">形状</button>
 <button aria-pressed="false" data-panel="material">材質</button>
@@ -480,7 +563,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  <div class="caption">形状プリセット<span class="tag" id="shapeTag"></span></div>
  <div class="options" role="group" aria-label="鐘の形状" id="forms"></div>
  <div id="bodyParams"></div>
- <div class="insight sectionView unevenBox"><svg id="unevenView" viewBox="0 0 76 76" aria-label="縁を下から見た厚さの分布"></svg><div><strong>縁の厚みの分布</strong><div id="variationInfo"></div></div></div>
+ <div class="insight sectionView unevenBox"><svg id="unevenView" viewBox="0 0 76 76" aria-label="縁を下から見た厚さの分布"></svg><div><strong>縁の厚みの分布（右の点が打点）</strong><div id="variationInfo"></div></div></div>
  <div class="insight sectionView">
   <svg id="edgeView" viewBox="0 0 146 91" aria-label="下部の縁の断面寸法"></svg>
   <div><strong>縁の断面</strong><div id="rimVal"></div><div id="innerVal"></div></div>
@@ -574,13 +657,15 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
   <p>「予測」はその鐘の音を使わず、寸法と質量の記載を断面に反映します。測定誤差が不明なため重みは仮定です。知恩院・方広寺は3口の概算範囲を緩い制約とし、知恩院では70 tの記載も低い重みで考慮しました。断面の端の組合せから外れても誤記とは断定できません。</p>
   <p>「個別調整」は寸法・質量の差と部分音のずれを同時に抑えた断面の候補です。損失や厚みのむらも推定します。増上寺と永観堂では各1打のピーク、減衰、打撃直後の音量、音色の推移から、内部粘性や聴く方向を含む候補を比較しました。東大寺は公表された撞木を使い、文献の測定値と比較しました。個別調整後の一致は未知の鐘に対する予測精度を表しません。</p>
   <p>「実測値から微調整」は現在の鐘を起点に最大4回の反復で、測定値との残差と変更量を同時に抑えます。数値を入れた金属の質量や周波数に強制的に合わせる処理はありません。60 dB減衰を空にすると内部損失は固定します。候補を反映した後も各スライダーを調整できます。</p>
+  <p>ハワイ平等院では2録音から、周波数と減衰を共有して振幅と位相を録音ごとに変える減衰正弦波を同時に当てはめました。共通の断面・物性を求め、別の録音者の2本で検証しています。受音点の高さは鏡像法で地面反射と直接音の行路差に、むらの向きは円周方向の振動の励起と打点の局所厚に影響します。</p>
+  <p>「手元の録音」ではすべての録音にある強いピークを±1 Hzまたは±0.4%の広い方で照合します。位置と撞き方は各打の最初の1.44秒の音色、打撃直後の包絡、帯域エネルギーの分布から推定します。共通するピークがすべて鐘の固有振動とは限りません。部屋やマイクの伝達特性の完全な分離はできません。</p>
   <p>長命寺と金戒光明寺でも公開録音の打撃を解析しました。打撃の0.8秒後に強い3成分は長命寺で146.25、473.75、345.75 Hz、金戒光明寺で234.75、347.50、314.50 Hzでした。録音した個体の断面寸法が不足しているため共通式にも予測精度の評価にも使用していません。</p>
 
   <p>画面の「楕円振動」は打撃前の対の片側、比較表の「基音」は打撃後の対の中心です。厚みのむらが大きい場合や損傷が進むと差が広がります。</p>
   <p>選択した鐘と同じ個体でも、吊り方や撞木、気象条件、録音位置によって結果が変わります。現地の建物や収録機器は再現していません。試聴は1回の測定時点の音色を比べるための近似です。</p>
  </details>
  <h3>測定資料</h3>
- <div class="studyLinks">
+ <div class="studyLinks"><a href="https://byodo-in.com/explore/" target="_blank" rel="noopener noreferrer">ハワイ平等院　Sacred Bell ↗</a>
   <a href="https://www.eikando.or.jp/keidaizu.html" target="_blank" rel="noopener noreferrer">永観堂　公式録音 ↗</a>
   <a href="https://www.eikando.or.jp/pdf/Bonsho.pdf" target="_blank" rel="noopener noreferrer">結城浩徳『永観堂の梵鐘』寸法と推定質量 ↗</a>
   <a href="https://www.zojoji.or.jp/mame/" target="_blank" rel="noopener noreferrer">増上寺　大梵鐘の公表質量 ↗</a>
@@ -625,7 +710,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <h3>形と振動</h3>
 <p>3つの幅は外径です。「断面表示」で内側の形を確認できます。「胴の厚さ」は下端から肩までの高さの4分の3の位置で、縁厚に対する割合を指定します。「下胴の増減」はこの位置から縁の上端までの中間で最も大きくなります。「縁の高さ」は縁厚に対する比率で、最大は鐘全体の高さの14.5%です。天井の厚さも縁の厚さから推定します。半径より厚い部分は軸付近まで金属で埋めます。装飾や吊り金具の細部は省略しています。</p>
 <p>鐘の縦断面を二次の有限要素に分け、円周方向に0〜10次の波を仮定して、各次数で最大10個の固有振動を求めます。「楕円振動」は口が楕円に変わる最初の2次モードの周波数です。過去の測定と簡略化した断面のずれをもとに、低次の振動、音圧、減衰を補正しています。対に分かれたときは剛性と質量の比が大きい側を表示します。別の成分が最も強く聞こえる場合もあります。</p>
-<p>「厚みのむら」は円周に沿った厚さの平均厚さに対する最大偏差です。固定したむらの分布を拡大・縮小し、直交する2方向の振動に対する曲げ剛性と質量の差を近似します。周波数が近く、両方が十分に鳴ると、うなりが生じます。</p>
+<p>「厚みのむら」は円周に沿った厚さの平均厚さに対する最大偏差です。「厚みのむらの向き」で打点に対して分布を回転させます。むらの大きさに合わせて厚さの偏差を拡大・縮小し、直交する2方向の振動に対する曲げ剛性と質量の差を近似します。周波数が近く、両方が十分に鳴ると、うなりが生じます。</p>
 <h3>材質と打撃</h3>
 <p>配合は質量比です。配合を変えるとヤング率、内部損失係数、降伏強さ、破壊靱性を推定し直します。内部損失係数は振動エネルギーが金属内部で失われる度合いで、100 ppmは0.0001です。材質や木の数値は代表値をもとにした仮定です。鋳造、熱処理、木の含水率は個別に扱っていません。実在しない組み合わせも選べます。</p>
 <p>金色の点を上下にドラッグして打点を指定できます。木部の長さと重さ、密度から直径を求めます。金具の質量は慣性に加えます。木口と鐘の曲率、衝突時のエネルギーと両方の材質から接触面の広さを推定し、面内の圧力分布で各振動の励起を計算します。静止時の隙間は3.5 cmです。吊り紐の長さと角度から衝突速度を求め、撞木の縦振動と鐘の各モードが打点に及ぼす動きを計算します。鐘の振動には水平方向の力を使い、撞木の曲げには壁の傾きと木口の中心からのずれを考慮します。打点が欠けた場合は円形の木口を高さ方向に分割し、残った面積と縁の位置から力を求めます。穴より細い木口は縁をかすめる近似です。</p>
@@ -639,7 +724,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <p>打点、角度、紐の長さ、聴く位置を変えても損傷は残ります。鐘の形状・材質を変えると鐘を、撞木の寸法・質量・材質を変えると撞木を新しくします。「損傷を戻す」は両方を復元します。WAV保存は次の一打の予測で、損傷を進めません。</p>
 <h3>響きと聴く位置</h3>
 <p>各振動の強さは接触力の時間変化、打点での変位、表面から放射される音の干渉から求めます。減衰は材料・支持部の損失と空気中への放射から推定します。高さごとの内径から空気の通り道を32区間に分割し、軸方向の共鳴を最大6つ求めます。内壁の動きと音圧を連成させ、開口や損傷部からの放射と損失を計算します。空洞の横方向の共鳴や多重散乱は省略しています。グラフは水平方向の放射に、静止時の直接音と初期反射を加えた近似です。</p>
-<p>人を左右にドラッグして聴く距離を調整できます。身長170 cm、耳の高さ157 cm、鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れや、地面と壁からの反射、残響を計算します。AudioWorklet対応時は再生中も聴く位置を移せます。</p>
+<p>人を左右にドラッグして聴く距離を調整できます。シルエットは身長170 cm。受音点は初期値が地上157 cmで、変更すると黄色の点が動き、直接音と地面反射の到達時間差も変わります。鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れや、地面と壁からの反射、残響を計算します。AudioWorklet対応時は再生中も聴く位置を移せます。</p>
 <p>鐘の音は遠くでも音量差が小さくなるように補正しています。離れるほど直接音の割合が下がり、反響が目立ちます。木や鐘の割れる音と破片の衝突音は補正せず、離れるほど小さくなり、高音も弱まります。</p>
 <p class="note" id="detailValues"></p>
 <p class="note">実測音の再現や構造設計を保証するものではありません。極端な寸法では誤差が増えます。出力は48 kHz、部分音は約20.6 kHzまで、接触は最長80 ms、再生と書き出しは一打につき最長5分です。強い一打は全体の音量を先に下げ、過大なピークは左右連動のリミッターで抑えます。小さな音量からお試しください。</p>
@@ -801,7 +886,7 @@ function splitLaw(p,b){
  };
 }
 
-const defaults={...shapeOf('classic',110),height:150,wall:92,bodyRatio:34.25,roofRatio:43,viscNS:0,azimuth:0,lipScale:110,belly:0,uneven:1,...recipe('bronze'),angle:32,mass:32,hardware:0,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[],wear:cleanWood(),rubble:[]};
+const defaults={...shapeOf('classic',110),height:150,wall:92,bodyRatio:34.25,roofRatio:43,viscNS:0,azimuth:0,micHeight:1.57,castAngle:0,lipScale:110,belly:0,uneven:1,...recipe('bronze'),angle:32,mass:32,hardware:0,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[],wear:cleanWood(),rubble:[]};
 const toRad=d=>PI*d/180;
 function blendColor(stops){
  const chan=[0,0,0];let total=0;
@@ -1444,7 +1529,20 @@ const angular=Float64Array.from({length:256},(_,j)=>{
  return [1,2,4,6,8,10,12,14,16,18,20].reduce((s,n,i)=>s+Math.cos(n*t+.82+i*1.913)/(1+i*.46),0);
 });
 const peak=Math.max(...angular.map(Math.abs));
-function variation(p,j){return 1+angular[j]/peak*p.uneven*.01}
+// Rotate the same periodic wall pattern relative to the striking boss.
+// Neither the listener nor the incident momentum changes its orientation.
+let lastOrientation=0,oriented=angular;
+function variation(p,j){
+ const angle=p.castAngle||0;
+ if(angle!==lastOrientation){
+   lastOrientation=angle;
+   oriented=angle===0||angle===360?angular:Float64Array.from(angular,(_,i)=>{
+     const t=TAU*i/256-toRad(angle);
+     return [1,2,4,6,8,10,12,14,16,18,20].reduce((s,n,m)=>s+Math.cos(n*t+.82+m*1.913)/(1+m*.46),0);
+   });
+ }
+ return 1+oriented[j]/peak*p.uneven*.01;
+}
 function basics(p){
  const m=alloy(p),fall=descent(p),wood=timberOf(p);
  return {...geometry(p,m),woodE:p.woodE,...fall,m,energy:.5*wood.mass*sq(fall.speed),wood};
@@ -2002,9 +2100,9 @@ function eventAudio(events,world,scene=null){
    // Correct the direct distance for the actual point of each collision.
    let time=hit.t,energy=hit.energy;
    if(scene){
-     const {origin:o,distance:d}=scene;
-     const ref=Math.hypot(d+o.x,(channel===snap?o.y:o.ground)-EAR_LEVEL);
-     const range=Math.max(.25,Math.hypot(d+hit.x,-hit.y-EAR_LEVEL));
+     const {origin:o,distance:d,micHeight=EAR_LEVEL}=scene;
+     const ref=Math.hypot(d+o.x,(channel===snap?o.y:o.ground)-micHeight);
+     const range=Math.max(.25,Math.hypot(d+hit.x,-hit.y-micHeight));
      time=Math.max(0,time+(range-ref)/C0);
      energy*=sq(fragmentLevel(range)/fragmentLevel(ref));
    }
@@ -2074,7 +2172,8 @@ const fragmentLevel=r=>1.55/(Math.max(1.2,r)*Math.hypot(1,r/(walls[0].offset+wal
 const airFilter=(rate,d,fragment=false)=>1-Math.exp(-TAU*18500/(rate*(1+(fragment ? .115 : .019)*d)));
 
 class Courtyard{
- constructor(rate,curve,arm,height,distance,fragment=false){
+ constructor(rate,curve,arm,height,distance,fragment=false,micHeight=EAR_LEVEL){
+   this.micHeight=micHeight;
    this.fragment=fragment;
    this.rate=rate;this.curve=curve;this.arm=arm;this.height=height;
    this.distance=this.target=distance;
@@ -2096,7 +2195,7 @@ class Courtyard{
    const ang=swingAt(this.curve,time-d/343);
    const s=Math.sin(ang),c=Math.cos(ang);
    const x=d-this.arm*s,h=this.height+this.arm*(1-c);
-   const direct=Math.hypot(x,h-EAR_LEVEL),ground=Math.hypot(x,h+EAR_LEVEL);
+   const direct=Math.hypot(x,h-this.micHeight),ground=Math.hypot(x,h+this.micHeight);
    
    const k=this.rate/343;
    p[0]=direct*k;p[1]=ground*k;
@@ -2214,9 +2313,9 @@ function runModes(parts,out,offset){
 class SoundField{
  constructor(rate,scene){
    const {curve,arm,height,distance,origin}=scene;
-   this.main=new Courtyard(rate,curve,arm,height,distance);
+   this.main=new Courtyard(rate,curve,arm,height,distance,false,scene.micHeight);
    if(origin){
-     const fixed=h=>new Courtyard(rate,new Float32Array(2),0,h,distance+origin.x,true);
+     const fixed=h=>new Courtyard(rate,new Float32Array(2),0,h,distance+origin.x,true,scene.micHeight);
      this.snap=fixed(origin.y);this.floor=fixed(origin.ground);
      this.dx=origin.x;
    }
@@ -2278,7 +2377,7 @@ function* render(p,live=false,body=null,bellOnly=false){
  const {b,c,before,events,world}=strikeSolution(p,body),n=Math.ceil(duration(b,c)*SR);
  const {bell,timber}=motionCurves(b,c,n/SR);
  const origin=(!bellOnly&&events.length)?{x:before.hitRadius+(c.snap?before.wood.span*.5:0),y:events[0].height,ground:0}:null;
- const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,origin};
+ const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,micHeight:p.micHeight,origin};
  const space=live?null:new SoundField(SR,scene),guard=live?null:new PeakGuard(SR);
  const parts=[],dry=new Float32Array(BLOCK);
  // Solo after solving the coupled impact. Keep damage, the force history,
@@ -2422,6 +2521,131 @@ function refineStrike(job,progress){
  return {initial:base.values,after:best.values,next:best.params,better:best.cost+.001<base.cost};
 }
 
+
+function attackTime(pcm,rate){
+ let peak=0;
+ for(let j=0;j<Math.min(pcm.length,2*rate);j++)peak=Math.max(peak,Math.abs(pcm[j]));
+ if(peak<1e-7)return 0;
+ const i=pcm.findIndex(x=>Math.abs(x)>.06*peak);
+ return Math.max(0,i-Math.round(rate*.002));
+}
+function recordedPeaks(samples,rate,time=.8){
+ const size=Math.min(samples.length,Math.round(rate*1.28));
+ const start=Math.max(0,Math.min(samples.length-size,Math.round(time*rate-size/2)));
+ const N=2**Math.ceil(Math.log2(size*2)),a=new Float64Array(N),b=new Float64Array(N);
+ for(let j=0;j<size;j++)a[j]=samples[j+start]*(.5-.5*Math.cos(TAU*j/(size-1)));
+ for(let j=1,k=0;j<N;j++){
+   let m=N>>1;
+   for(;k&m;m>>=1)k^=m;
+   k^=m;
+   if(j<k){const v=a[j];a[j]=a[k];a[k]=v}
+ }
+ for(let n=2;n<=N;n*=2){
+   const half=n/2,co=Math.cos(TAU/n),si=-Math.sin(TAU/n);
+   for(let k=0;k<N;k+=n){
+     let x=1,y=0;
+     for(let j=k;j<k+half;j++){
+       const l=j+half,re=a[l]*x-b[l]*y,im=a[l]*y+b[l]*x;
+       a[l]=a[j]-re;b[l]=b[j]-im;a[j]+=re;b[j]+=im;
+       const nx=x*co-y*si;y=y*co+x*si;x=nx;
+     }
+   }
+ }
+ const db=i=>10*Math.log10(1e-30+a[i]*a[i]+b[i]*b[i]);
+ const peaks=[],out=[];
+ for(let i=Math.ceil(20*N/rate);i<Math.min(N/2-1,2000*N/rate);i++){
+   const l=db(i-1),m=db(i),r=db(i+1);
+   if(m<=l||m<r||m< -100)continue;
+   const t=.5*(l-r)/(l-2*m+r);
+   peaks.push({freq:(i+t)*rate/N,level:m-.25*(l-r)*t});
+ }
+ for(const p of peaks.sort((a,b)=>b.level-a.level)){
+   if(out.length===5||p.level<peaks[0].level-30)break;
+   if(out.every(q=>Math.abs(q.freq-p.freq)>Math.max(3,p.freq*.018)))out.push(p);
+ }
+ return {out,scale:N/rate,bin:i=>a[i]*a[i]+b[i]*b[i]};
+}
+
+// Compare the first 1.44 s, with a single gain removed. Hold later frames out.
+const conditionKeys=['angle','hit','azimuth','distance','micHeight'];
+const conditionsOf=p=>Object.fromEntries(conditionKeys.map(k=>[k,p[k]]));
+function earlySignature(samples,rate,at){
+ const y=samples.subarray(at,at+Math.round(1.44*rate));
+ if(y.length<rate*1.43)throw Error('打撃から1.5秒以上ある一打が必要です。');
+ const fft=recordedPeaks(y,rate);
+ const spectrum=new Float64Array(31), attack=new Float64Array(30);
+ for(let i=1;i<=1700*fft.scale;i++){
+   const k=6*Math.log2(i/(50*fft.scale)),j=Math.floor(k),x=fft.bin(i);
+   if(j>=0&&j<31)spectrum[j]+=(1-k+j)*x;
+   if(j>=-1&&j<30)spectrum[j+1]+=(k-j)*x;
+ }
+ for(let j=0;j<30;j++){
+   const stop=Math.round((j+1)*rate*.004);
+   for(let i=Math.round(j*rate*.004);i<stop;i++)attack[j]+=sq(y[i]);
+ }
+ const db=(v,floor)=>{const max=Math.max(...v,1e-18);return Array.from(v,x=>+Math.max(floor,10*Math.log10(1e-18+x/max)).toFixed(3))};
+ return {bands:db(spectrum,-45),rise:db(attack,-36)};
+}
+function initialCost(a,b){
+ // Average spectral and attack-envelope distances. Preserve the levels
+ // of all partials relative to one another, including weak and missing ones.
+ const err=(x,y)=>x.reduce((s,v,j)=>s+Math.abs(v-y[j]),0)/x.length;
+ const tone=err(a.bands,b.bands),attack=err(a.rise,b.rise);
+ const power=x=>x.map(z=>10**(z/10));
+ const x=power(a.bands),y=power(b.bands);
+ const sum=t=>t.reduce((s,x)=>s+x,0);
+ const s=sum(x),t=sum(y);
+ const shape=Math.sqrt(.5*sum(x.map((z,i)=>sq(Math.sqrt(z/s)-Math.sqrt(y[i]/t)))));
+ return .6*tone+.4*attack+10*shape;
+}
+function conditionBank(p,tick){
+ if(p.dents.length||p.rubble.length||p.wear.crush||p.wear.chips||p.wear.split||p.wear.snapped)
+   throw Error('先に損傷をリセットしてください。');
+ const out=[],unique=a=>[...new Set(a)],angles=unique([p.azimuth,0,18,36,54,72,90,108,126,144,162,180]);
+ const nearest=Math.ceil(Math.max(p.diameter,p.upper,p.middle)/100+1)/2;
+ const sites=[[p.distance,p.micHeight],[Math.max(nearest,1.5),1.2],[Math.max(nearest,2),1.7],[4,1.05],[7,1.55],[14,1.8]];
+ const hits=[[p.angle,p.hit],[12,p.hit],[38,p.hit],[18,Math.max(1,p.hit-4)],[32,Math.min(85,p.hit+4)]];
+ let step=0;
+ for(const [angle,hit] of hits)for(const azimuth of angles){
+   tick(++step,angles.length*hits.length);
+   const trial={...p,angle,hit,azimuth};
+   const d=inspect(trial);
+   if(d.changed||d.snap||d.woodBroken||d.woodAdded||!d.force)continue;
+   // The receiver has no feedback into the impact. Reuse one dry strike
+   // over a set of receiver heights and ground-path lengths.
+   const dry=render(trial,true,d).next().value;
+   for(const [distance,micHeight] of sites){
+     const scene={...dry.first.scene,distance,micHeight};
+     const field=new SoundField(SR,scene),guard=new PeakGuard(SR);
+     const n=Math.min(dry.left.length,Math.ceil(SR*(1.52+distance/343)));
+     if(n<1.5*SR)continue;
+     const l=new Float32Array(n),r=new Float32Array(n);
+     for(let j=0;j<n;j+=128)field.process([dry.left],l,r,j/SR,j,Math.min(n-j,128));
+     guard.process(l,r,l,r);
+     for(let j=0;j<n;j++)l[j]=.5*(l[j]+r[j]);
+     const at=attackTime(l,SR);
+     if(at+1.44*SR>l.length)continue;
+     out.push({c:{angle,hit,azimuth,distance,micHeight},s:earlySignature(l,SR,at)});
+   }
+ }
+ if(!out.length)throw Error('空振りや破損を避けられる設定がありません。');
+ return out;
+}
+function rankConditions(bank,reference){
+ return bank.map(q=>({c:q.c,score:initialCost(q.s,reference)})).sort((a,b)=>a.score-b.score);
+}
+
+function findPositions({p,observations,hold},tick){
+ const trials=conditionBank(p,tick);
+ let first=null;
+ return observations.map(v=>{
+   const options=hold&&first?trials.filter(t=>['distance','micHeight','azimuth'].every(k=>t.c[k]===first[k])):trials;
+   const best=rankConditions(options,v)[0];
+   first??=best.c;
+   const original=trials.find(t=>conditionKeys.every(k=>t.c[k]===p[k]));
+   return {...best,before:original?initialCost(original.s,v):NaN};
+ });
+}
 </script><script>
 const $=id=>document.getElementById(id);
 const cycle=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
@@ -2535,9 +2759,9 @@ function paintGuide(){
    marks=rule(x,ty,x,bottom)+label(0,ty-27,(p.height*p.hit/100).toFixed(1)+' cm')+
       `<path d="M${x} ${ty}H${radius(hitPoint(p).t)}" stroke="#ffcf80" stroke-width="1.7" stroke-dasharray="5 5"/>`;
  }
- const ear=diagram.ground-EAR_LEVEL*100*diagram.scale;
+ const ear=diagram.ground-current.micHeight*100*diagram.scale;
  const left=cx-listenerSpan(current.distance)*100*diagram.scale;
- $('earLine').setAttribute('d',k==='distance'?`M${left} ${ear}L${cx} ${bottom-12}`:'');
+ $('earLine').setAttribute('d',(k==='distance'||k==='micHeight')?`M${left} ${ear}L${cx} ${bottom-12}`:'');
  $('guide').innerHTML=marks;
  const logKey=['angle','mass','hardware','span','hard','cleave','woodBend','length','hit','woodDensity','woodE','wood'].includes(k);
  $('log').style.filter=logKey?'drop-shadow(0 0 4px #ffd899)':'';
@@ -2719,8 +2943,8 @@ function listenerArt(d){
   <path d="M-6-145L-6-150Q-13-157-9-165Q-6-172 4-169L10-166L9-161L10-158L13-155L10-154L10-152L9-151L9-148Q9-146 5-146L5-141Q12-136 12-124L11-112L14-90L15-82Q3-79-17-83L-15-103Q-19-116-16-130Q-15-138-9-141L-10-144Z" fill="#0a1822" stroke="#bccdcc" stroke-width=".7"/>
   <path d="M-9-134Q-14-132-13-119L-11-104L-5-82L-3-77L1-76L3-78L1-85L1-89L-2-110L-1-127Q-1-133-6-134" fill="#10222b" stroke="#668087" stroke-width=".55"/>
   <path d="M-7-143L6-140L9-136M7-136Q13-130 10-113L14-90" fill="none" stroke="#ebd19a" stroke-width=".7"/>
-  <circle cy="-157" r="4.8" fill="#10222b" stroke="#ffda96" stroke-width="1"/>
-  <circle cy="-157" r="2.4" fill="#ffdc9f"/>
+  <path d="M10 -157H20V${-diagram.p.micHeight*100}" stroke="#eed295" stroke-dasharray="2 2" fill="none" opacity="${diagram.p.micHeight===1.57?0:.65}"/><g transform="translate(${diagram.p.micHeight===1.57?0:20} ${157-diagram.p.micHeight*100})"><circle cy="-157" r="4.8" fill="#10222b" stroke="#ffda96" stroke-width="1"/>
+  <circle cy="-157" r="2.4" fill="#ffdc9f"/></g>
   <rect data-handle="distance" x="-25" y="-175" width="50" height="177" fill="transparent"/>
  </g>
  <g stroke="#ffe0a7" stroke-width="1.8" opacity=".85" fill="none" transform="translate(${x} ${ground-84*s})">
@@ -2792,7 +3016,7 @@ function fitInstrument(){
  const {x,y,L,W,angle,top,scale,cx,ground,rh,arrival}=diagram;
  const right=Math.max(cx+Math.max(diagram.p.upper,diagram.p.middle,diagram.p.diameter)*scale*.5,x+GAP*scale*100+L*Math.sin(angle)+W)+30,left=cx-(listenerBase()+1.35)*100*scale;
  const topClearance=innerWidth<=600?119:81;
- const ceiling=Math.min(top-50*diagram.F-14,ground-170*scale-57,y-L*(Math.cos(arrival)-Math.cos(angle))-rh-topClearance);
+ const ceiling=Math.min(top-50*diagram.F-14,ground-Math.max(170,diagram.p.micHeight*100)*scale-57,y-L*(Math.cos(arrival)-Math.cos(angle))-rh-topClearance);
  const floor=Math.max(ground+59,y+rh+16);
  const width=Math.max(810,right-left,(floor-ceiling)*ratio),height=width/ratio;
  const x0=left-(width-(right-left))*.45;
@@ -2832,12 +3056,12 @@ function handles(){
 'use strict';
 let ctx,master,analyser,limiter,voices=[], pending=false, swing=null, frameId=0, epoch=0;
 const ranges={
- bodyParams:[['upper','上部の幅',12,350,.1,'cm'],['middle','中部の幅',12,350,.1,'cm'],['diameter','下部の幅（口径）',20,350,.1,'cm'],['height','鐘身の高さ',20,420,.1,'cm'],['wall','縁の厚さ',1,300,1,'mm'],['bodyRatio','胴の厚さ',5,95,.05,'%'],['belly','下胴の増減',-75,150,1,'%'],['lipScale','縁の高さ',20,220,1,'%'],['roofRatio','笠の厚さ（縁に対する比率）',10,125,.1,'%'],['uneven','厚みのむら',0,85,.01,'%']],
+ bodyParams:[['upper','上部の幅',12,350,.1,'cm'],['middle','中部の幅',12,350,.1,'cm'],['diameter','下部の幅（口径）',20,350,.1,'cm'],['height','鐘身の高さ',20,420,.1,'cm'],['wall','縁の厚さ',1,300,1,'mm'],['bodyRatio','胴の厚さ',5,95,.05,'%'],['belly','下胴の増減',-75,150,1,'%'],['lipScale','縁の高さ',20,220,1,'%'],['roofRatio','笠の厚さ（縁に対する比率）',10,125,.1,'%'],['uneven','厚みのむら',0,85,.01,'%'],['castAngle','厚みのむらの向き',0,360,1,'°']],
  recipeParams:elements.map(([key,name,sym,max])=>[key,name,0,max,1,'%']),
  metalParams:[['elastic','ヤング率',1,400,.1,'GPa'],['lossPPM','内部損失係数',10,5000,1,'ppm'],['viscNS','粘性係数 ÷ ヤング率',0,2000,1,'ns'],['strength','降伏強さ',1,1500,1,'MPa'],['tough','破壊靱性',1,180,1,'MPa√m']],
  logParams:[['hit','打つ高さ（下端から）',1,85,.01,'%'],['angle','振り上げ角度',0,90,1,'°'],['mass','撞木の重さ（木部）',.1,500,.1,'kg'],['hardware','金具の重さ',0,100,.1,'kg'],['span','撞木の長さ',30,500,1,'cm'],['length','吊り紐の長さ',10,500,1,'m']],
  woodParams:[['woodDensity','木の密度',80,1400,1,'kg/m³'],['woodE','繊維方向のヤング率',.1,40,.1,'GPa'],['hard','圧縮強さ',1,180,1,'MPa'],['cleave','繊維直角方向の引張強さ',.1,20,.1,'MPa'],['woodBend','曲げ強さ',.5,220,.5,'MPa']],
- listenerParams:[['azimuth','聴く方角（打点から）',0,180,1,'°'],['distance','聴く距離',.5,100,.5,'m']]
+ listenerParams:[['azimuth','聴く方角（打点から）',0,180,1,'°'],['distance','聴く距離',.5,100,.5,'m'],['micHeight','受音点の高さ',.05,3,.01,'m']]
 };
 
 const fields=Object.values(ranges).flat(),ids=elements.map(e=>e[0]);
@@ -2894,7 +3118,7 @@ function randomized(p={}){
  }
  roll('height',60,240);roll('diameter',54,185);roll('wall',12,145);
  roll('angle',9,78);roll('mass',4,100);roll('hardware',0,Math.min(8,q.mass*.12));roll('span',65,240);roll('length',60,250);
- roll('lipScale',76,143);roll('roofRatio',29,65);roll('azimuth',0,180);roll('belly',-20,25);roll('bodyRatio',26,48);roll('distance',1.5,10);roll('hit',4,74);roll('uneven',0,9);
+ roll('lipScale',76,143);roll('roofRatio',29,65);roll('azimuth',0,180);roll('micHeight',1.1,1.85);roll('castAngle',0,360);roll('belly',-20,25);roll('bodyRatio',26,48);roll('distance',1.5,10);roll('hit',4,74);roll('uneven',0,9);
  const shape=shapeOf(randPick(choices.form,shapeName(p)),q.diameter);
  for(const k of ['upper','middle'])roll(k,shape[k]*.78,shape[k]*1.22);
  for(const [k] of ranges.woodParams)roll(k,.77*q[k],1.22*q[k]);
@@ -2964,6 +3188,8 @@ const inferred=[
  {"upper":166.8755,"middle":165.9958,"roofRatio":85.9267,"lipScale":163.1041,"belly":-6.3568,"elastic":100.4169,"bodyRatio":41.4429,"wall":190.0967,"lossPPM":46,"viscNS":393,"uneven":2.48,"angle":29.6482,"mass":78.3132,"hit":18.1988,"azimuth":96},
  {"upper":81.7637,"middle":88.6473,"roofRatio":41.1598,"lipScale":119.4998,"belly":-10.7106,"elastic":110.2955,"bodyRatio":32.2589,"wall":90.1472,"lossPPM":93,"viscNS":224,"uneven":2.77,"angle":32.877,"mass":21.4911,"hit":29.0197,"azimuth":72}];
 function templeParams(r,useEstimate=true){
+ if(r===temples[14])return useEstimate?{...sharedOahu}:{...defaults,diameter:118,height:152.4,wall:120,bodyRatio:35,middle:106,upper:101,angle:24,mass:34,hit:24,length:165,span:150};
+
  const {D,H,h,T,upperWall}=r,height=+(H/.86).toFixed(1),diameter=D;
  const span=Math.round(D*1.28),mass=+(32*(D/110)**2).toFixed(1);
  const striker=r.name==='東大寺'?{...woods.zelkova,mass:180,hardware:20,span:448}:{mass,span};
@@ -2978,6 +3204,11 @@ const partialLevels=[
  [40,38,22,19,22],[30,40,28,22,22],[40,40,30,30,31],[40,32,36,23,36],
  [40,40,39,27,31],[36,40,37,34,29],[35,40,29,38.3,27.6]
 ];
+// Physical prior, followed by a single common inversion for the two calibration files.
+const sharedOahu={"upper":106.55514623667143,"middle":108.35072773005592,"diameter":121.08016385233249,"height":152.4,"wall":134.00551247479441,"bodyRatio":33.211147418024375,"roofRatio":38.69612962024991,"viscNS":143.2339639166797,"azimuth":162,"micHeight":1.2,"castAngle":110,"lipScale":103.40575541475589,"belly":-5.778147994758073,"uneven":3.4467848889175365,"cu":850,"sn":150,"zn":0,"fe":0,"carbon":0,"si":0,"angle":24,"mass":34,"hardware":0,"span":150,"length":165,"name":"ヒノキ","woodE":10,"woodDensity":470,"hard":42,"cleave":4.3,"woodBend":76,"hit":24,"distance":1.5,"dents":[],"wear":{"crush":0,"split":0,"lost":0,"chips":0},"rubble":[],"lossPPM":10.000000345330776,"tough":33,"strength":178,"elastic":104.64896014358479};
+const fieldTrials={"selection":[{"id":516051,"j":0,"at":10.116,"rms":-10.9,"contrast":29.2,"lr":0,"lag":0,"c":0,"base":1,"strike":1,"mic":1,"all":1,"fixed":1,"first":1,"n":5,"observed":[123.75,305.0],"err":{"base":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"strike":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"mic":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"first":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"fixed":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"all":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199]},"tracks":{"obs":[[0.0,-1.49,-2.98,-4.02,-3.65],[0.0,-9.18,-24.7,-35.75,-44.6]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"mic":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"first":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"fixed":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"all":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.25],"first":[123.75,305.25],"fixed":[123.75,305.25],"all":[123.75,305.25]}},{"id":516052,"j":0,"at":6.169,"rms":-32.1,"contrast":20.8,"lr":0,"lag":0,"c":0,"base":1,"strike":133,"mic":1,"all":133,"fixed":133,"first":133,"n":5,"observed":[123.75,305.0],"err":{"base":[3.81739,2.78524,1.11187,4.99493,0.09797,0.05645],"strike":[3.54858,2.72242,1.14663,4.99354,0.10087,0.05824],"mic":[3.81739,2.78524,1.11187,4.99493,0.09797,0.05645],"first":[3.54858,2.72242,1.14663,4.99354,0.10087,0.05824],"fixed":[3.54858,2.72242,1.14663,4.99354,0.10087,0.05824],"all":[3.54858,2.72242,1.14663,4.99354,0.10087,0.05824]},"tracks":{"obs":[[0.0,-1.52,-3.02,-5.08,-4.72],[0.0,-10.77,-25.36,-37.53,-47.76]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]],"mic":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"first":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]],"fixed":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]],"all":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.25],"first":[123.75,305.25],"fixed":[123.75,305.25],"all":[123.75,305.25]}},{"id":232333,"j":0,"at":6.163,"rms":-14.2,"contrast":34.8,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":217,"fixed":217,"first":217,"n":3,"observed":[123.75,305.5],"err":{"base":[5.52587,7.65472,4.94782,2.23744,0.44344,0.19793],"strike":[4.95507,7.32724,4.87158,2.23471,0.36623,0.16655],"mic":[4.61485,6.04295,4.62431,2.1429,0.37282,0.26679],"first":[4.51515,5.73749,4.55681,2.14402,0.33086,0.19487],"fixed":[4.51515,5.73749,4.55681,2.14402,0.33086,0.19487],"all":[4.51515,5.73749,4.55681,2.14402,0.33086,0.19487]},"tracks":{"obs":[[0.0,1.44,-0.38],[0.0,-6.55,-19.28]],"base":[[0.0,-0.85,-2.38],[0.0,-6.17,-15.0]],"strike":[[0.0,-0.85,-2.38],[0.0,-6.18,-15.01]],"mic":[[0.0,-0.65,-0.19],[0.0,-5.7,-13.84]],"first":[[0.0,-0.65,-0.19],[0.0,-5.7,-13.84]],"fixed":[[0.0,-0.65,-0.19],[0.0,-5.7,-13.84]],"all":[[0.0,-0.65,-0.19],[0.0,-5.7,-13.84]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":232333,"j":1,"at":13.492,"rms":-17.8,"contrast":28.8,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":43,"all":307,"fixed":217,"first":217,"n":2,"observed":[123.75,305.5],"err":{"base":[6.78614,6.8994,6.23796,1.51199,0.32697,0.18391],"strike":[6.05189,6.62196,5.90048,1.51091,0.25288,0.14742],"mic":[6.19515,5.9334,5.80991,1.30831,0.27563,0.20881],"first":[6.48666,5.63649,5.89361,1.84993,0.32421,0.30381],"fixed":[6.48666,5.63649,5.89361,1.84993,0.32421,0.30381],"all":[5.51214,5.72282,6.08187,1.30763,0.2503,0.23038]},"tracks":{"obs":[[0.0,-1.17],[0.0,-8.88]],"base":[[0.0,-0.85],[0.0,-6.17]],"strike":[[0.0,-0.85],[0.0,-6.18]],"mic":[[0.0,-0.8],[0.0,-6.64]],"first":[[0.0,-0.65],[0.0,-5.7]],"fixed":[[0.0,-0.65],[0.0,-5.7]],"all":[[0.0,-0.79],[0.0,-6.64]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.0],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.75,305.0]}},{"id":232333,"j":2,"at":18.638,"rms":-17.8,"contrast":27.4,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":31,"all":295,"fixed":217,"first":217,"n":2,"observed":[123.75,305.5],"err":{"base":[5.13818,6.28441,5.74747,1.09195,0.21575,0.09522],"strike":[4.04413,6.08068,5.40739,1.08804,0.16621,0.09617],"mic":[4.22287,6.15872,5.42737,0.66965,0.19182,0.10687],"first":[5.00812,5.64828,5.78932,1.36359,0.36721,0.35617],"fixed":[5.00812,5.64828,5.78932,1.36359,0.36721,0.35617],"all":[4.07272,5.93963,5.49685,0.66449,0.13723,0.1015]},"tracks":{"obs":[[0.0,-0.79],[0.0,-8.29]],"base":[[0.0,-0.85],[0.0,-6.17]],"strike":[[0.0,-0.85],[0.0,-6.18]],"mic":[[0.0,-0.85],[0.0,-7.02]],"first":[[0.0,-0.65],[0.0,-5.7]],"fixed":[[0.0,-0.65],[0.0,-5.7]],"all":[[0.0,-0.85],[0.0,-7.03]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.0],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.75,304.0]}},{"id":232333,"j":3,"at":23.353,"rms":-8.8,"contrast":34.7,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":85,"fixed":85,"first":217,"n":4,"observed":[123.75,305.5],"err":{"base":[6.2072,4.27435,2.37267,2.99143,0.49652,0.17052],"strike":[5.4195,3.81891,2.40521,2.98968,0.42112,0.14715],"mic":[5.4125,3.04721,2.29201,2.82465,0.37228,0.19981],"first":[5.5293,3.38727,2.26877,2.82632,0.34613,0.14942],"fixed":[5.3852,2.89846,2.25831,2.82914,0.37027,0.19145],"all":[5.3852,2.89846,2.25831,2.82914,0.37027,0.19145]},"tracks":{"obs":[[0.0,1.81,1.67,-1.2],[0.0,-6.32,-17.63,-34.3]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"first":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"fixed":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"all":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":232333,"j":4,"at":33.518,"rms":-7,"contrast":39.9,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":217,"fixed":217,"first":217,"n":4,"observed":[123.75,305.5],"err":{"base":[5.43398,5.24341,2.18087,3.20663,0.543,0.18887],"strike":[4.96085,4.67976,2.11572,3.20655,0.47129,0.1646],"mic":[4.30025,3.23685,1.94692,2.95701,0.38914,0.19211],"first":[4.20367,3.42946,1.91982,2.95867,0.37645,0.1487],"fixed":[4.20367,3.42946,1.91982,2.95867,0.37645,0.1487],"all":[4.20367,3.42946,1.91982,2.95867,0.37645,0.1487]},"tracks":{"obs":[[0.0,2.26,2.36,1.24],[0.0,-5.93,-16.93,-32.62]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"first":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"fixed":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"all":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":232333,"j":5,"at":43.945,"rms":-7.9,"contrast":36.7,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":49,"all":181,"fixed":217,"first":217,"n":5,"observed":[123.75,305.5],"err":{"base":[4.39754,6.76094,2.00421,3.71834,0.49131,0.14819],"strike":[4.41861,5.92281,1.90099,3.719,0.40874,0.12875],"mic":[4.06917,4.26164,1.97317,3.74732,0.28403,0.15336],"first":[4.94892,3.70998,1.72732,3.47387,0.25448,0.11258],"fixed":[4.94892,3.70998,1.72732,3.47387,0.25448,0.11258],"all":[4.02028,4.16439,1.98159,3.74576,0.28411,0.1566]},"tracks":{"obs":[[0.0,1.89,2.16,0.64,-0.85],[0.0,-5.11,-15.69,-32.35,-43.62]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.18,-35.02]],"mic":[[0.0,-0.65,-0.18,-3.64,-3.95],[0.0,-7.26,-19.0,-27.33,-36.37]],"first":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"fixed":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"all":[[0.0,-0.64,-0.17,-3.63,-3.95],[0.0,-7.27,-19.01,-27.34,-36.38]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,304.5],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,304.5]}},{"id":232333,"j":6,"at":56.756,"rms":-7.4,"contrast":37.9,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":151,"fixed":151,"first":217,"n":4,"observed":[123.75,305.5],"err":{"base":[5.29753,6.40071,2.45363,3.01118,0.55295,0.24792],"strike":[4.97164,5.56258,2.22102,3.01171,0.4692,0.22007],"mic":[4.20904,3.32795,1.65951,2.62091,0.24089,0.1656],"first":[4.21625,3.20469,1.78404,2.62171,0.25353,0.149],"fixed":[4.26729,3.20488,1.67592,2.61862,0.23909,0.16843],"all":[4.26729,3.20488,1.67592,2.61862,0.23909,0.16843]},"tracks":{"obs":[[0.0,2.19,3.3,0.62],[0.0,-4.94,-14.81,-31.93]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"first":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"fixed":[[0.0,-0.64,-0.18,-3.63],[0.0,-5.71,-13.85,-28.52]],"all":[[0.0,-0.64,-0.18,-3.63],[0.0,-5.71,-13.85,-28.52]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":232333,"j":7,"at":67.32,"rms":-7,"contrast":40.2,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":217,"fixed":217,"first":217,"n":5,"observed":[123.75,305.5],"err":{"base":[4.81762,6.34824,1.61722,3.68029,0.49332,0.13919],"strike":[4.79414,5.51011,1.48333,3.68096,0.40951,0.11936],"mic":[4.30293,3.27094,1.59503,3.43498,0.21361,0.14474],"first":[4.32112,3.18509,1.44754,3.43583,0.20781,0.10585],"fixed":[4.32112,3.18509,1.44754,3.43583,0.20781,0.10585],"all":[4.32112,3.18509,1.44754,3.43583,0.20781,0.10585]},"tracks":{"obs":[[0.0,1.94,2.1,0.5,-1.06],[0.0,-5.0,-16.0,-31.93,-43.67]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.18,-35.02]],"mic":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"first":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"fixed":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"all":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":257721,"j":2,"at":9.614,"rms":-25.9,"contrast":34.4,"lr":4.8,"lag":-26,"c":0.06,"base":1,"strike":199,"mic":2,"all":229,"fixed":229,"first":229,"n":3,"observed":[123.75,305.5],"err":{"base":[4.69818,4.42882,3.57535,2.75877,0.10021,0.09326],"strike":[4.31929,4.43342,3.22771,2.75908,0.07431,0.06441],"mic":[4.66495,4.32551,3.44548,2.71359,0.07745,0.07755],"first":[3.47199,4.29948,3.35788,1.82925,0.0785,0.05919],"fixed":[3.47199,4.29948,3.35788,1.82925,0.0785,0.05919],"all":[3.47199,4.29948,3.35788,1.82925,0.0785,0.05919]},"tracks":{"obs":[[0.0,-1.7,-4.06],[0.0,-9.1,-20.59]],"base":[[0.0,-0.85,-2.38],[0.0,-6.17,-15.0]],"strike":[[0.0,-0.85,-2.38],[0.0,-6.17,-15.0]],"mic":[[0.0,-0.84,-2.36],[0.0,-6.28,-15.11]],"first":[[0.0,-0.85,-2.38],[0.0,-7.01,-17.88]],"fixed":[[0.0,-0.85,-2.38],[0.0,-7.01,-17.88]],"all":[[0.0,-0.85,-2.38],[0.0,-7.01,-17.88]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.25],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,304.0]}},{"id":257721,"j":3,"at":18.053,"rms":-16.1,"contrast":39,"lr":4.4,"lag":-32,"c":0.14,"base":1,"strike":265,"mic":7,"all":308,"fixed":295,"first":229,"n":4,"observed":[123.75,305.5],"err":{"base":[4.78559,5.83049,2.36839,3.44242,0.22231,0.07987],"strike":[3.91996,5.19974,2.41795,3.44398,0.18204,0.08068],"mic":[3.11708,4.5597,2.76751,3.3193,0.2098,0.13277],"first":[4.06413,6.25924,2.37095,3.23855,0.2657,0.09812],"fixed":[4.4611,4.95748,2.61439,3.23955,0.18817,0.08538],"all":[4.37481,4.55522,2.91787,3.46018,0.19007,0.1347]},"tracks":{"obs":[[0.0,-1.71,-4.24,-6.95],[0.0,-5.97,-18.37,-39.15]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.83,-2.04,-3.55],[0.0,-7.22,-18.83,-27.42]],"first":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.01,-17.88,-27.37]],"fixed":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.03,-17.89,-27.37]],"all":[[0.0,-0.78,-1.66,-3.55],[0.0,-6.71,-16.47,-27.94]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.75],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,305.0]}},{"id":257721,"j":4,"at":27.608,"rms":-20.1,"contrast":33,"lr":4.5,"lag":-29,"c":0.15,"base":1,"strike":265,"mic":7,"all":139,"fixed":295,"first":229,"n":3,"observed":[123.75,305.5],"err":{"base":[4.92326,6.34708,4.32505,2.43468,0.22556,0.07421],"strike":[4.02024,5.65548,4.56329,2.43398,0.18836,0.09208],"mic":[2.98001,5.13694,4.77373,1.30794,0.19303,0.14354],"first":[3.77692,6.79199,4.4077,1.50516,0.2713,0.08708],"fixed":[4.75022,5.58073,4.78404,1.50077,0.20484,0.08958],"all":[2.95189,4.99208,4.79613,1.30556,0.19309,0.1466]},"tracks":{"obs":[[0.0,-1.74,-4.31],[0.0,-7.85,-20.25]],"base":[[0.0,-0.85,-2.38],[0.0,-6.17,-15.0]],"strike":[[0.0,-0.85,-2.38],[0.0,-6.18,-15.01]],"mic":[[0.0,-0.83,-2.04],[0.0,-7.22,-18.83]],"first":[[0.0,-0.85,-2.38],[0.0,-7.01,-17.88]],"fixed":[[0.0,-0.85,-2.38],[0.0,-7.03,-17.89]],"all":[[0.0,-0.82,-2.04],[0.0,-7.23,-18.84]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.75],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,304.75]}},{"id":257721,"j":5,"at":35.978,"rms":-14,"contrast":40.2,"lr":4.8,"lag":-26,"c":0.14,"base":1,"strike":133,"mic":8,"all":140,"fixed":163,"first":229,"n":4,"observed":[123.75,305.5],"err":{"base":[4.48001,3.81813,1.4896,3.67231,0.19545,0.05752],"strike":[4.4171,3.63015,1.49299,3.67374,0.19241,0.05814],"mic":[2.71184,2.95496,1.81318,3.57083,0.1979,0.11068],"first":[3.61756,4.19228,1.44977,3.46844,0.22162,0.06257],"fixed":[4.01718,3.55028,1.66983,3.46967,0.19958,0.06047],"all":[2.72292,2.90981,1.83584,3.58127,0.20009,0.11265]},"tracks":{"obs":[[0.0,-1.71,-4.15,-7.0],[0.0,-4.73,-18.23,-39.46]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.19]],"mic":[[0.0,-0.81,-2.03,-3.54],[0.0,-7.21,-18.77,-27.53]],"first":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.01,-17.88,-27.37]],"fixed":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.04,-17.9,-27.38]],"all":[[0.0,-0.8,-2.02,-3.53],[0.0,-7.24,-18.8,-27.56]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.75],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,304.75]}},{"id":257721,"j":6,"at":45.524,"rms":-14.4,"contrast":35.1,"lr":4.8,"lag":-27,"c":0.12,"base":1,"strike":265,"mic":21,"all":218,"fixed":295,"first":229,"n":4,"observed":[123.75,305.5],"err":{"base":[4.84634,7.62018,2.69162,3.8078,0.34861,0.0955],"strike":[4.13098,6.78205,2.68526,3.8077,0.28438,0.08299],"mic":[4.14144,5.21305,2.75364,4.50583,0.27775,0.16399],"first":[3.97146,8.04894,2.71344,3.32456,0.39864,0.12148],"fixed":[4.53941,6.42216,2.88532,3.32078,0.28647,0.09402],"all":[3.81964,5.00763,2.92705,4.38531,0.23704,0.15879]},"tracks":{"obs":[[0.0,-1.78,-4.44,-7.02],[0.0,-7.24,-19.35,-39.17]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.66,-0.21,-3.67],[0.0,-5.43,-13.47,-28.53]],"first":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.01,-17.88,-27.37]],"fixed":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.03,-17.89,-27.37]],"all":[[0.0,-0.64,-0.21,-3.64],[0.0,-5.81,-13.92,-28.46]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.5,305.25]}},{"id":257721,"j":7,"at":54.997,"rms":-15.3,"contrast":38.9,"lr":5.2,"lag":-28,"c":0.12,"base":1,"strike":265,"mic":43,"all":308,"fixed":295,"first":229,"n":4,"observed":[123.75,305.5],"err":{"base":[4.92997,6.33849,2.45901,3.33071,0.26989,0.09125],"strike":[4.30654,5.50335,2.51483,3.33227,0.20799,0.08399],"mic":[3.99282,4.95061,2.76649,3.35146,0.19615,0.11821],"first":[4.09312,6.76724,2.4946,3.12683,0.3216,0.11463],"fixed":[4.30816,5.2645,2.68186,3.12783,0.21568,0.09201],"all":[3.81094,4.61946,2.8889,3.34846,0.18215,0.1342]},"tracks":{"obs":[[0.0,-1.78,-4.25,-6.96],[0.0,-6.13,-19.32,-37.6]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.8,-1.67,-3.57],[0.0,-6.64,-16.41,-27.86]],"first":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.01,-17.88,-27.37]],"fixed":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.03,-17.89,-27.37]],"all":[[0.0,-0.78,-1.66,-3.55],[0.0,-6.71,-16.47,-27.94]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.0],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,305.0]}},{"id":257721,"j":8,"at":65.26,"rms":-16,"contrast":37.2,"lr":3.8,"lag":-32,"c":0.21,"base":1,"strike":133,"mic":14,"all":205,"fixed":163,"first":229,"n":5,"observed":[123.75,305.5],"err":{"base":[5.08969,3.43664,1.57416,4.86418,0.15433,0.05536],"strike":[5.01931,3.28507,1.59462,4.86279,0.15241,0.05682],"mic":[4.15656,2.9857,1.78581,4.87055,0.13586,0.08104],"first":[4.44751,3.72651,1.42341,4.38585,0.1807,0.04488],"fixed":[4.51247,3.3292,1.69977,4.37971,0.16745,0.05435],"all":[4.45913,3.0701,1.70952,4.37014,0.134,0.0699]},"tracks":{"obs":[[0.0,-1.62,-3.96,-6.75,-8.73],[0.0,-8.07,-18.26,-38.56,-48.75]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]],"mic":[[0.0,-0.78,-1.67,-3.56,-4.42],[0.0,-6.53,-15.95,-27.65,-35.19]],"first":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-7.01,-17.88,-27.37,-35.95]],"fixed":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-7.04,-17.9,-27.38,-35.97]],"all":[[0.0,-0.83,-2.04,-3.55,-4.53],[0.0,-7.22,-18.82,-27.43,-36.44]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.0],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,304.75]}}],"used":{"1":{"angle":24,"hit":24,"azimuth":162,"distance":1.5,"micHeight":1.2},"2":{"angle":24,"hit":24,"azimuth":162,"distance":2,"micHeight":1.7},"7":{"angle":24,"hit":24,"azimuth":0,"distance":1.5,"micHeight":1.2},"8":{"angle":24,"hit":24,"azimuth":0,"distance":2,"micHeight":1.7},"14":{"angle":24,"hit":24,"azimuth":18,"distance":2,"micHeight":1.7},"19":{"angle":24,"hit":24,"azimuth":36,"distance":1.5,"micHeight":1.2},"21":{"angle":24,"hit":24,"azimuth":36,"distance":4,"micHeight":1.05},"31":{"angle":24,"hit":24,"azimuth":72,"distance":1.5,"micHeight":1.2},"43":{"angle":24,"hit":24,"azimuth":108,"distance":1.5,"micHeight":1.2},"49":{"angle":24,"hit":24,"azimuth":126,"distance":1.5,"micHeight":1.2},"85":{"angle":12,"hit":24,"azimuth":36,"distance":1.5,"micHeight":1.2},"133":{"angle":38,"hit":24,"azimuth":162,"distance":1.5,"micHeight":1.2},"139":{"angle":38,"hit":24,"azimuth":0,"distance":1.5,"micHeight":1.2},"140":{"angle":38,"hit":24,"azimuth":0,"distance":2,"micHeight":1.7},"151":{"angle":38,"hit":24,"azimuth":36,"distance":1.5,"micHeight":1.2},"163":{"angle":38,"hit":24,"azimuth":72,"distance":1.5,"micHeight":1.2},"181":{"angle":38,"hit":24,"azimuth":126,"distance":1.5,"micHeight":1.2},"199":{"angle":18,"hit":20,"azimuth":162,"distance":1.5,"micHeight":1.2},"205":{"angle":18,"hit":20,"azimuth":0,"distance":1.5,"micHeight":1.2},"217":{"angle":18,"hit":20,"azimuth":36,"distance":1.5,"micHeight":1.2},"218":{"angle":18,"hit":20,"azimuth":36,"distance":2,"micHeight":1.7},"229":{"angle":18,"hit":20,"azimuth":72,"distance":1.5,"micHeight":1.2},"265":{"angle":32,"hit":28,"azimuth":162,"distance":1.5,"micHeight":1.2},"295":{"angle":32,"hit":28,"azimuth":72,"distance":1.5,"micHeight":1.2},"307":{"angle":32,"hit":28,"azimuth":108,"distance":1.5,"micHeight":1.2},"308":{"angle":32,"hit":28,"azimuth":108,"distance":2,"micHeight":1.7}}};
+temples.push({name:'ハワイ平等院',city:'オアフ島',D:118,H:131.064,h:36.576,T:120,upperWall:null,partials:[123.75,305,354.75,440.625,629.75],f:123.75,t60:null,beat:null});
+partialLevels.push([40,37,21.5,18,13.5]);
 const fieldVideos=['3aMcrTGyrcQ','CYviPZKDQWQ','TCyzfx7Jcso'];
 
 const benchmarks={"12":{"raw":[87.5,213.5,15],"env":[[-13.5,-8.8,-7.1,-3.9,-2.0,-6.2,-11.1,-11.3,-2.6,-2.5,-8.3,-10.5,-3.8,-5.9,-17.0,-13.7,-3.1,-2.9,-9.3,-5.6,-3.4,-1.5,-7.2,-13.5,-9.3,-3.6,-5.7,-2.1,-4.3,-3.0,-5.7,-7.1,-7.5,-9.0,-8.5,-9.5,-1.6,-9.6,-12.1,-2.7,-5.5,-3.4,-11.1,-3.3,-3.8,-8.6,-6.6,-3.4,0.0,-3.2,-4.1,-6.1,-7.0,-2.9,-5.3,-6.6,-5.3,-3.8,-11.8,-3.1],[-22.2,-8.3,-1.4,-3.4,-2.6,-5.1,-18.6,-4.6,-2.2,-2.2,-1.6,-3.2,-5.4,-3.0,-12.9,-9.5,-4.1,-3.6,0.0,-4.3,-2.2,-7.0,-11.4,-17.3,-4.4,-6.6,-0.2,-2.5,-6.0,-6.3,-4.3,-8.2,-9.4,-2.5,-10.7,-1.8,-2.8,-12.1,-12.1,-1.1,-7.5,-6.7,-1.5,-6.8,-6.3,-5.2,-13.0,-22.7,-0.8,-3.6,-8.9,-4.1,-9.1,-5.0,-11.4,-7.1,-12.4,-2.3,-2.5,-11.3],[-25.4,-7.7,-9.4,-11.4,-1.1,-5.0,-13.0,-2.4,-3.5,-8.1,-8.0,-6.6,-6.5,0.0,-11.5,-11.4,-2.0,-11.9,-7.9,-8.2,-7.8,-3.0,-7.2,-15.0,-3.1,-8.9,-11.0,-2.9,-12.8,-18.0,-2.6,-12.3,-7.2,-4.7,-6.6,-5.0,-1.6,-14.1,-7.1,-2.1,-10.5,-5.8,-8.6,-6.2,-0.0,-9.3,-10.2,-0.4,-7.9,-8.9,-4.1,-4.2,-2.5,-2.6,-8.4,-3.6,-1.2,-13.3,-3.4,-6.1]],"rows":[[80.5,198.0,9.458,4.77,9.11,6.59],[85.75,247.25,11.299877602827198,3.76,4.83,5.36],[87.5,214.25,12.401210288297326,3.84,3.18,5.84]],"drops":[[[0.0,-7.8,-10.0,-8.6,-6.5],[0.0,-14.1,-27.2,-37.2,-41.9]],[[0.0,-4.4,-5.1,-10.3,-12.6],[0.0,-7.5,-18.4,-31.6,-40.4]],[[0.0,-3.0,-10.6,-6.6,-5.4],[0.0,-8.0,-21.3,-33.1,-42.7]]]},"13":{"raw":[134.75,313.25,1.2],"env":[[-22.0,-10.1,-6.9,-4.4,-12.3,-3.8,-5.1,-4.7,-8.2,-2.9,-6.6,-12.6,-6.3,-1.3,-2.9,-12.2,-3.8,-1.2,-6.7,-10.5,-2.6,-3.4,-5.4,-5.9,0.0,-3.7,-7.9,-5.0,-0.6,-7.2,-6.5,-1.2,-1.3,-8.4,-7.9,-3.1,-5.1,-6.5,-2.5,-0.5,-6.6,-9.8,-5.2,-4.8,-10.1,-2.2,-1.7,-3.3,-12.7,-4.3,-5.2,-8.7,-3.8,-1.5,-3.9,-13.9,-6.4,-2.1,-5.6,-10.7],[-16.4,-2.2,-2.0,-2.7,-5.4,-7.4,-5.3,-0.1,-3.3,-2.5,-7.0,-10.0,-1.1,-1.9,-4.6,-1.4,-13.5,-13.9,-0.2,-4.9,-1.3,-5.2,-9.5,-3.4,0.0,-9.1,-1.0,-15.5,-10.5,-1.7,-5.8,-2.6,-3.2,-11.1,-6.4,-1.8,-6.7,-2.8,-11.7,-7.9,-4.1,-5.2,-5.3,-2.2,-15.3,-14.0,-8.4,-6.9,-3.6,-7.5,-16.9,-7.9,-12.8,-8.6,-4.2,-10.6,-9.7,-13.8,-7.1,-4.7],[-24.3,-3.0,-6.7,-3.4,-2.4,-9.8,-6.3,0.0,-5.6,-6.6,-3.1,-7.1,-3.0,-3.7,-2.1,-10.1,-5.2,-3.4,-4.1,-5.5,-1.6,-6.9,-7.3,-1.8,-7.9,-7.3,-2.3,-7.9,-7.5,-0.8,-11.2,-5.0,-4.9,-7.5,-6.6,-2.3,-7.0,-7.2,-4.6,-5.4,-4.8,-5.6,-5.6,-5.2,-4.9,-2.7,-5.4,-6.1,-5.0,-2.5,-4.6,-1.5,-9.3,-6.7,-5.4,-3.1,-6.1,-0.6,-8.2,-4.9]],"rows":[[122.75,316.5,1.38,3.96,4.56,4.4],[117.75,297.25,1.2555897388801347,4.66,5.34,4.66],[134.75,313.25,1.3339716769020693,3.42,1.22,2.2]],"drops":[[[0.0,-0.9,-3.9,-6.4,-9.0],[0.0,-6.4,-24.3,-37.5,-47.6]],[[0.0,-3.1,-6.2,-10.4,-13.4],[0.0,-6.5,-16.2,-27.9,-35.6]],[[0.0,-1.1,-4.9,-6.7,-9.0],[0.0,-9.0,-23.5,-39.8,-50.2]]]}},limitsByTemple={"0":[18368.539467293354,44407.20325639433,47.96216646541367,61.959125697772706,91],"1":[21326.913498016616,35452.21410327208,42.71881684410113,53.35114315524119,88],"2":[19688.74646455456,35059.61181081793,43.93167117285595,57.40015334886559,88],"8":[2081.0051482718272,3691.1200068895973,97.09590699726544,121.80494935745742,90],"10":[1678.924845283586,3094.112004119409,83.53152847269135,108.94010525727387,87],"12":[5675.295169057024,13643.295530873589,71.94337952333446,94.87625836922574,88],"13":[599.7230540420849,2537.159032125209,98.96582716068598,155.66140079147328,87]};
@@ -3237,6 +3468,8 @@ function compareField(i){
 }
 function structuralCheck(i,m){
  const weight=recordMass[i],z=limitsByTemple[i];
+ $('boundsNotes').hidden=!z;
+ if(i===14){$('recordCheck').textContent='寺院の記載は3 tons。米ショートトンなら約2.72 t。単位と実測方法は未確認です。';return}
  if(!z){$('recordCheck').textContent='今回の質量比較に使える資料はありません。';return}
  const [lo,hi,minF,maxF,count]=z;
  const delta=100*(m/1000/weight-1);
@@ -3254,7 +3487,7 @@ function clearFit(){
 function initSurvey(i){
  const r=temples[i],tuned=$('inferInputs').checked;
  const data=benchmarks[i];
- $('overview').textContent=(outside.includes(i)?'共通式の調整対象外。':'共通式の調整に使用。')+
+ $('overview').textContent=(i===14?'同じ鐘の4録音で検証。共通式の調整対象外。':outside.includes(i)?'共通式の調整対象外。':'共通式の調整に使用。')+
    (i===1?'東大寺公表のケヤキ4.48 m、金具込み約200 kgを使用。照合先は文献です。':
     data?'録音での検証あり。撞木は推定です。':'')+
    (tuned?' 初期設定には個別の音響データも使用。':' 初期設定では個別調整を省いています。');
@@ -3264,7 +3497,8 @@ function initSurvey(i){
  for(const [j,id] of goalIds.entries())$(id).value=targets[j];
  $('fitHint').textContent=(data?'最初の2項目は録音のピークです。':'初期値は測定資料から入力しています。')+
   (i===0||i===2?'質量には異説があります。入力した目標は優先しますが、強制しません。':'')+
-  (i===13?'縁厚・胴厚とも未測定です。':'');
+  (i>=13?'縁厚・胴厚とも未測定です。':'');
+ if(i===14)$('fitHint').textContent='調整用の公開録音2本から得たピークです。縁厚・胴厚は未測定です。';
 }
 for(const id of goalIds.concat('margin'))$(id).oninput=clearFit;
 function activateSurvey(on){
@@ -3282,7 +3516,7 @@ $('findFit').onclick=()=>{
  }
  goal[2]*=1000;
  const id=requestId,p=current,r=temples[templeIndex],margin=+$('margin').value;
- const job={p,goal,knownWall:templeIndex!==13,knownBody:!!r.upperWall,margin};
+ const job={p,goal,knownWall:templeIndex<13,knownBody:!!r.upperWall,margin};
  const fail=message=>{if(id!==requestId)return;clearFit();msg(message||'この設定では計算できません。')};
  function accept(data){
    if(id!==requestId)return;
@@ -3350,14 +3584,14 @@ function clearTemple(){
  clearFit();
  stopPathAudio();cancelScan();activePosition=null;
  templeIndex=-1;templeOriginal=null;templePicker.value='';
- $('templeCard').hidden=true;
+ $('templeCard').hidden=true;studyVisibility(-1);
 }
 function chooseTemple(){
  if(!templePicker.value){clearTemple();return}
  templeIndex=Number(templePicker.value);
  const r=temples[templeIndex];
  templeOriginal=templeParams(r,$('inferInputs').checked);
- current={...templeOriginal};resetPath();initSurvey(templeIndex);
+ current={...templeOriginal};resetPath();initSurvey(templeIndex);studyVisibility(templeIndex);
  $('templeCard').hidden=false;
  $('fieldVideo').hidden=!fieldVideos[templeIndex];
  if(fieldVideos[templeIndex])$('fieldVideo').href='https://www.youtube.com/watch?v='+fieldVideos[templeIndex];
@@ -3399,7 +3633,7 @@ function updateComparison(p,d){
    row('基音 Hz',r.f,first.f,2)+row('第2部分音 Hz',r.partials[1],second.f,2)
    +higher.map((part,i)=>row('第'+(i+3)+'部分音 Hz',r.partials[i+2],part.f)).join('')
    +row('減衰 秒',r.t60,first.time)+row('うなり 秒',r.beat,first.beat,2);
- $('cmpStatus').textContent=(templeIndex===13?'永観堂は録音の主要ピークを周波数順に並べた参考値です。質量は資料の概算です。':templeIndex===12?'表の周波数は文献値です。下の比較では別の実録音を使っています。':'周波数は文献値です。')+'減衰は60 dB下がる時間。「—」は資料または対応する振動なし。';
+ $('cmpStatus').textContent=(templeIndex===14?'資料は調整用の2録音から抽出。計算は振動対の中心、上の比較は合成音のピークです。':templeIndex===13?'永観堂は録音の主要ピークを周波数順に並べた参考値です。質量は資料の概算です。':templeIndex===12?'表の周波数は文献値です。下の比較では別の実録音を使っています。':'周波数は文献値です。')+'減衰は60 dB下がる時間。「—」は資料または対応する振動なし。';
 }
 function extractTones(d){
  const tones=pathBands(d).filter(m=>m.f&&m.amp>0);
@@ -3459,7 +3693,7 @@ $('openStudy').onclick=()=>{
  const b=extractTones(latest.result);
  compareSets=[a,b];$('listenCalc').disabled=!b.length;
  $('studyTitle').textContent=r.name+' ・ 音色の比較';
- $('barsCaption').textContent=(i===13?'左は永観堂の公開録音。':'左は栗原（1981）の5部分音。')+'右は計算した円周方向2〜6次の最低振動です。棒の長さは各列の最大を基準にしています。';
+ $('barsCaption').textContent=(i===14?'左は調整用2録音の平均。':i===13?'左は永観堂の公開録音。':'左は栗原（1981）の5部分音。')+'右は計算した円周方向2〜6次の最低振動です。棒の長さは各列の最大を基準にしています。';
  $('studyState').textContent=i===13?'永観堂の公式録音から抽出した5成分を比較します。':'基音は大熊の調査で '+r.f.toFixed(1)+' Hz、栗原の調査で '+r.partials[0]+' Hz。'+(!+volume.value?'現在は消音中です。':!b.length?'現在の設定では発音しません。':'');
  const bar=t=>t?'<div><span>'+t.freq.toFixed(1)+' Hz</span><i><b style="width:'+100*t.amp+'%"></b></i></div>':'<div>—</div>';
  $('partialBars').innerHTML=a.map((t,k)=>bar(t)+bar(b[k])).join('');
@@ -3483,6 +3717,11 @@ $('openStudy').onclick=()=>{
      const expected=survey[j]*r.f,error=100*(f/expected-1);
      return '<tr><th>第'+(j+2)+'部分音</th><td>'+expected.toFixed(1)+'</td><td>'+(f?.toFixed(1)??'—')+'</td><td>'+(Number.isFinite(error)?(error>0?'+':'')+error.toFixed(1)+'%':'—')+'</td></tr>';
    }).join('');
+ }
+ if(i===14){
+   $('studyState').textContent='同じ鐘の2録音を使った比較です。検証用の2録音は含みません。';
+   $('measuredInputs').textContent='寺院資料は高さ5フィート（約152 cm）・重量3 tons。高さは鐘身と仮定。米ショートトン換算で約2.72 tを緩い目標にしています。';
+   $('assumptions').textContent='口径・断面・組成・吊り方・撞木の寸法や樹種は未測定。寺院資料に合金の表記が混在するため銅85%・スズ15%と仮定。個別調整では2録音に共通する振動を使い、検証時は物性・寸法を固定しました。';
  }
  resetSample(i);
  $('study').showModal();$('study').scrollTop=0;
@@ -3509,6 +3748,7 @@ function opts(id,entries,key){
 function track(el){el.style.setProperty('--pct',((+el.value-el.min)/(el.max-el.min)*100)+'%')}
 function valueText(k,v,unit){
  if(k==='hit')return (current.height*v/100).toFixed(1)+' cm ('+v+'%)';
+ if(k==='micHeight')return v.toFixed(2)+' m';
  if(k==='distance')return v.toFixed(1)+' m';
  if(k==='bodyRatio')return (current.wall*v/100).toFixed(1)+' mm ('+v+'%)';
  if(k==='belly')return thicknessAt(current,bellyPosition(current)).toFixed(1)+' mm ('+(v>0?'+':'')+v+'%)';
@@ -3523,15 +3763,7 @@ function valueText(k,v,unit){
 // Follow narrow frequency bands found independently in each recording.
 // A common 1.28 s Hann window is applied to all time slices. A fixed
 // frequency bin would turn beating and small shifts into false decay.
-function attackTime(pcm,rate){
- let peak=0;
- for(let j=0;j<Math.min(pcm.length,2*rate);j++)peak=Math.max(peak,Math.abs(pcm[j]));
- if(peak<1e-7)return 0;
- const i=pcm.findIndex(x=>Math.abs(x)>.06*peak);
- return Math.max(0,i-Math.round(rate*.002));
-}
-function trackTones(samples,rate){
- const at=attackTime(samples,rate);
+function trackTones(samples,rate,at=attackTime(samples,rate)){
  const frames=[.8,2.5,5,10].map(t=>{
    if((t+.64)*rate+at>samples.length)return null;
    return recordedPeaks(samples.subarray(at),rate,t);
@@ -3570,42 +3802,6 @@ function drawTakes(){
  $('sampleGraph').innerHTML=svg;$('trackTable').innerHTML=html;
 }
 
-function recordedPeaks(samples,rate,time=.8){
- const size=Math.min(samples.length,Math.round(rate*1.28));
- const start=Math.max(0,Math.min(samples.length-size,Math.round(time*rate-size/2)));
- const N=2**Math.ceil(Math.log2(size*2)),a=new Float64Array(N),b=new Float64Array(N);
- for(let j=0;j<size;j++)a[j]=samples[j+start]*(.5-.5*Math.cos(TAU*j/(size-1)));
- for(let j=1,k=0;j<N;j++){
-   let m=N>>1;
-   for(;k&m;m>>=1)k^=m;
-   k^=m;
-   if(j<k){const v=a[j];a[j]=a[k];a[k]=v}
- }
- for(let n=2;n<=N;n*=2){
-   const half=n/2,co=Math.cos(TAU/n),si=-Math.sin(TAU/n);
-   for(let k=0;k<N;k+=n){
-     let x=1,y=0;
-     for(let j=k;j<k+half;j++){
-       const l=j+half,re=a[l]*x-b[l]*y,im=a[l]*y+b[l]*x;
-       a[l]=a[j]-re;b[l]=b[j]-im;a[j]+=re;b[j]+=im;
-       const nx=x*co-y*si;y=y*co+x*si;x=nx;
-     }
-   }
- }
- const db=i=>10*Math.log10(1e-30+a[i]*a[i]+b[i]*b[i]);
- const peaks=[],out=[];
- for(let i=Math.ceil(20*N/rate);i<Math.min(N/2-1,2000*N/rate);i++){
-   const l=db(i-1),m=db(i),r=db(i+1);
-   if(m<=l||m<r||m< -100)continue;
-   const t=.5*(l-r)/(l-2*m+r);
-   peaks.push({freq:(i+t)*rate/N,level:m-.25*(l-r)*t});
- }
- for(const p of peaks.sort((a,b)=>b.level-a.level)){
-   if(out.length===5||p.level<peaks[0].level-30)break;
-   if(out.every(q=>Math.abs(q.freq-p.freq)>Math.max(3,p.freq*.018)))out.push(p);
- }
- return {out,scale:N/rate,bin:i=>a[i]*a[i]+b[i]*b[i]};
-}
 let localStrike=null,sampleTemple=-1,sampleJob=null,jobSerial=0,localSerial=0,modelStrike=null;
 function cancelPreview(){
  ++jobSerial;++localSerial;sampleJob?.close();sampleJob=null;modelStrike=null;
@@ -4137,7 +4333,7 @@ function applyDent(s){
 // ground and wall paths as playback. Excludes late reverberation and motion.
 function spectrumAtEar(p,b,d){
  const paths=new Float64Array(13);
- const field=new Courtyard(SR,new Float32Array(2),b.sourceArm,b.sourceHeight,p.distance);
+ const field=new Courtyard(SR,new Float32Array(2),b.sourceArm,b.sourceHeight,p.distance,false,p.micHeight);
  field.paths(0,p.distance,paths);
  const a=airFilter(SR,p.distance);
  const entries=d.spectrum.map(q=>{
@@ -4210,7 +4406,7 @@ function showResult(p,d){
    row('空洞の容積',change(b.air.litres,d.body.air.litres,' L'))+
    row('空洞の一次共鳴',change(b.air.freqs[0],d.body.air.freqs[0],' Hz'))+
    row('空洞の二次共鳴',change(b.air.freqs[1],d.body.air.freqs[1],' Hz'))+
-   row('直接音が届くまで',(Math.hypot(p.distance,b.sourceHeight-EAR_LEVEL)/.343).toFixed(1)+' ms');
+   row('直接音が届くまで',(Math.hypot(p.distance,b.sourceHeight-p.micHeight)/.343).toFixed(1)+' ms');
  $('detailValues').textContent=`${b.s.name}・${b.m.name}　鐘の質量は約 ${b.bellMass.toFixed(1)} kg、吊り下げた鐘の揺れの周期は約 ${(TAU/Math.sqrt(b.omega2)).toFixed(2)} 秒。計算した鐘の部分音は ${d.spectrum.filter(v=>!v.wood&&!v.air).length} 成分です。`;
 }
 function schedulePreview(){
@@ -4244,7 +4440,7 @@ function schedulePreview(){
 
 let refresh=0;
 function update(key){
- clearFit();
+ clearFit();checkBatch();activeCase();
  $('viewMark').setAttribute('transform','rotate('+current.azimuth+' 24 24)');
  if(!key||key==='all'||(!current.dents.length&&!current.wear.snapped&&!current.rubble.length))clearReview();
  state();
@@ -4282,6 +4478,11 @@ function engineWorker(){
  const impl=`
  let stream;
  self.onmessage=({data})=>{
+   if(data.bank){
+     try{postMessage({matches:findPositions(data.bank,(j,n)=>postMessage({tick:j/n}))})}
+     catch(e){postMessage({error:e.message})}
+     return;
+   }
    if(data.refine){
      try{postMessage(refineStrike(data.refine,iter=>postMessage({iter})))}
      catch(e){postMessage({error:e.message})}
@@ -4692,6 +4893,205 @@ function size(){
  fitInstrument();pin();plot();
  if(diagram)$('listener').innerHTML=listenerArt(current.distance);
 }
+
+
+const recNames={516051:'A',516052:'B',232333:'C',257721:'D'};
+const collection=fieldTrials.selection, settings=fieldTrials.used;
+const studyFiles=[
+ ['https://byodo-in.com/explore/','ハワイ平等院 ・ 鐘の由来と寸法'],
+ ['https://freesound.org/people/Filmscore/sounds/516051/','A　Filmscore #516051'],
+ ['https://freesound.org/people/Filmscore/sounds/516052/','B　Filmscore #516052'],
+ ['https://creativecommons.org/licenses/by/4.0/','A・B のライセンス　CC BY 4.0'],
+ ['https://freesound.org/people/Mista%20Bumpy/sounds/232333/','C　Mista Bumpy #232333（CC0）'],
+ ['https://freesound.org/people/Mista%20Bumpy/sounds/257721/','D　Mista Bumpy #257721（CC0）']
+];
+$('oahuSources').innerHTML=studyFiles.map(([url,label])=>'<a target="_blank" rel="noopener noreferrer" href="'+url+'">'+label+' ↗</a>').join('');
+for(const [j,r] of collection.entries()){
+ const no=collection.slice(0,j+1).filter(a=>a.id===r.id).length;
+ $('observed').append(new Option((j<2?'調整用 ':'検証用 ')+recNames[r.id]+' ・ '+no+'打目　'+r.at.toFixed(2)+' 秒',String(j)));
+}
+$('observed').value='2';
+function enabledCase(){
+ const item=collection[+$('observed').value]||collection[2];
+ const strategy=Object.hasOwn(item.err,$('strategy').value)?$('strategy').value:'fixed';
+ return {item,strategy,base:settings[item.base],next:settings[item[strategy]]};
+}
+function describeSetup(p){
+ return '振上げ '+p.angle+'°　打点 '+p.hit+'%　'+p.distance+' m / '+p.azimuth+'°　高さ '+p.micHeight+' m';
+}
+function activeCase(){
+ if(templeIndex!==14)return;
+ const {base,next}=enabledCase();
+ const same=z=>fields.every(([k])=>current[k]===(conditionKeys.includes(k)?z:sharedOahu)[k])&&!current.dents.length&&!current.wear.crush&&!current.wear.chips&&!current.wear.split;
+ $('caseActive').textContent=same(base)?(same(next)?'基準と候補は同じ設定です。':'基準をセット済みです。'):same(next)?'候補をセット済みです。':'比較する設定を選んでください。';
+}
+function fieldTable(){
+ const {item,strategy,base,next}=enabledCase();
+ const scope=['item','later','232333','257721'].includes($('scopeSet').value)?$('scopeSet').value:'test';
+ const list=scope==='item'?[item]:collection.filter((x,i)=>scope==='test'?i>=2:scope==='later'?i>2&&i!==10:x.id===+scope);
+ const row=(label,a)=>'<tr><th>'+label+'</th>'+a.map(n=>'<td>'+n+'</td>').join('')+'</tr>';
+ const mean=(k,j)=>list.reduce((s,r)=>s+r.err[k][j],0)/list.length;
+ $('fieldScores').innerHTML=['打撃直後','音色 0.8秒','音色 2.5秒〜','2成分の減衰'].map((k,i)=>{
+   const a=mean('base',i),b=mean(strategy,i);
+   return row(k,[a.toFixed(2),b.toFixed(2),(b>a?'+':'')+(b-a).toFixed(2)]);
+ }).join('');
+ $('targetNote').textContent='録音 '+recNames[item.id]+' の '+item.at.toFixed(3)+' 秒付近。位置も強さも推定候補です。';
+ const mark=(p,y,color,label)=>{
+   const t=p.azimuth*PI/180,x=57-38*Math.cos(t),v=96-38*Math.sin(t);
+   return '<g fill="'+color+'"><path d="M57 96L'+x+' '+v+'" stroke="'+color+'" stroke-width="1.4"/><circle cx="'+x+'" cy="'+v+'" r="4"/><text x="112" y="'+y+'">'+label+'　振上げ '+p.angle+'°　打点 '+p.hit+'%</text><text x="112" y="'+(y+21)+'">'+p.azimuth+'° ・ '+p.distance+' m ・ 高さ '+p.micHeight+' m</text></g>';
+ };
+ $('pointMap').innerHTML='<g font-size="12"><text x="57" y="23" text-anchor="middle" fill="#c4ced2">聴く方角</text><path d="M19 96a38 38 0 0 1 76 0" fill="none" stroke="#758b91"/><circle cx="57" cy="96" r="11" stroke="#e6b971" stroke-width="3" fill="#725735"/><path d="M32 96H45" stroke="#e6b971" stroke-width="4"/><text x="19" y="117" fill="#bdcdd1">0°</text><text x="78" y="117" fill="#bdcdd1">180°</text>'+mark(base,28,'#ecbe78','基準')+mark(next,82,'#89dbd5','候補')+'</g>';
+ $('measTitle').textContent='選択した一打の主要ピークは録音で '+item.observed.join(' / ')+' Hz、候補で '+item.predicted[strategy].join(' / ')+' Hz。各ピークの0.8秒時点からの変化（dB）。';
+ $('multiDrops').innerHTML=[0,1].map(h=>[2.5,5,8,10].slice(0,item.n-1).map((t,j)=>row((h?'中':'低')+' '+t+'秒',['obs','base',strategy].map(k=>item.tracks[k][h][j+1].toFixed(1)))).join('')).join('');
+ activeCase();
+}
+for(const id of ['scopeSet','observed','strategy'])$(id).onchange=fieldTable;
+function studyVisibility(i){
+ $('goOahu').hidden=i===14;$('hawaii').hidden=i!==14;
+ if(i===14){$('multiLab').open=true;fieldTable()}
+}
+function applyCase(k){
+ const q=enabledCase()[k];
+ $('inferInputs').checked=true;chooseTemple();
+ current={...templeOriginal,...q};stop();update();
+}
+$('replayBase').onclick=()=>applyCase('base');
+$('replayCase').onclick=()=>applyCase('next');
+$('loadOahu').onclick=()=>{
+ templePicker.value='14';$('inferInputs').checked=true;chooseTemple();
+ $('multiLab').open=true;
+};
+$('multiExport').onclick=()=>{
+ const report={sources:studyFiles,reference:sharedOahu,files:recNames,
+    calibration:[516051,516052],evaluation:[232333,257721],conditions:conditionKeys,
+    commonPolesHzDbPerSec:[[123.662,.385],[124.237,.349],[305.101,5.503],[304.008,5.936]],
+    conventions:{at:'seconds from start',rms:'260–1550 Hz first 120 ms RMS dBFS',contrast:'rise above pre-onset in dB',lr:'first 50 ms stereo level difference dB, zero placeholder if mono',lag:'500–6500 Hz interchannel correlation peak lag in samples (48 kHz), ±32 sample search; mono placeholder 0',c:'peak correlation, mono placeholder 0',change:'IDs index used, all other input keys frozen',angle:'degrees',hit:'percent from lower edge',azimuth:'degrees from impact side',distance:'metres',micHeight:'metres above ground',tracks:'relative dB by peak at 0.8, 2.5, 5, 8, 10 s until next impact',observed:'peaks in Hz',predicted:'peaks in Hz',err:['attack MAE dB','early spectral MAE dB','tail spectral MAE dB','decay MAE dB','early Hellinger','tail Hellinger'],base:'training settings',first:'reuse first strike in same file',fixed:'receiver from first strike, vary only striking',mic:'vary receiver',strike:'vary impact',all:'vary both per strike'},
+    ...fieldTrials};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=url;a.download='bonsho-oahu-17.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+};
+
+
+let batchEpoch=0,batchWorker=null,batchBusy=false,batchFileKey='';
+const frozenKey=p=>JSON.stringify({...p,...Object.fromEntries(conditionKeys.map(k=>[k,0])),dents:[],wear:cleanWood(),rubble:[]});
+function finishBatch(){
+ batchWorker?.terminate();batchWorker=null;batchBusy=false;
+ $('runBatch').textContent='現在の鐘を固定して計算';
+ $('runBatch').disabled=!$('repeatFiles').files?.length;
+ $('holdMic').disabled=false;
+}
+function invalidateBatch(note=''){
+ batchEpoch++;finishBatch();
+ $('batchSummary').textContent='';$('batchCandidates').replaceChildren();
+ $('batchStatus').textContent=note;
+}
+function checkBatch(){
+ if(batchFileKey&&batchFileKey!==frozenKey(current)){
+   batchFileKey='';invalidateBatch('鐘か撞木が変わりました。再計算してください。');
+ }
+}
+$('repeatFiles').onchange=()=>{
+ invalidateBatch();$('starts').replaceChildren();
+ const files=Array.from($('repeatFiles').files);
+ if(files.length>6){$('repeatFiles').value='';invalidateBatch('一度に6本まで選択できます。');return}
+ for(const [i,f] of files.entries()){
+   const wrap=document.createElement('label');wrap.textContent=(i+1)+'　'+f.name;
+   const el=document.createElement('input');el.type='number';el.id='startAt'+i;el.min='0';el.step='any';el.placeholder='自動（秒）';
+   el.oninput=()=>invalidateBatch();
+   wrap.append(el);$('starts').append(wrap);
+ }
+};
+$('resetBatch').onclick=()=>{$('repeatFiles').value='';$('starts').replaceChildren();batchFileKey='';invalidateBatch()};
+$('holdMic').onchange=()=>invalidateBatch();
+function sharedTones(list){
+ if(list.length<2)return '';
+ const seen=[],lines=[];
+ for(const a of list.flatMap(q=>q.tones)){
+   const tol=Math.max(1,.004*a.freq);
+   if(seen.some(z=>Math.abs(a.freq-z)<tol))continue;
+   const cluster=list.map(q=>q.tones.find(t=>Math.abs(t.freq-a.freq)<tol));
+   if(cluster.some(t=>!t))continue;
+   const fs=cluster.map(t=>t.freq).sort((x,y)=>x-y);
+   const median=.5*(fs[Math.floor(fs.length/2)]+fs[Math.floor((fs.length-1)/2)]);
+   seen.push(median);
+   const drop=cluster.map(q=>q.level[1]);
+   const span=z=>Math.min(...z).toFixed(1)+'〜'+Math.max(...z).toFixed(1);
+   lines.push(median.toFixed(2)+' Hz（'+span(fs)+' Hz）'+(drop.every(Number.isFinite)?'　2.5秒時点 '+span(drop)+' dB':''));
+ }
+ return lines.length?'全録音の共通ピーク候補（中央値・範囲）\n'+lines.join('\n'):'全録音に共通する強いピークは見つかりませんでした。';
+}
+async function readStrike(file,start){
+ if(file.size>32*1024*1024)throw Error('各録音を32 MB以下にしてください。');
+ const b=await ctx.decodeAudioData(await file.arrayBuffer()),rate=b.sampleRate;
+ if(start!==''&&(!Number.isFinite(+start)||+start<0))throw Error('開始秒を確認してください。');
+ const skip=start===''?0:Math.round(+start*rate);
+ if(skip+rate*1.44>b.length)throw Error('打撃から1.5秒以上ある音源を選んでください。');
+ const y=new Float32Array(Math.min(12*rate,b.length-skip));
+ for(let ch=0;ch<b.numberOfChannels;ch++){
+   const v=b.getChannelData(ch);
+   for(let j=0;j<y.length;j++)y[j]+=v[j+skip]/b.numberOfChannels;
+ }
+ let at=0;
+ if(start===''){
+   let max=0;for(const x of y)max=Math.max(max,Math.abs(x));
+   at=Math.max(0,y.findIndex(x=>Math.abs(x)>.06*max)-Math.round(.002*rate));
+ }
+ const pcm=y.subarray(at);
+ let peak=0;for(let i=0;i<Math.min(pcm.length,1.44*rate);i++)peak=Math.max(peak,Math.abs(pcm[i]));
+ if(peak<1e-6)throw Error('音声が小さすぎます。開始秒を確認してください。');
+ const s=earlySignature(pcm,rate,0);
+ const {tones}=trackTones(pcm,rate,0);
+ return {at:(skip+at)/rate,s,tones};
+}
+function showCandidates(data,inputs,p){
+ const box=$('batchCandidates');box.replaceChildren();
+ $('batchStatus').textContent='計算完了。推定は一例です。セットすると計算開始時の無傷の鐘と撞木に戻ります。';
+ for(const [i,v] of data.entries()){
+   const row=document.createElement('div'),button=document.createElement('button'),actions=document.createElement('div');
+   row.textContent=(i+1)+'本目　'+inputs[i].at.toFixed(3)+' 秒から\n'+describeSetup(v.c)+'\n初期の一致度を表す誤差 '+(Number.isFinite(v.before)?v.before.toFixed(2):'—')+' → '+v.score.toFixed(2)+'（小さいほど近い）';
+   actions.className='ab';button.textContent=(i+1)+'本目の候補をセット';
+   button.onclick=()=>{
+     if(batchFileKey!==frozenKey(current))return;
+     current={...p,...v.c};activePosition=null;stop();update();
+     $('batchStatus').textContent=(i+1)+'本目の推定条件をセットしました。「鐘を撞く」で試聴できます。';
+   };
+   actions.append(button);row.append(actions);box.append(row);
+ }
+}
+$('runBatch').onclick=async()=>{
+ if(batchBusy){invalidateBatch('計算を中止しました。');return}
+ invalidateBatch();
+ const files=Array.from($('repeatFiles').files),p=current,token=batchEpoch;
+ if(!files.length)return;
+ batchFileKey=frozenKey(p);
+ const say=s=>$('batchStatus').textContent=s;
+ const fail=t=>{if(token===batchEpoch){finishBatch();say(t)}};
+ batchBusy=true;$('runBatch').textContent='計算を中止';$('holdMic').disabled=true;
+ try{
+   if(p.dents.length||p.wear.crush||p.wear.split||p.wear.chips||p.wear.snapped||p.rubble.length)throw Error('先に鐘と撞木の損傷をリセットしてください。');
+   await audioInit();
+   const records=[];
+   for(const [i,file] of files.entries()){
+     if(token!==batchEpoch)return;
+     say('録音を解析中… '+(i+1)+' / '+files.length);
+     const field=$('startAt'+i);if(!field.validity.valid)throw Error('開始秒を確認してください。');
+     records.push(await readStrike(file,field.value));
+   }
+   if(token!==batchEpoch)return;
+   $('batchSummary').textContent=sharedTones(records);
+   const w=batchWorker=engineWorker();
+   if(!w)throw Error('計算にはWeb Workerが必要です。');
+   w.onerror=e=>{e.preventDefault();fail('候補を計算できませんでした。')};
+   w.onmessage=({data})=>{
+     if(token!==batchEpoch)return;
+     if(data.error){fail(data.error);return}
+     if(data.tick){say('位置と撞き方を計算中… '+Math.round(data.tick*100)+'%');return}
+     finishBatch();showCandidates(data.matches,records,p);
+   };
+   w.postMessage({bank:{p,observations:records.map(v=>v.s),hold:$('holdMic').checked}});
+ }catch(e){fail(e.name==='Error'?e.message:'録音を読み込めませんでした。短いWAVでお試しください。')}
+};
+
 
 if(location.protocol==='file:')$('offline').parentElement.hidden=true;
 fillControls();landscape();update();vol();state();size();
