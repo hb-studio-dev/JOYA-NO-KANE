@@ -3322,7 +3322,7 @@ function schedulePreview(){
  clearTimeout(analysisTimer);
  const key=keyOf(current),rev=++version;
  if(latest?.key===key){showResult(current,latest.result);return}
- updateComparison(p,null);
+ updateComparison(current,null);
  $('freq').textContent='…';$('calcState').textContent='解析中…';$('warning').textContent='';
  $('peaks').textContent='';$('numbers').setAttribute('aria-busy','true');$('partials').replaceChildren();
  analysisTimer=setTimeout(()=>{
