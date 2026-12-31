@@ -211,7 +211,9 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 
 .scaleTitle i+i+i{background:#b9a6ff}
 #damageInfo{color:#f6d59c;border-left:2px solid #e7bd82;padding:6px 10px;background:#e7bd820a;font-size:12px;line-height:1.8;margin-bottom:14px}
-.experiments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:9px;margin-bottom:10px}
+#replaceWood{padding:7px 13px;margin-top:9px;color:#f1d49b;border:1px solid #526373}
+#repair{white-space:nowrap;flex-shrink:0}
+.experiments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:9px;margin-bottom:10px}
 .experiments span{grid-column:1/-1}
 .experiments button{min-height:39px;padding:5px}
 #numbers{align-items:center}
@@ -308,12 +310,13 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  <div class="caption woodHead">木の種類<span class="tag" id="woodTag"></span></div>
  <div class="options" role="group" aria-label="木の種類" id="woods"></div><div id="woodParams"></div>
  <div class="insight" id="hitInfo"></div>
+ <button id="replaceWood" hidden>撞木だけ交換する</button>
 </div>
 </div>
 <div class="examples"> <div class="experiments"><span>条件を試す</span>
-  <button id="uniform">均一な和鐘</button><button id="soft">薄いスズ</button><button id="brittle">薄い鋳鉄</button>
+  <button id="uniform">均一な和鐘</button><button id="soft">薄いスズ</button><button id="brittle">薄い鋳鉄</button><button id="splinter">スギの撞木</button>
  </div>
- <p class="note">スズで座屈、鋳鉄で破断を試せます。選択すると鐘と撞木の設定が切り替わります。</p>
+ <p class="note">スズは座屈、鋳鉄は鐘の破断、スギは撞木の割れを試せます。選ぶと設定と損傷履歴が切り替わります。</p>
 </div>
 <section class="group physics" aria-label="計算結果">
  <div class="groupHead"><h2>次の一打</h2><span id="calcState">解析中…</span></div>
@@ -337,16 +340,18 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <p>「厚みのむら」は円周に沿った厚さの平均厚さに対する最大偏差です。固定したむらの分布を拡大・縮小し、直交する2方向の振動に対する曲げ剛性と質量の差を近似します。周波数が近く、両方が十分に鳴ると、うなりが生じます。</p>
 <h3>材質と打撃</h3>
 <p>配合は質量比です。配合を変えるとヤング率、降伏強さ、破壊靱性を推定し直します。材質や木の数値は代表値をもとにした仮定です。鋳造、熱処理、木の含水率は個別に扱っていません。実在しない組み合わせも選べます。</p>
-<p>金色の点を上下にドラッグして打点を指定できます。撞木の長さと重さ、木の密度から丸太の直径を求めます。静止時の隙間は3.5 cmです。吊り紐の長さと角度から衝突速度を求め、撞木の縦振動と鐘の各モードが打点に及ぼす動きを計算します。打撃は指定した高さに水平方向の力が加わると仮定します。図の木口全体の衝突判定は行いません。</p>
+<p>金色の点を上下にドラッグして打点を指定できます。撞木の長さと重さ、木の密度から丸太の直径を求めます。静止時の隙間は3.5 cmです。吊り紐の長さと角度から衝突速度を求め、撞木の縦振動と鐘の各モードが打点に及ぼす動きを計算します。打撃は水平方向です。打点が欠けた場合は円形の木口を高さ方向に分割し、残った面積と縁の位置から力を求めます。穴より細い木口は縁をかすめる近似です。</p>
 <h3>変形と破断</h3>
 <p>接触面の圧力と曲げ荷重に応じて、木のつぶれや鐘の永久変形を求めます。座屈は打点近くを浅いアーチとみなして、押し込むと荷重が下がり始める点から推定します。亀裂は応力拡大係数と破壊靱性、または引き伸ばされた割合で判定し、変形に使えるエネルギーから進展量を求めます。亀裂が局所的な破片を囲む長さに達すると、その部分が脱落します。</p>
 <p>損傷後の断面を円周方向に平均し、厚さや剛性、欠けた部分の質量と空洞の開口を更新して再び振動を解きます。一打の接触力を変形後の振動に投影して余韻を合成します。数値の矢印は打撃前と打撃後の予測です。亀裂の細かな枝や破片の輪郭は模式図です。三次元の非線形破壊解析や破片同士の衝突は扱いません。</p>
-<p>「損傷を戻す」か鐘の形状・材質の変更で履歴が消えます。打点や撞木、聴く位置の変更では残ります。木のつぶれは一打ごとの推定です。</p>
+<p>木口の圧縮と繊維方向の割れも同じ衝突の中で計算します。繊維に直角な引張強さから割れ始める荷重を推定し、割れを進める仕事が先端の一部を切り離す量に達すると木片が落ちます。残った長さ、質量、変形と割れによる剛性の低下から撞木の縦振動を求め直します。丸太全体の折損や吊り紐の破断は扱いません。</p>
+<p>亀裂が進んだときの解放音と、落ちた破片が石の地面で跳ねる音も合成します。破片は静止状態から自由落下し、地面との弾性接触の時間と失うエネルギー、破片の寸法と材質から曲げ振動を求めます。木口と破片の輪郭や回転は模式的です。地面の硬さ、反発係数、音に変わる割合は仮定です。</p>
+<p>打点、角度、紐の長さ、聴く位置を変えても損傷は残ります。鐘の形状・材質を変えると鐘を、撞木の寸法・質量・材質を変えると撞木を新しくします。「損傷を戻す」は両方を復元します。WAV保存は次の一打の予測で、損傷を進めません。</p>
 <h3>響きと聴く位置</h3>
 <p>各振動の強さは接触力の時間変化、打点での変位、表面から放射される音の干渉から求めます。減衰は材料・支持部の損失と空気中への放射から推定します。高さごとの内径から空気の通り道を32区間に分割し、軸方向の共鳴を最大6つ求めます。内壁の動きと音圧を連成させ、開口や損傷部からの放射と損失を計算します。空洞の横方向の共鳴や多重散乱は省略しています。グラフは水平方向の放射に、静止時の直接音と初期反射を加えた近似です。</p>
 <p>人を左右にドラッグして聴く距離を調整できます。身長170 cm、耳の高さ157 cm、鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れ、距離減衰、地面や壁での反射と残響を計算します。AudioWorklet対応時は再生中も聴く位置を移せます。</p>
 <p class="note" id="detailValues"></p>
-<p class="note">実測音の再現や構造設計を保証するものではありません。極端な寸法では誤差が増えます。出力は48 kHz、部分音は約20.6 kHzまで、接触は最長80 ms、再生と書き出しは一打につき最長5分です。小さな音量からお試しください。</p>
+<p class="note">実測音の再現や構造設計を保証するものではありません。極端な寸法では誤差が増えます。出力は48 kHz、部分音は約20.6 kHzまで、接触は最長80 ms、再生と書き出しは一打につき最長5分です。強い一打は全体の音量を先に下げ、過大なピークは左右連動のリミッターで抑えます。小さな音量からお試しください。</p>
 
 <h3>保存</h3><p>WAV保存で現在の一打をステレオ、48 kHz、16 bit で書き出せます。上部の音量は試聴用です。保存しても損傷は進みません。</p>
 <p><a href="./index.html" download="bonsho.html" id="offline">オフライン用HTMLを保存</a></p>
@@ -398,15 +403,87 @@ function shapeName(p){
 }
 
 const woods={
- cedar:{name:'スギ',woodE:7,woodDensity:380,hard:31},
- cypress:{name:'ヒノキ',woodE:10,woodDensity:470,hard:42},
- oak:{name:'カシ',woodE:15,woodDensity:830,hard:65}
+ cedar:{name:'スギ',woodE:7,woodDensity:380,hard:31,cleave:2.8},
+ cypress:{name:'ヒノキ',woodE:10,woodDensity:470,hard:42,cleave:4.3},
+ oak:{name:'カシ',woodE:15,woodDensity:830,hard:65,cleave:6}
 };
+const cleanWood=()=>({crush:0,split:0,lost:0,chips:0});
 function timberOf(p){
- const span=p.span/100;
- return {span,radius:Math.sqrt(p.mass/(p.woodDensity*PI*span)),wave:Math.sqrt(p.woodE*1e9/p.woodDensity)};
+ const L=p.span/100,radius=Math.sqrt(p.mass/(p.woodDensity*PI*L));
+ const {crush,split,lost,chips}=p.wear;
+ const span=L-lost-crush,mass=p.mass*(1-lost/L);
+ // Equivalent axial springs in series: crushed fibres and a split tip
+ // contribute additional compliance; compaction alone conserves mass.
+ const zone=Math.min(.19*L,.86*radius);
+ const damage=(4*crush+split*.65+Math.min(zone,lost)*.45)/span;
+ const wave=Math.sqrt(p.woodE*1e9*span/(p.woodDensity*(L-lost)*(1+damage)));
+ return {span,mass,radius,wave,zone,damage,crush,split,lost,chips};
 }
-const defaults={...shapeOf('classic',110),height:150,wall:92,uneven:1,...recipe('bronze'),angle:32,mass:32,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[]};
+// Intersect horizontal slices of the circular end grain with the metal
+// left on either side of the opening. The two rims drive the modes together.
+// If a narrow tip enters the opening, approximate grazing contact at its edge.
+function contactPatch(p,z,R){
+ const central=localShell(p,z);
+ if(!central.groove)return {z,spot:central,fraction:1,samples:[[z,1]],rimHit:false};
+ const H=p.height/100;
+ let full=0,area=0,near=Infinity,edge=z;
+ const sides=[[0,0],[0,0]];
+ for(let i=-32;i<=32;i++){
+   const u=i/32,t=z+u*R;
+   if(t<.14*H||t>H)continue;
+   const span=R*Math.sqrt(1-u*u),s=localShell(p,t);
+   full+=span;
+   const remain=Math.max(0,span-s.groove);
+   area+=remain;
+   const side=sides[+(i>0)];
+   side[0]+=t*remain;side[1]+=remain;
+ }
+ for(const d of p.dents)if(d.broken){
+   for(const t of [d.z-d.plug-.0001,d.z+d.plug+.0001]){
+     if(t<.14*H||t>H||localShell(p,t).groove||Math.abs(t-z)>=near)continue;
+     edge=t;near=Math.abs(t-z);
+   }
+ }
+ const samples=sides.filter(a=>a[1]>0).map(([sum,w])=>[sum/w,w/area]);
+ if(!samples.length)samples.push([edge,1]);
+ const main=samples.reduce((a,b)=>a[1]>b[1]?a:b)[0];
+ const at=localShell(p,main).groove&&near<R?edge:main;
+ return {z:at,spot:localShell(p,at),samples,rimHit:true,fraction:limit(area/(full||1),.04,1)};
+}
+// Approximate transverse splitting of a round timber loaded at its end.
+// A diametral strip carries the transverse component of the contact force.
+// Work spent opening the split pays for two fracture faces plus friction.
+function splitLaw(p,b){
+ const {wood:w}=b,D=2*w.radius,L=p.span/100;
+ const depth=Math.min(.13*D,w.zone);
+ const gc=limit(p.cleave*1e6*.000075,40,1500);
+ const load=PI*D*depth*.5*p.cleave*1e6/.45;
+ const maxLoss=.48*L;
+ let split=w.split,work=0,start=null;
+ return {
+   capacity(){
+     if(w.lost>=maxLoss-1e-9)return Infinity;
+     return load*Math.sqrt(b.area)*(1-.85*split/w.zone);
+   },
+   flow(x,f,t){
+     if(x<=0)return;
+     start??=t;
+     const da=Math.min(w.zone-split,x*f*.22/(gc*D));
+     split+=da;work+=gc*D*da;
+   },
+   failed:()=>split>=w.zone*.9999,
+   finish(crush){
+     const broken=this.failed();
+     const lost=broken?Math.min(maxLoss-w.lost,w.zone*.24):0;
+     const set=Math.min(.2*L,w.crush+crush);
+     const wear={crush:broken?Math.max(0,set-lost):set,split:broken?0:split,lost:w.lost+lost,chips:w.chips+Number(broken)};
+     const changed=broken||set-w.crush>1e-8||split>w.split;
+     return {woodNext:changed?wear:null,woodWork:work,woodStart:start,woodAdded:split-w.split,woodBroken:broken,lost};
+   }
+ };
+}
+
+const defaults={...shapeOf('classic',110),height:150,wall:92,uneven:1,...recipe('bronze'),angle:32,mass:32,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[],wear:cleanWood()};
 const toRad=d=>PI*d/180;
 function blendColor(stops){
  const chan=[0,0,0];let total=0;
@@ -694,7 +771,7 @@ function damageSummary(p){
 // Plastic hinge capacity limits the load on either side of the fold.
 function failureLaw(p,b){
  const {m,wood,z,thick:h,hitRadius:r}=b;
- const old=p.dents.find(d=>Math.abs(d.z-z)<1e-6);
+ const old=p.dents.find(d=>!d.broken&&Math.abs(d.z-z)<1e-6);
  const size=old?.size??Math.min(.4*r,.23*p.height*.01,Math.max(Math.sqrt(r*h),.46*wood.radius));
  const plug=old?.plug??Math.min(.85*wood.radius,.86*size);
  const half=Math.min(.8*r,Math.max(2.35*Math.sqrt(r*h),1.6*size));
@@ -711,7 +788,7 @@ function failureLaw(p,b){
  const brittle=Kc*Kc/Et,tearing=brittle+Y*strainLimit*h;
  const law={
    critical,plug,size,
-   through:b.groove>0,
+
    capacity(dent){
      const d=depth0+dent,x=d/rise;
      const K=1.12*Math.sqrt(PI*(flaw+crack*.5));
@@ -1034,8 +1111,8 @@ const angular=Float64Array.from({length:256},(_,j)=>{
 const peak=Math.max(...angular.map(Math.abs));
 function variation(p,j){return 1+angular[j]/peak*p.uneven*.01}
 function basics(p){
- const m=alloy(p),fall=descent(p);
- return {...geometry(p,m),...fall,m,energy:.5*p.mass*sq(fall.speed),wood:timberOf(p)};
+ const m=alloy(p),fall=descent(p),wood=timberOf(p);
+ return {...geometry(p,m),...fall,m,energy:.5*wood.mass*sq(fall.speed),wood};
 }
 
 // Project local variations onto the two orthogonal polarisations. Mass
@@ -1105,24 +1182,35 @@ function radiation(q,skin,freq){
 const shapes=new Map();
 function describe(p){
  const b=basics(p),{m,wood}=b,hit=hitPoint(p);
- const z=p.height/100-hit.above;
+ const requested=p.height/100-hit.above;
+ const {z,spot,samples,fraction,rimHit}=contactPatch(p,requested,wood.radius);
+ b.arm+=z-requested;b.hitRadius=spot.r;b.rimHit=rimHit;b.area=fraction;
  const key=JSON.stringify([p.upper,p.middle,p.diameter,p.height,p.wall,m.E,m.rho,m.nu,p.dents]);
  if(!shapes.has(key)){
    if(shapes.size>=3)shapes.delete(shapes.keys().next().value);
-   shapes.set(key,solveShape(p,m,p.wall<.07*p.height?2:1));
+   const refinement=p.wall<.07*p.height?2:1;
+   try{shapes.set(key,solveShape(p,m,refinement))}
+   catch(error){
+     if(!/Singular cross-section|Cross-section folds over/.test(error.message))throw error;
+     // Very thin folded sections can be ill-conditioned for one mesh.
+     // Rebuild the same geometry with a different element spacing.
+     shapes.set(key,solveShape(p,m,refinement+1));
+   }
  }
  const {skin,modes}=shapes.get(key);
  const air=airColumn(p);
  b.air={litres:air.litres,opening:air.opening,vents:air.vents,freqs:air.modes.map(a=>a.freq)};
- const spot=localShell(p,z);
+
  b.thick=spot.h;b.z=z;b.depth=spot.depth;b.groove=spot.groove;
  const list=[];
- let i=0;
- while(i<skin.length-2&&skin[i+1].z<z)i++;
- const fraction=limit((z-skin[i].z)/(skin[i+1].z-skin[i].z),0,1);
+ const drive=samples.map(([s,weight])=>{
+   let i=0;
+   while(i<skin.length-2&&skin[i+1].z<s)i++;
+   return {i,weight,u:limit((s-skin[i].z)/(skin[i+1].z-skin[i].z),0,1)};
+ });
  let main;
  for(const q of modes){
-   const at=q.U[i]*(1-fraction)+q.U[i+1]*fraction;
+   const at=drive.reduce((v,{i,u,weight})=>v+weight*(q.U[i]*(1-u)+q.U[i+1]*u),0);
    const damage=Math.min(.95,q.affected);
    const g=air.modes.length&&q.n<=2&&q.freq<2*air.modes.at(-1).freq?airFlux(q,skin,air,p):null;
    const group=[];
@@ -1148,10 +1236,10 @@ function describe(p){
  for(let j=1;j<=6;j++){
    const freq=j*wood.wave/(2*wood.span);
    if(freq>=SR*.43)break;
-   const w=TAU*freq,k=w/343,area=PI*sq(wood.radius),invMass=2/p.mass;
+   const w=TAU*freq,k=w/343,area=PI*sq(wood.radius),invMass=2/wood.mass;
    const aperture=2*ringFactor(1,k*wood.radius)/(k*wood.radius);
    const transfer=invMass*1.2*w*area*aperture/(4*PI);
-   const alpha=.5*(.018*w+1.2*343*area*invMass);
+   const alpha=.5*((.018+.24*wood.damage)*w+1.2*343*area*invMass);
    rod.push({freq,alpha,life:Math.log(1000)/alpha,invMass,transfer,phase:0,wood:true});
  }
  const first=main?.[0];
@@ -1163,11 +1251,12 @@ function describe(p){
 // or the shell's plastic bending load, followed by an energy-limited tear.
 function contact(p,b){
  const dt=1/(4*SR),{wood,m,list,thick}=b;
- const law=failureLaw(p,b);
- const R=1/(.32/wood.radius+1/b.hitRadius);
- const k=4/3*Math.sqrt(R)/((1-sq(m.nu))/(m.E*1e9)+.91/(p.woodE*1e9));
+ const law=failureLaw(p,b),split=splitLaw(p,b);
+ let crackStart=null;
+ const R=1/(.32/(wood.radius+wood.crush)+1/b.hitRadius);
+ const k=4/3*Math.sqrt(R*b.area)/((1-sq(m.nu))/(m.E*1e9)+.91/(p.woodE*1e9));
  const yieldPa=m.strength*1e6,metalPressure=2.7*yieldPa,woodPressure=p.hard*1e6;
- const rigid=1/p.mass+sq(b.arm)/b.I;
+ const rigid=1/wood.mass+sq(b.arm)/b.I;
  const total=rigid+list.reduce((s,q)=>s+q.invMass,0);
  const modes=list.map(q=>{
    const w=TAU*q.freq,r=Math.exp(-q.alpha*dt);
@@ -1176,15 +1265,16 @@ function contact(p,b){
  let approach=b.v,overlap=0,opening=0,dent=0,crush=0,work=0,impulse=0,force=0;
  let impulses=[],previous=0,contactEnd=0;
  const clippingDepth=Math.min(.8*b.hitRadius,wood.span);
- for(let i=0;b.v>0&&!law.through&&!law.failed()&&i<.08/dt;i++){
+ for(let i=0;b.v>0&&!law.failed()&&!split.failed()&&i<.08/dt;i++){
    // Use midpoint compliance in the local nonlinear force solve.
    const free=overlap-opening+.5*dt*approach;
    const compliance=.25*dt*dt*total;
    let f=0;
    if(free>dent+crush){
      const bend=law.capacity(dent);
-     const pressure=Math.min(woodPressure,metalPressure)*PI*R;
-     const cap=Math.min(bend,pressure*free/(1+pressure*compliance));
+     const pressure=Math.min(woodPressure,metalPressure)*PI*R*b.area;
+     const splitLoad=split.capacity();
+     const cap=Math.min(bend,splitLoad,pressure*(free+wood.crush)/(1+pressure*compliance));
      let elastic=free-dent-crush;
      for(let step=0;step<4;step++){
        const u=compliance*k*Math.sqrt(elastic);
@@ -1195,8 +1285,11 @@ function contact(p,b){
        f=cap;
        const flow=Math.max(0,free-compliance*f-(f/k)**(2/3)-dent-crush);
        if(cap===bend){
+         if(law.fracturing&&flow>0)crackStart??=i*dt;
          const delta=law.flow(flow,f,dent);
          dent+=delta;opening+=flow-delta;
+       }else if(cap===splitLoad){
+         split.flow(flow,f,i*dt);opening+=flow;
        }else if(metalPressure<woodPressure)dent+=flow;
        else crush+=flow;
        work+=flow*f;
@@ -1218,8 +1311,105 @@ function contact(p,b){
    if(dent+crush>clippingDepth||overlap<opening+dent+crush&&previous>overlap&&approach<0&&i>2)break;
  }
  const exceeded=dent+crush>clippingDepth||impulses.length>=.08/dt-1;
- return {...law.finish(dent),through:law.through,impulse,impulses,returnSpeed:impulse/p.mass-b.v,force,dent,crush,work,seconds:contactEnd*dt,exceeded};
+ return {...law.finish(dent),...split.finish(crush),crackStart,impulse,impulses,returnSpeed:impulse/wood.mass-b.v,force,dent,crush,work,seconds:contactEnd*dt,exceeded};
 }
+// A short unloading pulse excites a local strip. Detached pieces are
+// represented by a free beam of equivalent volume and bending thickness.
+// Material data for the paving and fracture speeds are estimates.
+function debris(p,b,c){
+ const events=[];
+ for(const wood of [false,true]){
+   const work=wood?c.woodWork:c.fractureWork;
+   if(!(work>0))continue;
+   const broken=wood?c.woodBroken:c.mark.broken;
+   const E=1e9*(wood?p.woodE:b.m.E),rho=wood?p.woodDensity:b.m.rho;
+   const wave=Math.sqrt(E/rho),nu=wood?.32:b.m.nu;
+   const L=wood?b.wood.zone:2*c.mark.plug;
+   const h=wood?Math.min(.45*b.wood.radius,.6*L):b.thick;
+   const mass=wood?(broken?c.lost:b.wood.zone*.24)*p.mass/(p.span*.01):rho*PI*sq(L/2)*h;
+   const start=wood?c.woodStart:c.crackStart;
+   const growth=wood?c.woodAdded:c.added;
+   const height=RIM_LEVEL+p.height/100-b.z;
+   const loss=wood?.026+b.wood.damage*.14:b.m.loss+.002;
+   const e={wood,broken,L,h,mass,wave,rho,loss,height,start:start??0,release:c.seconds,
+     energy:work,rise:Math.max(2/SR,Math.min(L,growth)/(wave*(wood?.22:.38))),hits:[]};
+   if(broken){
+     // Assume release at rest over stone. Vertical speed goes to zero at
+     // the turning point. Each collision leaves e² of the kinetic energy.
+     const effective=1/((1-nu*nu)/E+.94/48e9);
+     const radius=Math.min(h*.45,L*.18);
+     const bounce=(wood?.31:.46)*Math.exp(-loss*PI);
+     let v=Math.sqrt(2*g*Math.max(.001,height-h*.5)),t=e.release+v/g;
+     for(let i=0;i<4&&v>.27&&t<3.4;i++){
+       const rise=2.94*(mass*mass/(radius*effective*effective*v))**.2;
+       const rebound=bounce*v;
+       e.hits.push({t,v,rebound,rise,energy:.5*mass*(v*v-rebound*rebound)});
+       v=rebound;t+=2*v/g;
+     }
+   }
+   events.push(e);
+ }
+ return events;
+}
+const roots=[4.73004,7.8532,10.9956,14.1372,17.2788];
+function fragmentSound(out,e,at,rise,energy,landing){
+ const {wave,rho,h,L,loss}=e;
+ const offset=Math.round(at*SR),n=Math.min(out.length-offset,Math.round(SR*.57));
+ if(n<4||!(energy>0))return;
+ const signal=new Float32Array(n);
+ // Far-field pressure from the derivative of the smooth local force pulse.
+ const width=limit(Math.round(rise*SR),6,n-1);
+ for(let i=1;i<width;i++)signal[i]=Math.sin(TAU*i/width)*Math.sin(PI*i/width);
+ // Free/free Euler-Bernoulli modes, allowing for rotary inertia of thick
+ // fragments. Short-wavelength modes are filtered by finite contact time.
+ let coupling=0,flexural=0;
+ for(const beta of roots){
+   const kh=beta*h/L;
+   const w=beta*kh*wave/(Math.sqrt(12+4*kh*kh)*L);
+   if(w>TAU*SR*.41||w<1)continue;
+   const bandwidth=1/Math.hypot(1,sq(w*rise/TAU));
+   const radiation=Math.min(1,sq(w*L/(C0*beta)));
+   const a=radiation*bandwidth*roots[0]/beta;
+   coupling=Math.max(coupling,a);
+   const leakage=AIR*C0*radiation/(rho*h);
+   const alpha=.5*(loss*w+leakage);
+   // Bending stores energy in the fragment and radiates over many
+   // cycles. Compare its acoustic and internal decay rates.
+   flexural+=sq(a)*leakage/(2*alpha);
+   const r=Math.exp(-alpha/SR),rc=2*r*Math.cos(w/SR),rr=r*r;
+   let x=0,y=a*r*Math.sin(w/SR);
+   for(let i=1;i<n;i++){
+     signal[i]+=y*Math.min(1,2*i/width);
+     const z=rc*y-rr*x;x=y;y=z;
+   }
+ }
+ // Allocate a fraction of dissipated energy to outgoing sound, using
+ // impedance transmission as a scale. Integrate p²/(rho_air*c) at 1 m.
+ const Z=AIR*C0,solid=rho*wave;
+ const efficiency=4*Z*solid/sq(Z+solid);
+ const bending=Math.min(.04,sq(h/L))*flexural;
+ const radiated=energy*(efficiency*(.25+.75*coupling)+bending)*(landing?.55:.7);
+ let norm=0;
+ for(let i=0;i<n;i++){
+   signal[i]*=Math.min(1,(n-1-i)/(.04*SR));
+   norm+=sq(signal[i]);
+ }
+ const scale=Math.sqrt(radiated*Z*SR/(4*PI*Math.max(1e-16,norm)));
+ for(let i=0;i<n;i++)out[offset+i]+=scale*signal[i];
+}
+function eventAudio(events){
+ if(!events.length)return null;
+ const snap=new Float32Array(BLOCK),floor=new Float32Array(BLOCK);
+ for(const e of events){
+   // Separate crack initiation from the last ligament letting go.
+   const two=e.broken&&e.release-e.start>e.rise;
+   fragmentSound(snap,e,e.start,e.rise,e.energy*(two?.5:1),false);
+   if(two)fragmentSound(snap,e,e.release,e.rise*.5,e.energy*.5,false);
+   for(const hit of e.hits)fragmentSound(floor,e,hit.t,hit.rise,hit.energy,true);
+ }
+ return [snap,floor];
+}
+
 const GAIN=.02;
 function startTone(p,b,c,dry,parts){
  for(const q of b.list)addMode(parts,dry,c,q.freq,-q.transfer*c.impulse,q.life,q.phase);
@@ -1232,18 +1422,18 @@ function duration(b,c){
    const level=GAIN*Math.abs(q.transfer*c.impulse);
    if(level>1/65536)end=Math.max(end,Math.log(level*65536)/q.alpha);
  }
- return Math.min(300,end+2);
+ return Math.min(300,Math.max(c.fractureWork||c.woodWork?6:2,end+2));
 }
 // Solve before contact, update the permanent state, then reassemble the
 // affected section and coupled cavity. The prediction is side-effect free.
 // Reproject the measured force pulse onto this new basis for the ring-down.
 function strikeSolution(p,prepared){
  const before=prepared?.before||describe(p),c=contact(p,before);
- const b=prepared?.body||(c.changed?describe({...p,dents:c.next}):before);
- return {before,b,c};
+ const b=prepared?.body||(c.changed||c.woodNext?describe({...p,dents:c.next,wear:c.woodNext||p.wear}):before);
+ return {before,b,c,events:debris(p,before,c)};
 }
 function inspect(p){
- const {before,b,c}=strikeSolution(p);
+ const {before,b,c,events}=strikeSolution(p);
  const spectrum=b.list.map(q=>{
    const w=TAU*q.freq/(SR*4);
    let x=0,y=0;
@@ -1253,7 +1443,7 @@ function inspect(p){
    return {freq:q.freq,amplitude:Math.abs(q.transfer)*Math.hypot(x,y),life:q.life,n:q.n,wood:!!q.wood,air:!!q.air};
  }).sort((a,b)=>b.amplitude-a.amplitude);
  const {force,seconds,crush,dent,work,exceeded}=c;
- return {before,body:b,mark:c.mark,critical:c.critical,through:c.through,added:c.added,fractureWork:c.fractureWork,changed:c.changed,f:b.f,decay:b.decay,split:b.split,spectrum,force,seconds,crush,dent,work,exceeded,time:duration(b,c)};
+ return {before,events,body:b,mark:c.mark,critical:c.critical,woodAdded:c.woodAdded,woodBroken:c.woodBroken,woodWork:c.woodWork,added:c.added,fractureWork:c.fractureWork,changed:c.changed,f:b.f,decay:b.decay,split:b.split,spectrum,force,seconds,crush,dent,work,exceeded,time:duration(b,c)};
 }
 
 // Both AudioWorklet and WAV use these same moving paths. A facing listener
@@ -1302,7 +1492,7 @@ class Courtyard{
    const u=n-delay,j=Math.floor(u),frac=u-j;
    return this.ring[j&this.mask]*(1-frac)+this.ring[(j+1)&this.mask]*frac;
  }
- process(input,left,right,time,base=0,count=left.length){
+ process(input,left,right,time,base=0,count=left.length,add=false){
    if(this.fade>=1&&this.distance!==this.target){
      this.previous=this.distance;this.distance=this.target;this.fade=0;
    }
@@ -1338,8 +1528,8 @@ class Courtyard{
      }
      this.lpL+=cutoff*(l+.57*(lows[0]+lows[1]-lows[3])-this.lpL);
      this.lpR+=cutoff*(r+.57*(lows[2]+lows[3]-lows[0])-this.lpR);
-     left[i]=limit(this.lpL,-.98,.98);
-     right[i]=limit(this.lpR,-.98,.98);
+     left[i]=(add?left[i]:0)+this.lpL;
+     right[i]=(add?right[i]:0)+this.lpR;
    }
  }
 }
@@ -1375,32 +1565,105 @@ function runModes(parts,out,offset){
  }
 }
 
-// Generate the dry contact once. Propagation is live when an AudioWorklet
-// is available, otherwise the worker uses the identical path for each block.
+// Independent propagation from the swinging bell, the rupture and the
+// paving. The two additional sources are needed only during the first block.
+class SoundField{
+ constructor(rate,scene){
+   const {curve,arm,height,distance,origin}=scene;
+   this.main=new Courtyard(rate,curve,arm,height,distance);
+   if(origin){
+     const fixed=h=>new Courtyard(rate,new Float32Array(2),0,h,distance+origin.x);
+     this.snap=fixed(origin.y);this.floor=fixed(origin.ground);
+     this.dx=origin.x;
+   }
+ }
+ set target(d){
+   this.main.target=d;
+   if(this.snap)this.snap.target=this.floor.target=d+this.dx;
+ }
+ process(input,left,right,time,base=0,count=left.length){
+   this.main.process(input[0],left,right,time,base,count);
+   if(this.snap&&time<4.5){
+     this.snap.process(input[1],left,right,time,base,count,true);
+     this.floor.process(input[2],left,right,time,base,count,true);
+   }
+ }
+}
+// Stereo-linked safety stage. Each peak constrains the entire 5 ms
+// preceding its delayed output. Average these gains for a smooth attack;
+// release over ~140 ms. No transfer-curve saturation or hard clipping.
+class PeakGuard{
+ constructor(rate){
+   const n=Math.ceil(.005*rate);
+   this.l=new Float32Array(n);this.r=new Float32Array(n);
+   this.gains=new Float64Array(n).fill(1);this.sum=n;
+   this.current=this.previous=this.release=1;
+   this.speed=1-Math.exp(-1/(.14*rate));this.i=0;
+ }
+ process(l,r,L,R){
+   const n=this.l.length;
+   for(let k=0;k<L.length;k++){
+     const i=this.i,a=l?.[k]||0,b=r?.[k]||0;
+     const peak=Math.max(Math.abs(a),Math.abs(b));
+     if(peak>.87)this.current=Math.min(this.current,.87/peak);
+     // Current and preceding window cover every sample still in the delay.
+     this.release=Math.min(this.current,this.previous,this.release+(1-this.release)*this.speed);
+     this.sum+=this.release-this.gains[i];this.gains[i]=this.release;
+     const gain=this.sum/n;
+     L[k]=this.l[i]*gain;R[k]=this.r[i]*gain;
+     this.l[i]=a;this.r[i]=b;
+     if(++this.i===n){
+       this.previous=this.current;this.current=1;this.i=0;
+     }
+   }
+ }
+}
+function strikeGain(scene,dry,fx){
+ // Leave quiet strikes alone. Reserve room for near-field and reflected
+ // pressure with a single linear gain throughout a loud strike.
+ const direct=(x,y)=>1.55/Math.max(.25,Math.hypot(x,y-EAR_LEVEL))+.61/Math.hypot(x,y+EAR_LEVEL)+.19;
+ const bell=direct(scene.distance,scene.height),o=scene.origin;
+ const snap=o?direct(scene.distance+o.x,o.y):0;
+ const floor=o?direct(scene.distance+o.x,o.ground):0;
+ let peak=0;
+ for(let i=0;i<dry.length;i++){
+   const extra=fx?snap*Math.abs(fx[0][i])+floor*Math.abs(fx[1][i]):0;
+   peak=Math.max(peak,bell*Math.abs(dry[i])+extra);
+ }
+ return Math.min(GAIN,.80/Math.max(.001,peak));
+}
+
 function* render(p,live=false,body=null){
- const {b,c,before}=strikeSolution(p,body),n=Math.ceil((duration(b,c))*SR);
+ const {b,c,before,events}=strikeSolution(p,body),n=Math.ceil(duration(b,c)*SR);
  const {bell,timber}=motionCurves(b,c,n/SR);
- const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance};
- const space=live?null:new Courtyard(SR,bell,b.sourceArm,b.sourceHeight,p.distance);
+ const origin=events.length?{x:before.hitRadius,y:events[0].height,ground:events[0].h*.5}:null;
+ const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,origin};
+ const space=live?null:new SoundField(SR,scene),guard=live?null:new PeakGuard(SR);
  const parts=[],dry=new Float32Array(BLOCK);
  startTone(p,b,c,dry,parts);
-
+ let gain;
  for(let base=0;base<n;base+=BLOCK){
    const len=Math.min(n-base,BLOCK);
    if(base)dry.fill(0);
    runModes(parts,dry,base);
-   // Fixed reference gain. Soft overload protection, no per-strike normalisation.
-   for(let i=0;i<len;i++)dry[i]=Math.tanh(dry[i]*GAIN)*Math.min(1,(n-1-base-i)/(SR*1.5));
-   const first=base?null:{scene,b,timber,damage:c.changed?c.next:null,crush:c.crush};
+   const fx=base?null:eventAudio(events);
+   if(!base)gain=strikeGain(scene,dry,fx);
+   for(const channel of fx?[dry,...fx]:[dry]){
+     for(let i=0;i<len;i++)channel[i]*=gain*Math.min(1,(n-1-base-i)/(SR*1.5));
+   }
+   const first=base?null:{scene,b,timber,damage:c.changed?c.next:null,wear:c.woodNext,events,gain};
    const block={base,n,first,last:base+len===n};
-   if(live)yield {...block,left:dry.slice(0,len)};
+   if(live)yield {...block,left:dry.slice(0,len),fx};
    else{
      const left=new Float32Array(len),right=new Float32Array(len);
-     for(let i=0;i<len;i+=128)space.process(dry,left,right,(base+i)/SR,i,Math.min(128,len-i));
+     const input=fx?[dry,...fx]:[dry];
+     for(let i=0;i<len;i+=128)space.process(input,left,right,(base+i)/SR,i,Math.min(128,len-i));
+     guard.process(left,right,left,right);
      yield {...block,left,right};
    }
  }
 }
+
 
 function waveFile(p,progress){
  let buf,dv;
@@ -1527,7 +1790,7 @@ function paintGuide(){
  const left=cx-listenerSpan(current.distance)*100*diagram.scale;
  $('earLine').setAttribute('d',k==='distance'?`M${left} ${ear}L${cx} ${bottom-12}`:'');
  $('guide').innerHTML=marks;
- const logKey=['angle','mass','span','hard','length','hit','woodDensity','woodE','wood'].includes(k);
+ const logKey=['angle','mass','span','hard','cleave','length','hit','woodDensity','woodE','wood'].includes(k);
  $('log').style.filter=logKey?'drop-shadow(0 0 4px #ffd899)':'';
  $('rope').style.filter=k==='length'?'drop-shadow(0 0 4px #ffd899)':'';
 }
@@ -1585,7 +1848,7 @@ function drawBell(p){
  const band=(y,w,r,deep=0)=>`<g><path d="M${-r} ${y+1}q${r} ${deep} ${2*r} 0" fill="none" stroke="#061216" stroke-width="${w+3}"/><path d="M${-r} ${y}q${r} ${deep} ${2*r} 0" fill="none" stroke="url(#edge)" stroke-width="${w}"/><path d="M${-r} ${y-w*.41}q${r} ${deep} ${2*r} 0" fill="none" stroke="url(#fine)" stroke-width="1"/></g>`;
  const rib=(t,w)=>band(sy(t),w,radius(t)+1.2,t*11-5);
  const hit=hitPoint(p),ty=bottom-hit.above*100*scale,L=p.length*scale;
- const W=p.span*scale,rh=100*scale*Math.sqrt(p.mass/(p.woodDensity*PI*(W/(scale*100))));
+ const w=timberOf(p),W=w.span*100*scale,rh=w.radius*100*scale;
  const arrival=-Math.asin(GAP*100/p.length),ground=bottom+RIM_LEVEL*100*scale;
  diagram={y:ty,L,W,rh,cx,R,H,top,bottom,pivot,sy,radius,crown,px,p:{...p},ty,angle:toRad(p.angle),scale,F,ground,arrival};
  diagram.x=strikerFace(diagram,0,ty);
@@ -1659,16 +1922,18 @@ function drawBell(p){
    <circle data-handle="hit" r="24" fill="transparent"/>
  </g></g></g>
  <g id="arcGuide" stroke="#f0d9aa" fill="none" stroke-width="1.2" opacity=".92"></g>
- <g id="rope">${hanging()}</g><g id="log"><g id="woodgrain">
+ <g id="rope">${hanging()}</g><g id="log"><clipPath id="endCut" clipPathUnits="userSpaceOnUse"></clipPath><g id="woodBody"><g id="woodgrain">
  <rect x="0" y="${-rh}" width="${W}" height="${2*rh}" fill="url(#beam)" stroke="#321d12" rx="3"/>
  ${cycle(48,()=>{let a=rand()*W*.9,y=(rand()*1.93-.96)*rh;return `<path d="M${a} ${y}q${W*.04} 1 ${Math.min(W-a,rand()*W*.58)} 0" stroke="${rand()>.55?'#f2bb76':'#381d11'}" opacity="${.15+rand()*.42}" fill="none" stroke-width="${.4+rand()*.75}"/>`})}
  <ellipse rx="${rh*.32}" ry="${rh}" fill="#965d35" stroke="#452919" stroke-width="2"/>
  ${cycle(5,i=>`<ellipse rx="${rh*(i+1)*.045}" ry="${rh*(i+1)*.17}" stroke="#583722" fill="none" opacity=".7"/>`)}
  ${[.05,.235,.77,.95].map((u,i)=>`<g transform="translate(${W*u} 0)"><rect x="-5" y="${-rh-1}" width="10" height="${2*rh+2}" rx="1" fill="${i===0||i===3?'#302924':'url(#wrap)'}" stroke="#25201b"/>${cycle(4,j=>`<path d="M${j*2.5-4} ${1-rh}v${2*rh-2}" stroke="${i===0||i===3?'#a18555':'#593d27'}" opacity=".7" stroke-width=".9"/>`)}</g>`).join('')}
  <path d="M4 ${-rh+1}h${W-8}" stroke="#e6c187" opacity=".7"/>
- </g></g><g id="chip"></g><g id="ripples" stroke="#ffe3a9" fill="none"></g>`;
+ </g></g><g id="woodMarks" pointer-events="none"></g></g><g id="chip"></g><g id="ripples" stroke="#ffe3a9" fill="none"></g>`;
+ const falling=voices.length&&$('chip')?[...$('chip').children]:[];
  $('machine').innerHTML=svg;
- fitInstrument();moveLog(diagram.angle,true);paintGuide();drawDents(p);cacheArt();
+ if(falling.length)$('chip').append(...falling);
+ fitInstrument();moveLog(diagram.angle,true);paintGuide();drawDents(p);drawEnd(p);cacheArt();
 }
 function floorArt({ground,cx}){
  const y=ground;
@@ -1824,7 +2089,7 @@ const ranges={
  recipeParams:elements.map(([key,name,sym,max])=>[key,name,0,max,1,'%']),
  metalParams:[['elastic','ヤング率',1,400,.1,'GPa'],['strength','降伏強さ',1,1500,1,'MPa'],['tough','破壊靱性',1,180,1,'MPa√m']],
  logParams:[['hit','打つ高さ（下端から）',1,85,1,'%'],['angle','振り上げ角度',0,90,1,'°'],['mass','撞木の重さ',.1,500,.1,'kg'],['span','撞木の長さ',30,500,1,'cm'],['length','吊り紐の長さ',10,500,1,'m']],
- woodParams:[['woodDensity','木の密度',80,1400,1,'kg/m³'],['woodE','繊維方向のヤング率',.1,40,.1,'GPa'],['hard','圧縮強さ',1,180,1,'MPa']],
+ woodParams:[['woodDensity','木の密度',80,1400,1,'kg/m³'],['woodE','繊維方向のヤング率',.1,40,.1,'GPa'],['hard','圧縮強さ',1,180,1,'MPa'],['cleave','繊維直角方向の引張強さ',.1,20,.1,'MPa']],
  listenerParams:[['distance','聴く距離',.5,100,.5,'m']]
 };
 
@@ -1861,10 +2126,11 @@ function woodName(p){
 function withValue(p,key,value){
  if(key==='form')return {...p,...shapeOf(value,p.diameter),dents:[]};
  if(key==='metal')return estimates({...p,...recipe(value),dents:[]});
- if(key==='wood')return {...p,...woods[value]};
+ if(key==='wood')return {...p,...woods[value],wear:cleanWood()};
  if(ids.includes(key))return estimates({...balance(p,key,value),dents:[]});
  const cast=[...ranges.bodyParams,...ranges.metalParams].some(([k])=>key===k);
- return {...p,[key]:value,dents:cast?[]:p.dents};
+ const newLog=key==='span'||key==='mass'||ranges.woodParams.some(([k])=>key===k);
+ return {...p,[key]:value,dents:cast?[]:p.dents,wear:newLog?cleanWood():p.wear};
 }
 function randomOne(p,key){
  const old=key==='form'?shapeName(p):key==='metal'?materialName(p):key==='wood'?woodName(p):p[key];
@@ -1935,7 +2201,9 @@ function showGuide(k){
 }
 function fillControls(){
  opts('forms',contours,'form');opts('metals',materials,'metal');opts('woods',woods,'wood');
- $('repair').onclick=()=>{current={...current,dents:[]};stop();update()};
+ $('repair').onclick=()=>{current={...current,dents:[],wear:cleanWood()};stop();update()};
+ $('replaceWood').onclick=()=>{current={...current,wear:cleanWood()};stop();update()};
+ $('splinter').onclick=()=>{current={...defaults,...woods.cedar,angle:75};stop();update()};
  $('uniform').onclick=()=>{current={...defaults,uneven:0};stop();update()};
  $('brittle').onclick=()=>{current=estimates({...defaults,...recipe('iron'),angle:78,wall:22});stop();update()};
  $('soft').onclick=()=>{current=estimates({...defaults,wall:22,cu:0,sn:1000});stop();update()};
@@ -1987,9 +2255,9 @@ function highlights(p,b){
  $('logView').innerHTML=`<path d="M${x} ${y}V${y+Ls}a${Ls} ${Ls} 0 0 0 ${dx} ${dy-Ls}" fill="none" stroke="#9cbdc9" stroke-dasharray="4 4"/>
  <path d="M${x} ${y}l${dx} ${dy}M${x+54} ${y}l${dx} ${dy}" stroke="#deb678" stroke-width="2"/>
  <path d="M${x-7} 15h68" stroke="#94a8ab" stroke-width="3"/><rect x="${x+dx-15}" y="${dy+y-h}" width="86" height="${2*h}" rx="3" fill="${blendColor([['#e9bb7e',1400-p.woodDensity],['#905527',p.woodDensity]])}"/>
- <g fill="#f1d5a7" font-size="14"><text x="14" y="38">${p.angle}°</text><text x="14" y="63">${(p.length/100).toFixed(2)} m</text><text x="14" y="88">${p.mass} kg</text></g>`;
+ <g fill="#f1d5a7" font-size="14"><text x="14" y="38">${p.angle}°</text><text x="14" y="63">${(p.length/100).toFixed(2)} m</text><text x="14" y="88">${+b.wood.mass.toFixed(2)} kg</text></g>`;
  const row=(a,v)=>`<div><span>${a}</span><b>${v}</b></div>`;
- $('hitInfo').innerHTML=row('下端からの高さ',(p.height*p.hit/100).toFixed(1)+' cm')+row('撞木の直径',(200*b.wood.radius).toFixed(1)+' cm')+row('衝突まで',b.v?b.flight.toFixed(2)+' 秒':'接触なし')+row('鐘の推定質量',Math.round(b.bellMass).toLocaleString('ja-JP')+' kg');
+ $('hitInfo').innerHTML=row('下端からの高さ',(p.height*p.hit/100).toFixed(1)+' cm')+row('撞木の直径',(200*b.wood.radius).toFixed(1)+' cm')+row('現在の長さ',(100*b.wood.span).toFixed(1)+' cm')+row('現在の質量',b.wood.mass.toFixed(2)+' kg')+row('衝突まで',b.v?b.flight.toFixed(2)+' 秒':'接触なし')+row('鐘の推定質量',Math.round(b.bellMass).toLocaleString('ja-JP')+' kg');
 
 }
 function materialView(p,b){
@@ -2041,16 +2309,49 @@ function scarSection(p){
 }
 
 function damageView(p){
- const state=damageSummary(p);
- $('wear').hidden=!p.dents.length;
- $('wearValue').textContent=state.broken?'欠損 '+state.broken+'か所':state.crack?'亀裂 '+millimetres(state.crack):
-    (state.buckled?'座屈 ':'凹み ')+millimetres(state.depth);
- $('damageInfo').hidden=!p.dents.length;
- if(p.dents.length){
-   const counts=['凹み '+millimetres(state.depth),'座屈 '+state.buckled+'か所','亀裂長 '+millimetres(state.crack),'欠損 '+state.broken+'か所'];
-   $('damageInfo').innerHTML='現在の損傷　'+counts.join('　')+scarSection(p);
- }
+ const state=damageSummary(p),w=timberOf(p);
+ const wood=w.chips||w.split||w.crush;
+ const bell=state.broken?'欠損 '+state.broken+'か所':state.crack?'亀裂 '+millimetres(state.crack):
+   (state.buckled?'座屈 ':'凹み ')+millimetres(state.depth);
+ const end=w.chips?'木口の欠損 '+w.chips+'回':w.split?'木の割れ '+millimetres(w.split):'木のつぶれ '+millimetres(w.crush);
+ $('replaceWood').hidden=!wood;
+ $('wear').hidden=$('damageInfo').hidden=!(p.dents.length||wood);
+ $('wearValue').textContent=[p.dents.length?bell:'',wood&&(w.chips||w.split||!p.dents.length)?end:''].filter(Boolean).join(' ／ ');
+ const counts=['凹み '+millimetres(state.depth),'座屈 '+state.buckled+'か所','亀裂長 '+millimetres(state.crack),'欠損 '+state.broken+'か所'];
+ const info=p.dents.length?'鐘　'+counts.join('　')+scarSection(p):'';
+ $('damageInfo').innerHTML=info+(wood?`<div>撞木　つぶれ ${millimetres(w.crush)}　割れ ${millimetres(w.split)}　欠損 ${w.chips}回</div><div>残った撞木　${(w.span*100).toFixed(2)} cm ／ ${w.mass.toFixed(3)} kg</div>`:'');
 }
+// Clip the cached grain, leaving a crushed face and exposed fibres.
+// Longitudinal dimensions are in world units. Edge highlights and fissures
+// have a minimum stroke width so sub-pixel changes remain legible.
+function drawEnd(p){
+ const {W,rh:r,scale}=diagram,u=scale*100,w=timberOf(p);
+ const art=$('woodMarks'),coat=$('woodBody');
+ if(!w.crush&&!w.split&&!w.chips){
+   art.replaceChildren();coat.removeAttribute('clip-path');return;
+ }
+ const dent=Math.min(.29*r,w.crush*u);
+ const cut=w.chips?Math.min(W*.24,w.zone*u*(.72+.12*(w.chips%3))):0;
+ const face=-.32*r+dent;
+ const x=Math.max(0,W-w.span*u);
+ const lip=face+x;
+ const shape=`M${x} ${-r-3} Q${x-.34*r} ${-r*.8} ${lip} 0 L${lip+.02*r} ${.32*r}`+
+   (cut?`l${.56*cut} ${.06*r} l${-.24*cut} ${.055*r} L${x+cut} ${.48*r} l${-.39*cut} ${.12*r} l${.28*cut} ${.05*r} L${x+.38*cut} ${r+2}`:
+     `Q${lip} ${.8*r} ${x} ${r+3}`)+`H${W+6}V${-r-3}Z`;
+ $('endCut').innerHTML=`<path d="${shape}"/>`;
+ coat.setAttribute('clip-path','url(#endCut)');
+ const flat=limit(Math.sqrt(2*dent*r),.12*r,.68*r);
+ let ink=`<path d="M${lip} ${-flat}Q${lip+2*dent+1} 0 ${lip} ${flat}" stroke="#522a15" stroke-width="2" fill="none"/>
+ <path d="M${lip+1} ${-flat}L${lip+1} ${flat}" stroke="#f4bd7a" stroke-width="1.4"/>`;
+ if(cut){
+   ink+=`<path d="M${lip} ${.32*r}L${x+cut} ${.27*r}l${-.23*cut} ${.09*r}L${x+1.19*cut} ${.44*r}L${x+cut} ${.48*r}L${x+.46*cut} ${.46*r}L${lip+.56*cut} ${.38*r}Z" fill="#e1a566" stroke="#673623" stroke-width=".85"/>`;
+   for(let i=0;i<5;i++)ink+=`<path d="M${x+cut*(.35+.06*i)} ${r*(.55+.08*i)}l${cut*(.64-.07*i)} ${-r*.09}" stroke="${i%2?'#361b11':'#ecbb7d'}" stroke-width="1.2"/>`;
+ }
+ const a=Math.min(W*.44,Math.max(w.split*u,cut*1.6));
+ if(a)ink+=`<path transform="translate(${lip} ${cut?.31*r:0})" d="M0 0L${a*.35} ${-r*.093}L${a*.32} ${-r*.03}L${a} ${-r*.17}L${a*.4} 0L${a*.64} ${r*.04}L${a*.35} ${r*.01}L0 ${.09*r}Z" fill="#210f09" stroke="#31170c" stroke-width=".9"/>`;
+ art.innerHTML=ink;
+}
+
 function edgeAt(geo,y,inside=false){
  const {top,scale,sy,radius,p}=geo,unit=100*scale;
  const r=radius(limit((y-sy(0))/(sy(1)-sy(0)),0,1));
@@ -2137,32 +2438,71 @@ function drawDents(p,fresh=false){
  marks.innerHTML=art;
  if(fresh){
    marks.animate?.([{opacity:0},{opacity:1}],{duration:115});
-   const last=p.dents.at(-1);
-   if(last.broken)dropChip(last);
  }
 }
-function dropChip(mark){
- const {cx,top,scale,ground,sy,radius}=diagram;
- const r=mark.plug*scale*100,y=top+mark.z*100*scale;
- const x=cx+radius(limit((y-sy(0))/(sy(1)-sy(0)),0,1))-r*.45;
- const fall=Math.max(0,ground-y-r*.35),time=Math.sqrt(2*fall/(100*scale*g));
- $('chip').innerHTML=`<path d="M${-r*.46} ${-r*.71}l${r*.67} ${r*.23}L${r*.34} ${r*.42}L${-r*.22} ${r*.75}Z" fill="url(#edge)" stroke="#312920" stroke-width="1"/>`;
- const node=$('chip');
- if(!node.animate){node.replaceChildren();return}
- const keys=Array.from({length:31},(_,j)=>{
-   const t=j/30;
-   return {transform:`translate(${x+t*2*r}px,${y+fall*t*t}px) rotate(${t*270}deg)`,opacity:t<.94?1:(1-t)/.06};
- });
- const anim=node.animate(keys,{duration:time*1000,fill:'both'});
- anim.onfinish=()=>{node.replaceChildren();anim.cancel()};
+function dropChip(e,impact){
+ const {cx,ground,scale,x}=diagram,u=100*scale,r=Math.max(3,e.L*u/2),h=Math.max(1.8,e.h*u*.5);
+ const wood=e.wood;
+ const node=document.createElementNS('http://www.w3.org/2000/svg','g');
+ const X=wood?x+r:x-r*.8;
+ const Y=ground-u*e.height;
+ const shape=wood?'M-1 -.63L.64 -1 .12 -.51 1 -.36 .38 .24 .75 .27 -.42 .85 -.83 .6Z':'M-.88 -.58L-.35 -.96 .41 -.84 .97 -.18 .8 .59 .14 .92 -.74 .66Z';
+ node.innerHTML=`<g transform="scale(${r} ${wood?h:r})">
+  <path d="${shape}" fill="${wood?'url(#beam)':'url(#edge)'}" stroke="#302319" stroke-width=".8" vector-effect="non-scaling-stroke"/>
+  <path d="M-.82 -.55L.35 -.75 .63 -.55 -.34 -.14Z" fill="${wood?'#e8b678':'#d4d9d6'}" opacity=".8"/>
+  <path d="M-.65 .6L.36 .33 .52 .25 -.62 .31Z" fill="#22140c" opacity=".65"/>
+ </g>`;
+ $('chip').appendChild(node);
+ const last=e.hits.at(-1),end=last.t+.85,frames=[];
+ // Use the exact event times, including the apex and contact of each bounce.
+ function frame(t,y,angle,opacity=1){
+   const dx=(t-e.release)*r*(wood?3.4:2.7);
+   const sy=wood?1:Math.max(h/r,Math.abs(Math.cos(angle*PI/180))*.78);
+   frames.push({offset:t/end,transform:`translate(${X+dx}px,${y}px) scaleY(${sy}) rotate(${angle}deg)`,opacity});
+ }
+ frame(0,Y,0,0);
+ let t0=e.release,vy=0,base=Y,angle=0;
+ for(const hit of e.hits){
+   const dt=hit.t-t0,n=Math.max(6,Math.ceil(dt*65));
+   const delta=angle?180:360;
+   for(let i=0;i<n;i++){
+     const t=dt*i/n;
+     frame(t0+t,base+(.5*g*t*t-vy*t)*u,angle+delta*i/n);
+   }
+   t0=hit.t;vy=hit.rebound;base=ground-h;angle+=delta;
+ }
+ frame(t0,base,angle);frame(t0+.5,base,angle);frame(end,base,angle,0);
+ if(!node.animate){node.remove();return}
+ const a=node.animate(frames,{duration:end*1000,fill:'both'});
+ a.onfinish=()=>{node.remove();a.cancel()};
+ a.currentTime=Math.max(0,(ctx.currentTime-impact)*1000);
 }
 function applyDent(s){
- if(!s.damage||current.dents!==s.p.dents)return;
- current={...current,dents:s.damage};
- const last=s.damage.at(-1);
- drawDents(current,true);damageView(current);highlights(current,basics(current));schedulePreview();
- message(last.broken?'破片が脱落しました':last.crack?'亀裂が生じました':last.buckled?'打点付近が座屈しました':'鐘に凹みが残りました',2100);
+ // Commit only at contact. Preview, export and interrupted swings leave
+ // both histories unchanged. A newly selected bell or log stays pristine.
+ const metal=s.damage&&current.dents===s.p.dents;
+ const wood=s.wear&&current.wear===s.p.wear;
+ if(!metal&&!wood)return;
+ const report=[];
+ if(metal){
+   current={...current,dents:s.damage};
+   const last=s.damage.at(-1);
+   drawDents(current,true);
+   report.push(last.broken?'鐘の破片が脱落':last.crack?'鐘に亀裂':last.buckled?'打点付近が座屈':'鐘に凹み');
+ }
+ if(wood){
+   current={...current,wear:s.wear};
+   drawEnd(current);
+   if(s.wear.chips>s.p.wear.chips)report.push('撞木の先端が欠けました');
+   else if(s.wear.split>s.p.wear.split)report.push('撞木が繊維に沿って割れました');
+ }
+ for(const e of s.events)if(e.hits.length&&(e.wood?wood:metal))dropChip(e,s.impact);
+ const b=basics(current);
+ damageView(current);highlights(current,b);schedulePreview();
+ $('energy').textContent=b.energy.toFixed(b.energy<1000?1:0);
+ if(report.length)message(report.join(' ／ '),2200);
 }
+
 
 // Estimate the listener's initial partial spectrum with the same direct,
 // ground and wall paths as playback. Excludes late reverberation and motion.
@@ -2202,13 +2542,13 @@ const keyOf=p=>JSON.stringify({...p,distance:0});
 function showResult(p,d){
  const b=d.before,fmt=f=>f?.toFixed(f>=1000?0:1)??'—';
  $('freq').textContent=fmt(b.f);
- $('calcState').textContent=b.v&&!d.through?'推定値':'接触なし';
- const forecast=d.through?'欠損部です。打点を移動':d.mark.broken?'破断・欠損の予測':d.added>0?'亀裂の進展予測':d.mark.buckled&&d.changed?'座屈・変形の予測':d.dent>0?'凹み予測 '+millimetres(d.dent):'';
+ $('calcState').textContent=b.v?'推定値':'接触なし';
+ const forecast=d.woodBroken?'撞木の欠損予測':d.woodAdded?'撞木の割れ予測':d.mark.broken?'破断・欠損の予測':d.added>0?'亀裂の進展予測':d.mark.buckled&&d.changed?'座屈・変形の予測':d.dent>0?'凹み予測 '+millimetres(d.dent):'';
  const outOfRange=d.exceeded||d.dent+b.depth>b.thick||p.uneven>25;
  const closed=p.wall>=p.diameter*5||p.wall*.325>=p.upper*5||thicknessAt(p,.5)>=p.middle*5;
  $('warning').textContent=!b.v?'鐘に届きません':d.exceeded?'大変形・計算限界':forecast||(closed?'空洞の一部が閉塞':p.uneven>25?'むら大・参考値':'');
  const cautions=[];
- if(d.through)cautions.push('打点が欠けています。打つ高さを変えるか「損傷を戻す」を押してください。');
+ if(b.rimHit)cautions.push('欠けた位置です。打点を保ったまま、残った縁との接触を計算します。');
  if(!b.v)cautions.push('振り幅が小さく、撞木が鐘に届きません。');
  if(closed)cautions.push('厚さが半径を超える部分は、ほぼ中実として計算します。');
  if(p.distance<=Math.max(p.diameter,p.middle,p.upper)/200)cautions.push('聴く位置が鐘の投影内にあります。近距離の音は概算です。');
@@ -2222,11 +2562,15 @@ function showResult(p,d){
  spectrumAtEar(p,b,d);
  const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
  const change=(a,v,unit)=>a===undefined||v===undefined?'—':(a.toFixed(2)!==v.toFixed(2)?a.toFixed(2)+' → ':'')+v.toFixed(2)+unit;
- const event=d.through?'欠損部':!b.v?'接触なし':!d.changed?'変化なし':d.mark.broken?'破断・欠損':d.added>0?'亀裂進展':d.mark.buckled?'座屈':'塑性変形';
- $('numbers').innerHTML=row('打撃による変化',event)+row('楕円振動',change(b.f,d.f,' Hz'))+row('楕円振動の周波数差',d.f?d.split.toFixed(3)+' Hz':'—')+row('楕円振動の60 dB減衰',d.decay?fmt(d.decay)+' 秒':'—')+
+ const event=!b.v?'接触なし':!d.changed?'変化なし':d.mark.broken?'破断・欠損':d.added>0?'亀裂進展':d.mark.buckled?'座屈':'塑性変形';
+ $('numbers').innerHTML=row('鐘の変化',event)+row('撞木の変化',d.woodBroken?'木口の欠損':d.woodAdded?'割れの進展':d.crush?'圧縮変形':'変化なし')+
+   (b.rimHit?row('接触する箇所','欠損の縁'):'')+
+   d.events.filter(e=>e.hits.length).map(e=>row(e.wood?'木片の初回着地':'鐘の破片の初回着地',e.hits[0].t.toFixed(3)+' 秒後')).join('')+row('楕円振動',change(b.f,d.f,' Hz'))+row('楕円振動の周波数差',d.f?d.split.toFixed(3)+' Hz':'—')+row('楕円振動の60 dB減衰',d.decay?fmt(d.decay)+' 秒':'—')+
    row('最大接触力',(d.force/1000).toFixed(2)+' kN')+row('接触時間',(d.seconds*1000).toFixed(2)+' ms')+
-   row('塑性変形に使うエネルギー',Math.max(0,d.work-d.fractureWork).toFixed(2)+' J')+row('木のつぶれ',millimetres(d.crush))+row('鐘に残る凹みの増分',millimetres(d.dent))+
-   row('亀裂の進展',millimetres(d.added))+row('破断に使うエネルギー',d.fractureWork.toFixed(2)+' J')+
+   row('塑性変形に使うエネルギー',Math.max(0,d.work-d.fractureWork-d.woodWork).toFixed(2)+' J')+row('木のつぶれ',millimetres(d.crush))+row('鐘に残る凹みの増分',millimetres(d.dent))+
+   row('鐘の亀裂の進展',millimetres(d.added))+row('鐘の破断に使うエネルギー',d.fractureWork.toFixed(2)+' J')+
+   row('木の割れの進展',millimetres(d.woodAdded))+row('木の破断に使うエネルギー',d.woodWork.toFixed(2)+' J')+
+   row('撞木の質量',change(b.wood.mass,d.body.wood.mass,' kg'))+
    row('鐘の質量',change(b.bellMass,d.body.bellMass,' kg'))+
    row('空洞の容積',change(b.air.litres,d.body.air.litres,' L'))+
    row('空洞の一次共鳴',change(b.air.freqs[0],d.body.air.freqs[0],' Hz'))+
@@ -2305,7 +2649,7 @@ function engineWorker(){
    }
    if(data.start)stream=render(data.start,data.live,data.body);
    const chunk=stream.next().value;
-   if(chunk)postMessage(chunk,chunk.right?[chunk.left.buffer,chunk.right.buffer]:[chunk.left.buffer]);
+   if(chunk)postMessage(chunk,[chunk.left,...(chunk.fx||[]),...(chunk.right?[chunk.right]:[])].map(v=>v.buffer));
  };`;
  const url=URL.createObjectURL(new Blob([$('dsp').textContent,impl],{type:'text/javascript'}));
  try{return new Worker(url)}catch{return null}finally{URL.revokeObjectURL(url)}
@@ -2359,9 +2703,8 @@ function setupPropagation(){
     class BellField extends AudioWorkletProcessor{
       constructor(options){
         super();
-        const {curve,arm,height,distance,impact}=options.processorOptions;
-        this.space=new Courtyard(sampleRate,curve,arm,height,distance);
-        this.impact=impact;
+        this.space=new SoundField(sampleRate,options.processorOptions);
+        this.impact=options.processorOptions.impact;
         this.port.onmessage=({data})=>{
           if(data.stop)this.done=true;
           else this.space.target=data.distance;
@@ -2370,20 +2713,34 @@ function setupPropagation(){
       process(inputs,outputs){
         if(this.done)return false;
         if(currentTime+outputs[0][0].length/sampleRate>=this.impact)
-         this.space.process(inputs[0][0],outputs[0][0],outputs[0][1],currentTime-this.impact);
+         this.space.process(inputs[0],outputs[0][0],outputs[0][1],currentTime-this.impact);
+        return true;
+      }
+    }
+    class BellGuard extends AudioWorkletProcessor{
+      constructor(){super();this.guard=new PeakGuard(sampleRate)}
+      process(inputs,outputs){
+        this.guard.process(inputs[0][0],inputs[0][1],outputs[0][0],outputs[0][1]);
         return true;
       }
     }
     registerProcessor('bell-field',BellField);
+    registerProcessor('bell-guard',BellGuard);
    `;
    const url=URL.createObjectURL(new Blob([$('dsp').textContent,processor],{type:'text/javascript'}));
-   spatialReady=ctx.audioWorklet.addModule(url).then(()=>true,()=>false).finally(()=>URL.revokeObjectURL(url));
+   spatialReady=ctx.audioWorklet.addModule(url).then(()=>{
+     const node=new AudioWorkletNode(ctx,'bell-guard',{channelCount:2,channelCountMode:'explicit',outputChannelCount:[2]});
+     analyser.disconnect();analyser.connect(node).connect(master);
+     limiter=node;
+     return true;
+   }).catch(()=>false).finally(()=>URL.revokeObjectURL(url));
  }
  return spatialReady;
 }
 function bindField(v,scene,impact){
  const field=new AudioWorkletNode(ctx,'bell-field',{
    numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],
+   channelCount:scene.origin?3:1,channelCountMode:'explicit',channelInterpretation:'discrete',
    processorOptions:{...scene,distance:current.distance,impact}
  });
  field.connect(v.gain);
@@ -2405,8 +2762,8 @@ function audioInit(){
    const AC=window.AudioContext||window.webkitAudioContext;
    if(!AC)throw Error('このブラウザは Web Audio に対応していません。');
    ctx=new AC({latencyHint:'interactive'});master=ctx.createGain();analyser=ctx.createAnalyser();
-   analyser.fftSize=2048;limiter=ctx.createDynamicsCompressor();
-   limiter.threshold.value=-4;limiter.knee.value=3;limiter.ratio.value=16;limiter.attack.value=.002;limiter.release.value=.18;
+   analyser.fftSize=2048;
+   limiter=ctx.createGain();
    master.gain.value=+volume.value/100;analyser.connect(limiter).connect(master).connect(ctx.destination);
  }
  if(ctx.state!=='running')return ctx.resume();
@@ -2423,6 +2780,9 @@ volume.oninput=vol;$('mute').onclick=()=>{volume.value=+volume.value?0:remembere
 let msgTimer;
 function message(s,ms=0){clearTimeout(msgTimer);$('notice').textContent=s;if(ms)msgTimer=setTimeout(()=>message(''),ms)}
 function state(){
+ // If worklets are unavailable each streamed voice has already passed
+ // through PeakGuard in the worker. Reserve space for overlapping voices.
+ if(limiter?.gain)limiter.gain.setTargetAtTime(1/Math.max(1,voices.length),ctx.currentTime,.012);
  $('strike').disabled=pending||!!swing;$('strike').querySelector('span').textContent=pending?'音を計算中…':swing?'撞木を振っています…':'鐘を撞く';
  $('stop').disabled=!pending&&!swing&&!voices.length;
  $('scene').toggleAttribute('data-busy',!!swing||pending);
@@ -2442,8 +2802,9 @@ function stop(){
  voices.splice(0).forEach(v=>silence(v));state();message('');drawBell(current);startFrame()
 }
 function addChunk(v,r){
- const buf=ctx.createBuffer(r.right?2:1,r.left.length,SR);
+ const buf=ctx.createBuffer(r.fx?3:r.right?2:1,r.left.length,SR);
  buf.getChannelData(0).set(r.left);if(r.right)buf.getChannelData(1).set(r.right);
+ if(r.fx)r.fx.forEach((ch,i)=>buf.getChannelData(i+1).set(ch));
  const src=ctx.createBufferSource();src.buffer=buf;src.connect(v.field||v.gain);v.sources.add(src);
  src.onended=()=>{
    src.disconnect();v.sources.delete(src);
@@ -2458,10 +2819,10 @@ function addChunk(v,r){
 let motions=[];
 async function play(){
  if(pending||swing)return;
- if(localShell(current,current.height*(1-current.hit*.01)*.01).groove>0){message('打つ高さを変えてください',2300);return}
+
  if(!descent(current).v){message('振り幅が足りず、鐘に届きません',2400);return}
  const id=++epoch;pending=true;state();message('');
- const p={...current},key=JSON.stringify({...p,distance:0});cancelAnimationFrame(refresh);
+ const p={...current},key=JSON.stringify({...p,distance:0,wear:undefined,dents:undefined});cancelAnimationFrame(refresh);
  let v;
  const fail=e=>{
    if(v){silence(v);voices=voices.filter(w=>w!==v)}
@@ -2478,7 +2839,7 @@ async function play(){
    v.stream=chunkPlayer(p,live,r=>{
      if(v.dead)return;
      if(r.first){
-       const {scene,b,timber,damage}=r.first;
+       const {scene,b,timber,damage,wear,events}=r.first;
        if(id!==epoch){silence(v);return}
        voices=voices.filter(w=>{if(w.key!==key){silence(w,.19);return false}return true});
        if(voices.length>4)silence(voices.shift(),.18);
@@ -2488,9 +2849,9 @@ async function play(){
        const impact=start+lift.duration+b.flight;
        if(live)bindField(v,scene,impact);
        v.start=impact;
-       swing={p,b,start,impact,damage,timber,curve:scene.curve,key,lift};
+       swing={p,b,start,impact,damage,wear,events,timber,curve:scene.curve,key,lift};
        hideGuide();released=null;
-       if(fields.some(([k])=>k!=='distance'&&p[k]!==diagram.p[k]))drawBell({...p,distance:current.distance});
+       if(p.wear!==diagram.p.wear||p.dents!==diagram.p.dents||fields.some(([k])=>k!=='distance'&&p[k]!==diagram.p[k]))drawBell({...p,distance:current.distance});
        renderMotion(ctx.currentTime);queueMotion(swing);
        pending=false;state();startFrame();
        if(!+volume.value)message('消音中です',1700);
