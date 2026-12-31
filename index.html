@@ -169,6 +169,46 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #cutaway{backdrop-filter:none}
 #land,#machine,#scope{transform:translateZ(0)}
 
+
+@media(min-width:881px){.instrument{position:sticky;top:12px;max-height:calc(100svh - 24px)}}
+#listenerParams .tune{grid-template-columns:max-content 1fr 63px}
+#metalParams,.woodHead{margin-top:17px;border-top:1px solid var(--line);padding-top:15px}
+#woodTag{color:var(--sub)}
+#wear{position:absolute;left:16px;top:17px;color:#ffe3b3;z-index:3;gap:8px;display:flex;background:#0c1820e8;border-radius:7px;padding:6px 9px;font-size:13px;align-items:center}
+#repair{color:#e8eef1;padding:2px 5px;border-color:#96a8ad66;font-size:12px}
+#unevenView{width:75px;height:75px;flex-shrink:0}
+#variationInfo{font-size:13px;color:var(--sub)}
+.unevenBox{margin-top:8px;padding:6px 8px;justify-content:space-evenly}
+.physics{padding-bottom:22px}
+.physics h2{font-size:17px}.physics .groupHead{margin-bottom:16px}
+#calcState{color:var(--gold);font-size:13px}
+.scaleTitle{display:flex;align-items:center;justify-content:space-between;color:#cfdddf;font-size:13px}
+.scaleTitle i{display:inline-block;width:7px;height:7px;margin-left:3px;border-radius:50%;background:#f0c785}
+.scaleTitle i+i{background:#79caca}
+#partials{width:100%;margin:4px 0 2px}
+#numbers{display:grid;grid-template-columns:1fr max-content;row-gap:5px;font-size:13px}
+#numbers dt{color:#bfd0d3}
+#numbers dd{color:var(--gold);margin:0;font-family:var(--num);text-align:right}
+#peaks{font-size:12px;color:#c8dadd}
+#caution{color:#ffc3a4;margin-bottom:6px}
+.experiments{border-top:1px solid var(--line);padding-top:14px;margin-top:14px;display:flex;gap:6px;align-items:center;font-size:13px;color:var(--sub)}
+.experiments span{margin-right:auto}
+.experiments button{padding:6px 10px;border:1px solid #526373;color:#f1d49b}
+#warning{position:absolute;z-index:2;left:15px;top:17px;font-size:13px;background:#091920cd;padding:7px 10px;border-radius:6px;color:#ffd598;pointer-events:none}
+#warning:empty{display:none}
+#wear:not([hidden])+#warning{top:63px}
+@media(max-width:600px){
+ #wear,#warning{left:8px;top:9px;font-size:11px;padding:5px 6px;gap:4px}
+ #wear:not([hidden])+#warning{top:45px}
+ #repair{font-size:11px}
+ #notice{font-size:12px}
+ .meter{min-width:0}.meter div{font-size:clamp(16px,5vw,22px)}
+ .meter small{font-size:11px;margin-left:3px}
+ #hitVal,#woodEVal{font-size:12px}
+ .tune .value label{font-size:13px}
+}
+@media(max-width:365px){.experiments button{padding:5px 6px}.tune .value label{font-size:12px}.dice{width:26px}.meter span{font-size:11px}.sectionView>div{min-width:0}}
+
 </style></head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -192,20 +232,21 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <main>
 <section class="instrument" aria-label="梵鐘の試奏">
 <button id="cutaway" type="button" aria-pressed="false" title="鐘の右半分の断面を表示"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2v20M9 5C4 6 5 13 3 19h6M15 5c5 1 4 8 6 14h-6m1-6 2-2m-2 6 3-3"/></svg>断面表示</button>
+<div id="wear" hidden><span id="wearValue"></span><button id="repair">凹みを戻す</button></div><div id="warning" role="status"></div>
 <div class="scene" role="button" tabindex="0" aria-label="鐘を撞く" id="scene">
 <svg id="land" viewBox="0 0 820 510" preserveAspectRatio="none" aria-hidden="true"></svg>
 <svg id="machine" viewBox="0 0 820 510" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
 <div id="notice" role="status"></div></div>
 <canvas id="scope" aria-hidden="true"></canvas>
 <div class="readout" aria-live="off">
-<div class="meter"><span>基音</span><div><b id="freq">—</b><small>Hz</small></div></div>
+<div class="meter"><span>楕円振動</span><div><b id="freq">—</b><small>Hz</small></div></div>
 <div class="meter"><span>衝突速度</span><div><b id="speed">—</b><small>m/s</small></div></div>
 <div class="meter"><span>打撃エネルギー</span><div><b id="energy">—</b><small>J</small></div></div>
 </div>
 <div id="transportSpace"><div class="transport"><button id="strike" class="strike" aria-keyshortcuts="Space"><svg class="ico"><use href="#hitIcon"/></svg><span>鐘を撞く</span></button>
 <button id="stop" class="stop" disabled><svg class="ico" viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" rx="1" fill="currentColor"/></svg>停止</button></div></div>
 </section>
-<section class="controls" aria-label="音の設定">
+<section class="controls" aria-label="鐘と撞木の設定">
 <div class="group">
 <div class="groupHead"><h2><svg class="ico"><use href="#bellIcon"/></svg>設定</h2>
 <div class="settingActions">
@@ -222,6 +263,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  <div class="caption">形状プリセット<span class="tag" id="shapeTag"></span></div>
  <div class="options" role="group" aria-label="鐘の形状" id="forms"></div>
  <div id="bodyParams"></div>
+ <div class="insight sectionView unevenBox"><svg id="unevenView" viewBox="0 0 76 76" aria-label="縁を下から見た厚さの分布"></svg><div><strong>縁の厚みの分布</strong><div id="variationInfo"></div></div></div>
  <div class="insight sectionView">
   <svg id="edgeView" viewBox="0 0 146 91" aria-label="下部の縁の断面寸法"></svg>
   <div><strong>縁の断面</strong><div id="rimVal"></div><div id="innerVal"></div></div>
@@ -233,35 +275,49 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  <div class="value"><span class="caption">元素の配合率</span><small id="sum">合計 100%</small></div>
  <div id="mixBar" aria-hidden="true"></div><div id="recipeParams"></div>
  <p class="note">質量の割合です。動かした成分を優先し、残りを自動調整します。</p>
+ <div id="metalParams"></div>
+ <p class="note" id="mixInfo"></p><p class="note">配合を変えると物性値を推定し直します。降伏強さが小さいほど変形が残りやすくなります。</p>
 </div>
 <div id="striker" class="pane" hidden>
  <div class="caption">撞木の設定 <small>しゅもく</small></div>
  <svg class="aux" id="logView" viewBox="0 0 320 128" aria-label="振り上げ角度と衝突までの軌道"></svg>
  <div id="logParams"></div>
+ <div class="caption woodHead">木の種類<span class="tag" id="woodTag"></span></div>
+ <div class="options" role="group" aria-label="木の種類" id="woods"></div><div id="woodParams"></div>
  <div class="insight" id="hitInfo"></div>
 </div>
 </div>
+<section class="group physics" aria-label="計算結果">
+ <div class="groupHead"><h2>次の一打</h2><span id="calcState">解析中…</span></div>
+ <div class="scaleTitle"><span>耳に届く部分音の予測</span><span>鐘 <i></i>　撞木 <i></i></span></div>
+ <svg id="partials" viewBox="0 0 320 110" role="img" aria-label="周波数ごとの相対振幅"></svg>
+ <p id="peaks" class="note"></p>
+ <dl id="numbers"></dl>
+ <p id="caution" class="note"></p>
+ <p class="note">円周方向の厚みの差や打つ位置で、強く鳴る部分音が変わります。図は打撃直後の推定値で、最も強い成分を 0 dB としています。</p>
+ <div class="experiments"><span>条件を試す</span><button id="soft">薄いスズ</button><button id="uniform">均一な和鐘</button></div>
+</section>
 </section>
 </main>
 <dialog id="about" aria-labelledby="aboutHeading">
 <div class="dialogTop"><h2 id="aboutHeading">梵鐘の音をつくる</h2><button id="close" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
 <p>「鐘を撞く」か鐘の絵を押すと、撞木が振り下ろされます。鐘や撞木の設定は次の一打から反映されます。再生中でも続けて撞けます。</p>
 <p>「すべてランダム」で鐘の形状や配合、撞木、聴く距離をまとめて変えます。サイコロで個別に変えることもできます。「初期値に戻す」で標準の青銅の和鐘に戻ります。</p>
-<h3>形状と配合</h3>
-<p>形状プリセットは現在の口径に合わせて上部と中部の幅を決めます。幅は外径です。「断面表示」で内側の形を確認できます。縁の厚さを動かすと、一時的に断面が開きます。</p>
-<p>材質は質量比で指定します。青銅は銅85%・スズ15%、黄銅は銅70%・亜鉛30%を基準にしています。合金の密度や弾性、内部損失、色は配合から推定した近似値です。</p>
-<h3>打つ位置と揺れ</h3>
-<p>鐘の右端にある金色の点を上下にドラッグするか、「撞木」の「打つ高さ」で位置を調整します。下端からの高さに応じて、各振動モードの励起の強さと吊り位置に対する力のモーメントが変わります。</p>
-<p>撞木は2本の紐で支え、静止時の隙間を3.5 cmと仮定しています。振り下ろし、接触、跳ね返りを計算し、戻りは引き紐で抑える想定です。もう一度撞くと、その位置から撞木を引き上げます。</p>
-<p>鐘の断面から質量・重心・慣性モーメントを求め、衝突で受けた力積から揺れを計算します。図と音は同じ揺れを使います。うなりは鋳造時のわずかな肉厚のむらを仮定し、対になる振動の周波数差から求めています。</p>
-<h3>聴く位置</h3>
-<p>人を左右にドラッグするか「聴く距離」を動かします。身長170 cm、耳の高さ157 cmです。鐘の下端は地上72 cmにあり、人と鐘の高さは同じ縮尺です。鐘の中心から人までの水平距離だけは図中で縮めています。</p>
-<p>音の進む方向に沿って、左右7 mと11 mに建物がある境内を仮定し、音源の揺れと耳までの距離から直接音、地面や建物からの反射音、残響の届き方を計算します。AudioWorklet対応時は再生中でも聴く位置を変えられます。</p>
-<h3>音の伸び</h3>
-<p>口径 D（m）から近現代の梵鐘の回帰式で基音（118.2D − 14 秒）と第2部分音（11.7D ＋ 3.3 秒）の減衰時間を推定し、断面と材質で補正しています。60 dB下がるまでの時間と、実際に聞き取れる長さは異なります。</p>
+<h3>形と振動</h3>
+<p>3つの幅は外径です。「断面表示」で内側の形を確認できます。縁の厚さを基準に胴や天井の厚さを決めます。半径より厚い部分は軸付近まで金属で埋めます。装飾や吊り金具の細部は省略しています。</p>
+<p>鐘の縦断面を二次の有限要素に分け、円周方向に0〜10次の波を仮定して、各次数で最大10個の固有振動を求めます。「楕円振動」は口が楕円に変わる最初の2次モードの周波数です。対に分かれたときは剛性と質量の比が大きい側を表示します。別の成分が最も強く聞こえる場合もあります。</p>
+<p>「厚みのむら」は円周に沿った厚さの平均厚さに対する最大偏差です。固定したむらの分布を拡大・縮小し、直交する2方向の振動に対する曲げ剛性と質量の差を近似します。周波数が近く、両方が十分に鳴ると、うなりが生じます。</p>
+<h3>材質と打撃</h3>
+<p>配合は質量比です。配合を変えるとヤング率と降伏強さを推定し直します。材質や木の数値は代表値をもとにした仮定です。鋳造、熱処理、木の含水率は個別に扱っていません。実在しない組み合わせも選べます。</p>
+<p>金色の点を上下にドラッグして打点を指定できます。撞木の長さと重さ、木の密度から丸太の直径を求めます。静止時の隙間は3.5 cmです。吊り紐の長さと角度から衝突速度を求め、撞木の縦振動と鐘の各モードが打点に及ぼす動きを計算します。打撃は指定した高さに水平方向の力が加わると仮定します。図の木口全体の衝突判定は行いません。</p>
+<p>局所的な接触をヘルツ接触と塑性変形の簡易モデルで近似します。圧力や曲げ荷重が限界を超えると、木がつぶれたり鐘に凹みが残ったりします。鐘の凹みは打点に記録し、次の一打では局所的な薄肉化として計算します。木のつぶれは一打ごとの推定です。「凹みを戻す」か鐘の形状・材質を変えると履歴が消えます。大変形後の形状の再解析、破断、座屈や貫通は扱いません。</p>
+<h3>響きと聴く位置</h3>
+<p>各振動の強さは接触力の時間変化、打点での変位、表面から放射される音の干渉から求めます。減衰は材料・支持部の損失と空気中への放射から推定します。鐘の内側の空気の共鳴、多重散乱は省略しています。グラフは水平方向の放射に、静止時の直接音と初期反射を加えた近似です。</p>
+<p>人を左右にドラッグして聴く距離を調整できます。身長170 cm、耳の高さ157 cm、鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れ、距離減衰、地面や壁での反射と残響を計算します。AudioWorklet対応時は再生中も聴く位置を移せます。</p>
 <p class="note" id="detailValues"></p>
-<p class="note">音作り用の近似モデルです。鋳造条件や実物の細部まではモデル化していません。連打時は一打ごとの波形と揺れを重ねます。</p>
-<h3>保存</h3><p>WAV保存で現在の一打をステレオ、48 kHz、16 bit で書き出せます。上部の音量は試聴用です。</p>
+<p class="note">実測音の再現や構造設計を保証するものではありません。極端な寸法では誤差が増えます。出力は48 kHz、部分音は約20.6 kHzまで、接触は最長80 ms、再生と書き出しは一打につき最長5分です。小さな音量からお試しください。</p>
+
+<h3>保存</h3><p>WAV保存で現在の一打をステレオ、48 kHz、16 bit で書き出せます。上部の音量は試聴用です。保存しても凹みは増えません。</p>
 <p><a href="./index.html" download="bonsho.html" id="offline">オフライン用HTMLを保存</a></p>
 <div id="sources"><div class="note">参考資料</div>
 <a href="https://www.jstage.jst.go.jp/article/jasj/53/3/53_KJ00003053938/_article/-char/ja/" target="_blank" rel="noreferrer">大熊恒靖「梵鐘の音の減衰時間に関する時代的変遷」表1</a>
@@ -272,6 +328,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <a href="https://kotobank.jp/word/梵鐘-135086" target="_blank" rel="noreferrer">梵鐘の基音と寸法</a></div>
 </dialog>
 <script id="dsp">
+
 // Bonshō • SI units inside the solver. No recorded sound or external assets.
 const SR=48000, PI=Math.PI, TAU=2*PI, g=9.80665;
 const limit=(x,l,h)=>Math.max(l,Math.min(h,x)), sq=x=>x*x;
@@ -280,7 +337,7 @@ const limit=(x,l,h)=>Math.max(l,Math.min(h,x)), sq=x=>x*x;
 const elements=[
  ['cu','銅','Cu',1000,'#d38e66'],['sn','スズ','Sn',1000,'#c4cdd3'],
  ['zn','亜鉛','Zn',1000,'#88b7bd'],['fe','鉄','Fe',1000,'#838fa7'],
- ['carbon','炭素','C',50,'#a8998a'],['si','ケイ素','Si',50,'#b4a2c9']
+ ['carbon','炭素','C',1000,'#a8998a'],['si','ケイ素','Si',1000,'#b4a2c9']
 ];
 const materials={
  bronze:{name:'青銅',mix:[850,150,0,0,0,0]},
@@ -307,7 +364,17 @@ function shapeName(p){
    return upper===p.upper&&middle===p.middle;
  })||'custom'
 }
-const defaults={...shapeOf('classic',110),height:150,wall:92,...recipe('bronze'),angle:32,mass:32,length:155,hard:55,hit:25,distance:3};
+
+const woods={
+ cedar:{name:'スギ',woodE:7,woodDensity:380,hard:31},
+ cypress:{name:'ヒノキ',woodE:10,woodDensity:470,hard:42},
+ oak:{name:'カシ',woodE:15,woodDensity:830,hard:65}
+};
+function timberOf(p){
+ const span=p.span/100;
+ return {span,radius:Math.sqrt(p.mass/(p.woodDensity*PI*span)),wave:Math.sqrt(p.woodE*1e9/p.woodDensity)};
+}
+const defaults={...shapeOf('classic',110),height:150,wall:92,uneven:1,...recipe('bronze'),angle:32,mass:32,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[]};
 const toRad=d=>PI*d/180;
 function blendColor(stops){
  const chan=[0,0,0];let total=0;
@@ -319,7 +386,7 @@ function blendColor(stops){
 }
 function alloy(p){
  const [cu,sn,zn,fe,c,si]=elements.map(([k])=>p[k]/1000);
- // Smooth tone calibration between common alloys. Intermetallic structure,
+ // Engineering estimates for common alloys. Intermetallic structure,
  // casting and heat treatment cannot be inferred solely from composition.
  const bronze=cu*Math.min(1,sn/.15),brass=cu*Math.min(1,zn/.30);
  const iron=fe*limit((c-.005+.28*si)/.0356,0,1);
@@ -327,8 +394,10 @@ function alloy(p){
               +42*bronze+240*brass+247*fe*(c+si)*10;
  const E=110*cu+50*sn+100*zn+206*fe+35*c+120*si+4.7*bronze-10*brass-83*iron;
  const nu=.34*cu+.36*sn+.29*zn+.30*fe+.24*(c+si)-.04*iron;
- const ring=limit(.57*cu+.28*sn+.47*zn+1.01*fe+.557*bronze+.242*brass-.564*iron-.9*c-.65*si,.24,1.08);
- const bright=limit(.87*cu+.63*sn+1.11*zn+1.40*fe+.20*bronze+.36*brass-.65*iron,.5,1.45);
+
+ // Reference yield (MPa) and structural loss factor, not measurements.
+ const yield0=60*cu+10*sn+45*zn+250*fe+35*(si+c)+148*bronze+84*brass-108*iron;
+ const loss=(cu*3+sn*8+zn*6+fe*1.2+iron*25+c*14+si*4-2.73*bronze-2.3*brass)*1e-4;
  const ox=cu*limit(sn/.15,0,1),gold=(cu-ox)*limit(zn/.28,0,1);
  const colors=[
   [cu-ox-gold,['#321916','#75402d','#b9683e','#f5ad79','#ffdfbc']],
@@ -339,7 +408,7 @@ function alloy(p){
   [sn+zn*(1-gold)+si,['#1d232b','#575e67','#a3a8ab','#cbced0','#fffdf5']]
  ];
  const color=colors[0][1].map((_,i)=>blendColor(colors.map(([w,list])=>[list[i],w])));
- return {name:materials[materialName(p)]?.name||'自由配合',rho,E,nu,ring,bright,color};
+ return {name:materials[materialName(p)]?.name||'自由配合',rho,E:p.elastic??E,nu,strength:p.strength??yield0,loss:Math.max(1e-5,loss),color};
 }
 // Monotone cubic Hermite interpolation passes exactly through all 3 widths.
 function widthAt(p,t){
@@ -352,112 +421,28 @@ function widthAt(p,t){
  return l+(h-l)*u*u*(3-2*u)+u*(1-u)*((1-u)*dl-u*dr);
 }
 function thicknessAt(p,t){return p.wall*(.325+.07*t+.605*Math.pow(t,14))}
+
+function estimates(p){
+ const m=alloy({...p,strength:null,elastic:null});
+ return {...p,strength:Math.round(m.strength),elastic:+m.E.toFixed(1)};
+}
+Object.assign(defaults,estimates(defaults));
+
 function geometry(p,m){
  const D=p.diameter/100,H=p.height/100,d=p.wall/1000;
- const taper=limit((p.diameter-p.upper)/p.diameter,-.7,.8);
- const bend=limit((p.middle-(p.upper+p.diameter)/2)/p.diameter,-.55,.65);
- const neck=p.upper/p.diameter;
- const s={name:contours[shapeName(p)]?.name||'自由形状',neck,
-   f0:Math.exp(.205*(taper-.145)-.26*(bend+.037)),
-   axial:Math.exp(-.48*(taper-.145)-.46*(bend+.037)),
-   sp:Math.exp(.31*(taper-.145)+.12*(bend+.037)),
-   emphasis:Math.exp(.5*(taper-.145)-.36*(bend+.037))};
- // Integrate the suspended shell as annular slices, plus the crown and lip.
- const hook=Math.min(.125*H,.255*p.upper/100),cap=.14*H,foot=Math.min(H*.145,1.1*d),h=H-cap-foot;
+ const s={name:contours[shapeName(p)]?.name||'自由形状'};
+
+ // Integrate mass, first moment and inertia over the solver section.
+ const hook=Math.min(.125*H,.255*p.upper/100),foot=Math.min(H*.145,1.1*d);
  let M=0,Mz=0,I=0;
- function ring(z,r,ri,dz){
-   const dm=PI*(r*r-ri*ri)*dz*m.rho;
-   M+=dm;Mz+=dm*z;I+=dm*(z*z+(r*r+ri*ri)/4+dz*dz/12);
+ for(const a of quadrature(section(p,p.wall<.07*p.height?2:1),true).points){
+   const dm=TAU*a.volume*m.rho,z=hook+a.z;
+   M+=dm;Mz+=dm*z;I+=dm*(z*z+.5*a.r*a.r);
  }
- ring(hook+cap*.55,p.upper/200,0,.43*d);
- for(let j=0;j<64;j++){
-   const t=(j+.5)/64,r=widthAt(p,t)/200;
-   ring(hook+cap+h*t,r,r-thicknessAt(p,t)/1000,h/64);
- }
- ring(hook+H-foot*.5,D/2,D/2-d,foot);
  const hit=hitPoint(p),arm=hook+H-hit.above;
  const hitRadius=widthAt(p,hit.t)/200;
  const sourceHeight=RIM_LEVEL+foot*.5;
  return {s,bellMass:M,I,arm,omega2:g*Mz/I,com:Mz/M,hitRadius,sourceHeight,sourceArm:hook+H-.5*foot};
-}
-// Decay calibration: Okuma 1997, table 1, Showa/Heisei regression, seconds.
-// Apply material loss, relative rim thickness and shoulder geometry separately.
-function decayTimes(p,m,s){
- const D=p.diameter/100,relative=(p.wall/1000/D)/(.092/1.1);
- const section=limit(Math.pow(relative,-.26)*Math.pow(p.height/(p.diameter*1.3636),.11)*Math.pow(s.neck/.855,.09)*Math.pow((p.middle/p.diameter)/(98/110),.10),.70,1.18);
- const fundamental=(118.2*D-14)*m.ring*section;
- const overtone=(11.7*D+3.3)*m.ring**.72*section**.63;
- return {fundamental,overtone};
-}
-
-// First nine centres follow the ratios of Eikando's measured partials.
-// [reference frequency, relative radiation weight, T60 seconds, axial influence, partner ratio]
-const modes=[
- [135,.53,37,0,.53],[270,.026,15,.02,.32],[312,.91,10.6,.09,.31],
- [391,.16,6.8,.65,.49],[460,.185,6.3,1,.58],[616,.25,4.4,.16,.45],
- [661,.105,5.8,.82,.55],[701,.205,5.5,.51,.42],[895,.238,4.3,.28,.71],
- [1006,.145,3.5,.75,.35],[1159,.154,2.7,.41,.65],[1315,.152,2.25,.14,.44],
- [1451,.124,1.96,.88,.66],[1663,.128,1.55,.43,.54],[1910,.111,1.25,.23,.48],
- [2163,.115,.94,.56,.59],[2407,.115,.83,.81,.62],[2708,.09,.69,.05,.61],
- [3072,.081,.62,.73,.45],[3521,.082,.52,.32,.55],[3890,.069,.41,.28,.31],
- [4393,.052,.34,.67,.49],[4987,.044,.29,.21,.68],[5730,.035,.27,.49,.44],
- [6310,.03,.224,.84,.62],[7045,.027,.19,.6,.57],[8151,.022,.14,.51,.52]
-];
-function describe(p){
- const m=alloy(p),D=p.diameter/100,H=p.height/100,d=p.wall/1000;
- const geom=geometry(p,m),{s,bellMass}=geom;
- const scale=Math.sqrt((m.E/(m.rho*(1-m.nu**2)))/(105/(8700*(1-.34**2))));
- const aspect=H/D/(150/110);
- const f=1200*d/(D*D)*scale*s.f0*aspect**(-.106);
- const arc=descent(p),splits=doublets(p),hit=hitPoint(p);
- const contactWidth=.065*(p.mass/32)**.29/(.86*H-Math.min(.145*H,1.1*d));
- const {fundamental:decay,overtone}=decayTimes(p,m,s);
- const list=[];
- modes.forEach(([base,amp,sec,a,mix],i)=>{
-   const ratio=i===0?1:Math.pow(aspect,-.45*a)*Math.pow(s.axial,a)*Math.pow(s.sp,1-a)*Math.pow((d/D)/(.092/1.1),-.125*a);
-   const hz=f*(base/135)*ratio;
-   // Low partials use separate measured trends. The higher modes keep
-   // their own radiation losses and respond to the wall/profile ratio.
-   const life=i===0?decay:i===2?overtone:
-    sec*(overtone/10.6)**.83*(1/(1+.24*a*(aspect-1)))*m.ring**.13;
-   const mode=participation(hit.t,i,a,contactWidth);
-   const gain=amp*mode*(m.bright*s.emphasis)**Math.min(1,i/8)*(1+.14*a*(aspect-1));
-   const order=limit(Math.round(2*Math.sqrt(base/135)),2,18);
-   const gap=hz*splits[order-2]*(1-.42*a);
-   const weights=[1/(1+mix),mix/(1+mix)];
-   weights.forEach((weight,j)=>{
-     const freq=hz+(j-.5)*gap;
-     if(freq>8 && freq<13700)list.push({freq,amp:gain*weight,life:life*(j?.965:1),i,invMass:mode*mode*weight*(i<3?2.1:1.7/(1+.27*i))/bellMass});
-   });
- });
- return {m,...geom,f,...arc,energy:.5*p.mass*sq(arc.speed),decay,overtone,list};
-}
-// Simulate one-sided wood/metal compression, coupled to the compliant shell.
-// Integrate the rigid striker and the modal displacements at 192 kHz during contact.
-function contact(p,b){
- const rate=SR*4,dt=1/rate,invLog=sq(Math.cos(b.arrival))/p.mass;
- const k=1.4e9*16**(p.hard/100)*(b.m.E/105)**.15;
- const state=b.list.map(z=>{let w=TAU*z.freq,r=Math.exp(-Math.LN10*3*dt/z.life);
-   return {x:0,v:0,c:r*Math.cos(w*dt),s:r*Math.sin(w*dt),w,inv:z.invMass}});
- let bulk=0,bulkSpeed=0,x=0,v=b.v,dx=0,dv=0,impulse=0,peak=0,first=0,last=0;
- const impulses=[];
- for(let i=0;i<rate*.017;i++){
-    let penetration=x-dx;
-    if(penetration<=0 && i>2 && v<bulkSpeed && x-bulk<-.00025)break;
-    const force=penetration>0?k*penetration**1.5*Math.max(0,1+.32*(v-dv)/Math.max(.2,b.v)):0;
-    if(force>0){if(!first)first=i;last=i}
-    const j=force*dt;impulses.push(j);impulse+=j;peak=Math.max(peak,force);
-    v-=j*invLog;x+=dt*v;
-    bulkSpeed+=j*sq(b.arm)/b.I;bulk+=bulkSpeed*dt;
-    dx=bulk;dv=bulkSpeed;
-    for(let a of state){
-       let u=a.v+j*a.inv;
-       a.v=a.c*u-a.w*a.s*a.x;
-       a.x=a.c*a.x+a.s*u/a.w;
-       dx+=a.x;dv+=a.v;
-    }
- }
- return {dt,impulses,impulse,peak,duration:(last-first+1)*dt,returnSpeed:-v};
 }
 const RIM_LEVEL=.72, EAR_LEVEL=1.57, GAP=.035, MOTION_RATE=240;
 function hitPoint(p){
@@ -465,41 +450,11 @@ function hitPoint(p){
  const above=H*p.hit/100;
  return {above,t:limit((.86*H-above)/(.86*H-foot),0,1)};
 }
-// A pair of orthogonal ring modes sees different stiffness (thickness cubed)
-// and mass (thickness). Project a fixed, sub-mm casting variation onto them.
-// These are assumed geometric errors, not measurements of an individual bell.
-function doublets(p){
- const pairs=[];
- for(let order=2;order<=18;order++){
-   let mc=0,ms=0,kc=0,ks=0;
-   const offset=.38*Math.pow(2/order,.46);
-   for(let j=0;j<96;j++){
-     const a=TAU*j/96,u=order*a;
-     const t=1+offset*Math.cos(2*u)/p.wall;
-     const w=sq(Math.cos(u));
-     mc+=t*w;ms+=t*(1-w);kc+=t**3*w;ks+=t**3*(1-w);
-   }
-   const c=Math.sqrt(kc/mc),s=Math.sqrt(ks/ms);
-   pairs.push((c-s)/((c+s)*.5));
- }
- return pairs;
-}
-// Mode shapes are a reduced approximation. The low circumferential family
-// has its antinode at the lip. Axial families have nodes along the shell.
-function participation(t,i,axial,footprint){
- const nodes=i<3?0:Math.max(0,Math.round(axial*(1.35+i*.16)));
- const q=nodes*PI, z=q*footprint;
- const avg=z>1e-6?Math.sin(z)/z:1;
- const edge=Math.sin(t*PI/2);
- return (nodes?Math.pow(edge,.56):Math.pow(edge,1.55))*
-   (nodes?Math.cos(q*(1-t))*avg:1);
-}
-// Two parallel cords constrain the striker to translation on a circular arc.
-// Integrate through the bottom to the bell face, interpolating first contact.
 function descent(p){
  const L=p.length/100,dt=1/MOTION_RATE,omega2=g/L;
  let a=toRad(p.angle),w=0;
  const arrival=-Math.asin(GAP/L),samples=[a];
+ if(a<=-arrival)return {flight:0,v:0,speed:0,L,arrival,fall:new Float32Array(2)};
  for(let i=0;i<600;i++){
    const prev=a;
    w-=.5*dt*omega2*Math.sin(a);
@@ -512,7 +467,7 @@ function descent(p){
      return {flight,v:speed*Math.cos(arrival),speed,L,arrival,fall:Float32Array.from(samples)};
    }
  }
- throw Error('Unreachable strike');
+ return {flight:0,v:0,speed:0,L,arrival,fall:new Float32Array(2)};
 }
 function motionCurves(b,c,seconds){
  const dt=1/MOTION_RATE,n=Math.ceil(Math.min(40,seconds)*MOTION_RATE)+3;
@@ -553,6 +508,447 @@ function swingAt(curve,t){
  return curve[i]+(curve[i+1]-curve[i])*(u-i);
 }
 
+
+// K q = w² M q. Banded Cholesky K=L Lᵀ, followed by an orthogonal
+// Krylov projection of L⁻¹ M L⁻ᵀ. The largest eigenvalues are 1/w².
+// Retain converged low modes only. Each returned q has qᵀ M q = 1 kg.
+function dot(a,b){
+ let v=0;for(let i=0;i<a.length;i++)v+=a[i]*b[i];return v;
+}
+function diagonalize(A,n){
+ const V=new Float64Array(n*n);
+ for(let i=0;i<n;i++)V[i*n+i]=1;
+ for(let sweep=0;sweep<32;sweep++){
+   let count=0;
+   for(let p=0;p<n;p++)for(let q=p+1;q<n;q++){
+     const a=A[p*n+p],b=A[q*n+q],d=A[p*n+q];
+     if(!d||Math.abs(d)<1e-13*Math.sqrt(Math.abs(a*b)))continue;
+     const u=(b-a)/(2*d),t=(u<0?-1:1)/(Math.abs(u)+Math.sqrt(1+u*u));
+     const c=1/Math.sqrt(1+t*t),s=c*t;
+     count++;A[p*n+p]=a-t*d;A[q*n+q]=b+t*d;A[p*n+q]=A[q*n+p]=0;
+     for(let j=0;j<n;j++){
+       if(j!==p&&j!==q){
+         const x=A[j*n+p],y=A[j*n+q];
+         A[j*n+p]=A[p*n+j]=x*c-y*s;
+         A[j*n+q]=A[q*n+j]=x*s+y*c;
+       }
+       const x=V[j*n+p],y=V[j*n+q];
+       V[j*n+p]=x*c-y*s;V[j*n+q]=x*s+y*c;
+     }
+   }
+   if(!count)break;
+ }
+ return Array.from({length:n},(_,i)=>({val:A[i*n+i],col:Float64Array.from({length:n},(_,j)=>V[j*n+i])})).sort((x,y)=>y.val-x.val);
+}
+function modesOf(K,M,N,order){
+ const band=26;
+ for(let i=0;i<N;i++){
+   const low=Math.max(0,i-band);
+   for(let j=low;j<=i;j++){
+     let v=K[i*N+j];
+     for(let k=low;k<j;k++)v-=K[i*N+k]*K[j*N+k];
+     if(j===i&&!(v>0))throw Error('Singular cross-section');
+     K[i*N+j]=i===j?Math.sqrt(v):v/K[j*N+j];
+   }
+ }
+ function back(x){
+   for(let i=N-1;i>=0;i--){
+     let v=x[i],end=Math.min(N,i+band+1);
+     for(let j=i+1;j<end;j++)v-=K[j*N+i]*x[j];
+     x[i]=v/K[i*N+i];
+   }
+   return x;
+ }
+ const m=24,Q=[],T=new Float64Array(m*m);
+ let a=Float64Array.from({length:N},(_,i)=>!order&&i%3===1?0:Math.sin(.7+i*2.174));
+ let beta=Math.sqrt(dot(a,a));
+ for(let k=0;k<m;k++){
+   if(k)T[(k-1)*m+k]=T[k*m+k-1]=beta;
+   for(let j=0;j<N;j++)a[j]/=beta;
+   Q.push(a);
+   const x=back(a.slice()),v=new Float64Array(N);
+   for(let i=0;i<N;i++){
+     const low=Math.max(0,i-band),end=Math.min(N,i+band+1);
+     let y=0;
+     for(let j=low;j<end;j++)y+=M[i*N+j]*x[j];
+     for(let j=low;j<i;j++)y-=K[i*N+j]*v[j];
+     v[i]=y/K[i*N+i];
+   }
+   T[k*m+k]=dot(v,a);
+   for(let pass=0;pass<2;pass++)for(const q of Q){
+     const t=dot(q,v);for(let i=0;i<N;i++)v[i]-=t*q[i];
+   }
+   a=v;beta=Math.sqrt(dot(a,a));
+ }
+ const out=[];
+ for(const {val,col} of diagonalize(T,m).slice(0,10)){
+   const residual=Math.abs(beta*col[m-1]/val);
+   if(val<=0||residual>1e-3)continue;
+   const q=new Float64Array(N),w=1/Math.sqrt(val);
+   for(let k=0;k<m;k++){
+     const c=col[k]*w;
+     for(let i=0;i<N;i++)q[i]+=c*Q[k][i];
+   }
+   out.push({freq:w/TAU,q:back(q),residual});
+ }
+ return out;
+}
+
+// A meridional section swept around the z axis. Coordinates are in m,
+// z increases down from the crown. One quadratic element through the wall.
+// Each row is [outer radius, outer z, inner radius, inner z].
+const gauss=[[-Math.sqrt(.6),5/9],[0,8/9],[Math.sqrt(.6),5/9]];
+const basis=x=>[.5*x*(x-1),1-x*x,.5*x*(x+1)];
+const deriv=x=>[x-.5,-2*x,x+.5];
+function section(p,refine=1){
+ const H=p.height/100,cap=.14*H,d=p.wall*.001,lip=Math.min(.145*H,1.1*d),span=H-cap-lip;
+ const R=p.upper/200,roof=Math.min(cap*.94,.43*d),rows=[];
+ const inner=(r,t)=>Math.max(.0001*r,r-t);
+ // Fix the small suspension patch, not the entire shoulder.
+ function crown(u){
+   const a=.10+(PI*.5-.10)*u;
+   return [R*Math.sin(a),cap*(1-Math.cos(a)),inner(R,.325*d)*Math.sin(a),cap-(cap-roof)*Math.cos(a)];
+ }
+ function side(t){
+   const r=widthAt(p,t)/200,z=cap+span*t,h=.001*thicknessAt(p,t);
+   return [r,z,inner(r,h),z];
+ }
+ function append(fn,l,r){
+   const mid=fn(.5*(l+r)),end=fn(r);
+   if(!rows.length)rows.push(fn(l));
+   // If a clipped section becomes solid inside this element, linearise
+   // just its inner radius to avoid a negative quadratic overshoot.
+   const start=rows.at(-1);
+   if(start[1]===start[3]&&gauss.some(([x])=>{
+     const [a,b,c]=basis(x);
+     const inner=a*start[2]+b*mid[2]+c*end[2];
+     return inner<=0||inner>=a*start[0]+b*mid[0]+c*end[0];
+   })){
+     mid[0]=.5*(start[0]+end[0]);mid[2]=.5*(start[2]+end[2]);
+   }
+   rows.push(mid,end);
+ }
+ const cuts=[0,.125,.25,.375,.5,.625,.75,.85,.92,.97,1];
+ function segment(fn,l,r){for(let j=0;j<refine;j++)append(fn,l+(r-l)*j/refine,l+(r-l)*(j+1)/refine)}
+ for(let j=0;j<5;j++)segment(crown,j/5,(j+1)/5);
+ for(let j=1;j<cuts.length;j++)segment(side,cuts[j-1],cuts[j]);
+ segment(t=>[p.diameter/200,H-lip+lip*t,inner(p.diameter/200,d),H-lip+lip*t],0,1);
+ return rows;
+}
+function quadrature(rows,bodyOnly=false){
+ const points=[],skin=[];
+ for(let e=0;e+2<rows.length;e+=2){
+   for(const [u,wu] of gauss){
+     const B=basis(u),D=deriv(u),ro=rows.slice(e,e+3);
+     const h=[0,0,0,0],dh=[0,0,0,0];
+     for(let i=0;i<3;i++)for(let k=0;k<4;k++){
+       h[k]+=B[i]*ro[i][k];dh[k]+=D[i]*ro[i][k];
+     }
+     skin.push({e,B,r:h[0],z:h[1],dr:dh[0],dz:dh[1],weight:wu});
+     for(const [v,wv] of gauss){
+       const y=(v+1)/2,Q=basis(v),P=deriv(v);
+       const r=y*h[0]+(1-y)*h[2],ru=y*dh[0]+(1-y)*dh[2],rv=(h[0]-h[2])*.5;
+       const zu=y*dh[1]+(1-y)*dh[3],zv=(h[1]-h[3])*.5;
+       const det=ru*zv-zu*rv;
+       if(!(r>0&&det<0))throw Error('Cross-section folds over');
+       if(bodyOnly){points.push({r,z:y*h[1]+(1-y)*h[3],volume:r*(-det)*wu*wv});continue}
+       const shape=[];
+       for(let i=0;i<3;i++)for(let k=0;k<3;k++){
+         const idx=9*(e+i-1)+k*3;
+         if(idx<0)continue;
+         const a=D[i]*Q[k],b=B[i]*P[k];
+         shape.push({idx,N:B[i]*Q[k],R:(a*zv-b*zu)/det,Z:(b*ru-a*rv)/det});
+       }
+       points.push({shape,r,volume:r*(-det)*wu*wv});
+     }
+   }
+ }
+ return {points,skin,N:9*(rows.length-1)};
+}
+// Cylindrical 3D elasticity with angular basis [U cos(nθ), V sin(nθ),
+// W cos(nθ)]. Engineering shear strains. Integrate Bᵀ C B and ρ Nᵀ N.
+// Isotropy allows each Fourier order to be solved independently.
+function assemble(mesh,m,n){
+ const E=m.E*1e9,mu=E/(2*(1+m.nu)),lambda=2*mu*m.nu/(1-2*m.nu);
+ const {N,points}=mesh,K=new Float64Array(N*N),M=new Float64Array(N*N);
+ const mount=new Float64Array(18*18);
+ const cells=Array.from({length:27},()=>new Float64Array(9));
+ for(const {shape,r,volume} of points){
+   let k=0;
+   for(const {idx,N:b,R,Z} of shape){
+     const u=b/r;
+     // global index, volumetric strain, rr, θθ, zz, rθ, rz, θz, shape
+     cells[k++].set([idx,R+u,R,u,0,-n*u,Z,0,b]);
+     if(n)cells[k++].set([idx+1,n*u,0,n*u,0,R-u,0,Z,b]);
+     cells[k++].set([idx+2,Z,0,0,Z,0,R,-n*u,b]);
+   }
+   const vol=volume*(n?PI:TAU);
+   for(let i=0;i<k;i++){
+     const a=cells[i],ia=a[0],row=ia*N;
+     for(let j=0;j<=i;j++){
+       const b=cells[j],ib=b[0];
+       const kij=vol*(lambda*a[1]*b[1]+mu*(2*(a[2]*b[2]+a[3]*b[3]+a[4]*b[4])+a[5]*b[5]+a[6]*b[6]+a[7]*b[7]));
+       K[row+ib]+=kij;
+       if(shape.length===6)mount[ia*18+ib]+=kij;
+       if((ia-ib)%3===0){
+         const mass=m.rho*vol*a[8]*b[8];
+         M[row+ib]+=mass;
+         if(i!==j)M[ib*N+ia]+=mass;
+       }
+     }
+   }
+ }
+ if(!n)for(let i=1;i<N;i+=3)K[i*N+i]=1;
+ return modesOf(K,M,N,n).map(mode=>{
+   let strain=0;
+   for(let i=0;i<18;i++)for(let j=0;j<=i;j++)
+     strain+=mode.q[i]*mode.q[j]*mount[i*18+j]*(i===j?1:2);
+   return {...mode,support:limit(strain/sq(TAU*mode.freq),0,1)};
+ });
+}
+function skinValue(q,e,B,component){
+ let value=0;
+ for(let i=0;i<3;i++){
+   const j=9*(e+i-1)+6+component;
+   if(j>=0)value+=B[i]*q[j];
+ }
+ return value;
+}
+function solveShape(p,m,refine=1){
+ const rows=section(p,refine),mesh=quadrature(rows),out=[];
+ for(let n=0;n<=10;n++){
+   for(const {freq,q,residual,support} of assemble(mesh,m,n)){
+     if(freq>=SR*.435)continue;
+     const U=mesh.skin.map(({e,B})=>skinValue(q,e,B,0));
+     const W=mesh.skin.map(({e,B})=>skinValue(q,e,B,2));
+     out.push({freq,n,U,W,residual,support});
+   }
+ }
+ return {modes:out.sort((a,b)=>a.freq-b.freq),skin:mesh.skin};
+}
+
+// The casting pattern is fixed so comparisons are reproducible. Mean zero,
+// unit peak on the angular quadrature. Smooth imperfections split doublets.
+const angular=Float64Array.from({length:256},(_,j)=>{
+ const t=TAU*j/256;
+ return [1,2,4,6,8,10,12,14,16,18,20].reduce((s,n,i)=>s+Math.cos(n*t+.82+i*1.913)/(1+i*.46),0);
+});
+const peak=Math.max(...angular.map(Math.abs));
+function variation(p,j){return 1+angular[j]/peak*p.uneven*.01}
+function basics(p){
+ const m=alloy(p),fall=descent(p);
+ return {...geometry(p,m),...fall,m,energy:.5*p.mass*sq(fall.speed),wood:timberOf(p)};
+}
+function depthAt(p,z){
+ let d=0;
+ for(const mark of p.dents)d+=mark.depth*Math.exp(-.5*sq((mark.z-z)/mark.size));
+ return d;
+}
+// Project local variations onto the two orthogonal polarisations. Mass
+// varies as h, bending rigidity as h³. A stretched dent thins a local patch.
+// For large imperfections this reduced, uncoupled-order model is exploratory.
+function pairs(p,n,damage){
+ if(!p.uneven&&!damage)return [{ratio:1,weight:1}];
+ let a=0,b=0,ac=0,as=0,bc=0,bs=0;
+ for(let j=0;j<256;j++){
+   const t=TAU*j/256,h=variation(p,j)*(1-damage*Math.exp(-20*(1-Math.cos(t))));
+   const c=Math.cos(2*n*t),s=Math.sin(2*n*t),v=h**3;
+   a+=v;b+=h;ac+=v*c;as+=v*s;bc+=h*c;bs+=h*s;
+ }
+ if(!n)return [{ratio:Math.sqrt(a/b),weight:256/b}];
+ const phi=Math.atan2(as/a-bs/b,ac/a-bc/b);
+ return [1,-1].map(sign=>{
+   const mass=b+sign*(bc*Math.cos(phi)+bs*Math.sin(phi));
+   const stiff=a+sign*(ac*Math.cos(phi)+as*Math.sin(phi));
+   return {ratio:Math.sqrt(stiff/mass),weight:128*(1+sign*Math.cos(phi))/mass};
+ });
+}
+// Fourier integral over a radiating ring, i^n J_n(x) with i^n applied later.
+const tables=new Map();
+function ringFactor(n,x){
+ // Tabulate every 1/16 rad and use cubic interpolation. Avoid angular
+ // aliasing at short wavelengths by increasing the quadrature order.
+ if(x<.07){
+   let lead=1;for(let j=1;j<=n;j++)lead*=x/(2*j);
+   return lead*(1-x*x/(4*(n+1)))*(n%4>=2?-1:1);
+ }
+ const u=x*16,i=Math.floor(u),t=u-i;
+ if(!tables.has(n))tables.set(n,[]);
+ const table=tables.get(n);
+ for(let j=i-1;j<=i+2;j++){
+   if(table[j]!==undefined)continue;
+   const a=j/16,N=32*Math.ceil((a*1.3+n+25)/32);
+   let value=0;
+   for(let k=0;k<=N/2;k++){
+     const phi=TAU*k/N,y=a*Math.cos(phi);
+     value+=Math.cos(n*phi)*(n%2?Math.sin(y):Math.cos(y))*(k===0||k===N/2?1:2);
+   }
+   table[j]=value/N;
+ }
+ const a=table[i-1],b=table[i],c=table[i+1],d=table[i+2];
+ return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+}
+// Exterior, free-space single-layer approximation. Integrate mass-normalised
+// normal velocity over the actual surface, retaining phase cancellation.
+function radiation(q,skin,freq){
+ const w=TAU*freq,k=w/343;
+ let emitted=0,face=0;
+ for(let j=0;j<=8;j++){
+   const mu=j/8,kr=k*Math.sqrt(1-mu*mu);
+   let x=0,y=0;
+   for(let i=0;i<skin.length;i++){
+     const {r,z,dr,dz,weight}=skin[i];
+     const flux=TAU*r*weight*(q.U[i]*dz-q.W[i]*dr)*ringFactor(q.n,kr*r);
+     x+=flux*Math.cos(k*z*mu);y+=flux*Math.sin(k*z*mu);
+   }
+   if(!j)face=x;
+   emitted+=(x*x+y*y)*(j===0||j===8?.5:1)/8;
+ }
+ // Integral over observation azimuth contributes mean cos²(nθ).
+ const drag=1.2*w*w*emitted/((q.n?2:1)*4*PI*343);
+ return {drag,pressure:1.2*w*face/(4*PI)};
+}
+let cached;
+function describe(p){
+ const b=basics(p),{m,wood}=b,hit=hitPoint(p);
+ const z=p.height/100-hit.above;
+ const key=[p.upper,p.middle,p.diameter,p.height,p.wall,m.E,m.rho,m.nu].join();
+ if(cached?.key!==key)cached={key,...solveShape(p,m,p.wall<.07*p.height?2:1)};
+ const {skin,modes}=cached;
+ const t0=thicknessAt(p,hit.t)*.001;
+ const radius=b.hitRadius,depth=depthAt(p,z);
+ b.thick=Math.min(radius,t0*variation(p,0))/Math.hypot(1,depth/wood.radius);
+ b.z=z;b.depth=depth;
+ const list=[];
+ let i=0;
+ while(i<skin.length-2&&skin[i+1].z<z)i++;
+ const fraction=limit((z-skin[i].z)/(skin[i+1].z-skin[i].z),0,1);
+ let main;
+ for(const q of modes){
+   const at=q.U[i]*(1-fraction)+q.U[i+1]*fraction;
+   let damage=0;
+   if(p.dents.length){
+     let norm=0;
+     for(let j=0;j<skin.length;j++){
+       const s=skin[j],u=sq(q.U[j])*s.weight*s.r*Math.hypot(s.dr,s.dz);
+       damage+=u*(1-1/Math.hypot(1,depthAt(p,s.z)/Math.sqrt(s.r*t0)));norm+=u;
+     }
+     damage/=norm||1;
+   }
+   const group=[];
+   for(const {ratio,weight} of pairs(p,q.n,damage)){
+     const freq=q.freq*ratio;if(freq>=SR*.43||freq<.1||weight<=1e-12)continue;
+     const {drag,pressure}=radiation(q,skin,freq);
+     // Additional loss is confined to the suspension patch.
+     const alpha=(TAU*freq*(m.loss+.012*q.support)+drag)*.5;
+     const mode={freq,n:q.n,life:Math.log(1000)/alpha,alpha,invMass:sq(at)*weight,
+       transfer:at*weight*pressure*(q.n%2?-1:1),phase:q.n%2?PI/2:0};
+     list.push(mode);group.push(mode);
+   }
+   if(q.n===2&&!main&&group.length)main=group;
+ }
+ const rod=[];
+ // Free longitudinal rod, impulse applied at one end. End radiation
+ // represented by two opposite, compact volume sources along the shaft.
+ for(let j=1;j<=6;j++){
+   const freq=j*wood.wave/(2*wood.span);
+   if(freq>=SR*.43)break;
+   const w=TAU*freq,k=w/343,area=PI*sq(wood.radius),invMass=2/p.mass;
+   const aperture=2*ringFactor(1,k*wood.radius)/(k*wood.radius);
+   const transfer=invMass*1.2*w*area*aperture/(4*PI);
+   const alpha=.5*(.018*w+1.2*343*area*invMass);
+   rod.push({freq,alpha,life:Math.log(1000)/alpha,invMass,transfer,phase:0,wood:true});
+ }
+ const first=main?.[0];
+ return {...b,list:[...list,...rod],f:first?.freq,decay:first?.life,split:main?.length===2?Math.abs(first.freq-main[1].freq):0};
+}
+// Integrate contact at 192 kHz. The timber and the suspended body translate,
+// while each modal velocity feeds back into the indentation at the contact.
+// Elastic Hertz loading, with irreversible flow at a local pressure limit
+// or the shell's plastic bending load. This does not predict fracture.
+function contact(p,b){
+ const dt=1/(4*SR),{wood,m,list,thick}=b;
+ const R=1/(.32/wood.radius+1/b.hitRadius);
+ const k=4/3*Math.sqrt(R)/((1-sq(m.nu))/(m.E*1e9)+.91/(p.woodE*1e9));
+ const yieldPa=m.strength*1e6,metalPressure=2.7*yieldPa,woodPressure=p.hard*1e6;
+ const rigid=1/p.mass+sq(b.arm)/b.I;
+ const total=rigid+list.reduce((s,q)=>s+q.invMass,0);
+ const modes=list.map(q=>{
+   const w=TAU*q.freq,r=Math.exp(-q.alpha*dt);
+   return {z:0,u:0,c:r*Math.cos(w*dt),s:r*Math.sin(w*dt),w,a:q.invMass/w};
+ });
+ let approach=b.v,overlap=0,dent=0,crush=0,work=0,impulse=0,force=0;
+ let impulses=[],previous=0,contactEnd=0;
+ const clippingDepth=.8*Math.min(b.hitRadius,wood.span);
+ for(let i=0;b.v>0&&i<.08/dt;i++){
+   // Use midpoint compliance in the local nonlinear force solve.
+   const free=overlap+.5*dt*approach;
+   const compliance=.25*dt*dt*total;
+   let f=0;
+   if(free>dent+crush){
+     const bend=yieldPa*thick*(PI*thick/2+2*(b.depth+dent));
+     const pressure=Math.min(woodPressure,metalPressure)*PI*R;
+     const cap=Math.min(bend,pressure*free/(1+pressure*compliance));
+     let elastic=free-dent-crush;
+     for(let step=0;step<4;step++){
+       const u=compliance*k*Math.sqrt(elastic);
+       elastic=(free-dent-crush+.5*u*elastic)/(1+1.5*u);
+     }
+     f=k*elastic**1.5;
+     if(f>cap){
+       f=cap;
+       const flow=Math.max(0,free-compliance*f-(f/k)**(2/3)-dent-crush);
+       if(cap===bend||metalPressure<woodPressure)dent+=flow;
+       else crush+=flow;
+       work+=flow*f;
+     }
+   }
+   const j=f*dt;
+   impulses.push(j);impulse+=j;force=Math.max(force,f);
+   // Free relative advance minus displacement from this time step's force.
+   const dv=rigid*j;
+   previous=overlap;
+   overlap+=dt*(b.v-rigid*impulse+dv*.5);
+   approach=b.v-rigid*impulse;
+   for(const q of modes){
+     const u=q.u+j*q.a,z=q.z*q.c+u*q.s;
+     q.u=u*q.c-q.z*q.s;
+     overlap-=z-q.z;approach-=q.u*q.w;q.z=z;
+   }
+   if(f>0)contactEnd=i+1;
+   if(dent+crush>clippingDepth||overlap<dent+crush&&previous>overlap&&approach<0&&i>2)break;
+ }
+ const exceeded=dent+crush>clippingDepth||impulses.length>=.08/dt-1;
+ return {impulse,impulses,returnSpeed:impulse/p.mass-b.v,force,dent,crush,work,seconds:contactEnd*dt,exceeded};
+}
+const GAIN=.02;
+function startTone(p,b,c,dry,parts){
+ for(const q of b.list)addMode(parts,dry,c,q.freq,-q.transfer*c.impulse,q.life,q.phase);
+}
+function duration(b,c){
+ if(!c.impulse)return 2;
+ let end=0;
+ for(const q of b.list){
+   // Save until each partial crosses the absolute 16-bit noise floor.
+   const level=GAIN*Math.abs(q.transfer*c.impulse);
+   if(level>1/65536)end=Math.max(end,Math.log(level*65536)/q.alpha);
+ }
+ return Math.min(300,end+2);
+}
+function inspect(p){
+ const b=describe(p),c=contact(p,b);
+ const spectrum=b.list.map(q=>{
+   const w=TAU*q.freq/(SR*4);
+   let x=0,y=0;
+   for(let j=0;j<c.impulses.length;j++){
+     x+=Math.cos(w*j)*c.impulses[j];y+=Math.sin(w*j)*c.impulses[j];
+   }
+   return {freq:q.freq,amplitude:Math.abs(q.transfer)*Math.hypot(x,y),life:q.life,n:q.n,wood:!!q.wood};
+ }).sort((a,b)=>b.amplitude-a.amplitude);
+ const {force,seconds,crush,dent,work,exceeded}=c;
+ return {body:b,f:b.f,decay:b.decay,split:b.split,spectrum,force,seconds,crush,dent,work,exceeded,time:duration(b,c)};
+}
+
 // Both AudioWorklet and WAV use these same moving paths. A facing listener
 // stands to the left of the bell. The two side buildings are 7 and 11 m away.
 // The ground and the side façades are image sources. Only later, scattered
@@ -562,7 +958,7 @@ class Courtyard{
  constructor(rate,curve,arm,height,distance){
    this.rate=rate;this.curve=curve;this.arm=arm;this.height=height;
    this.distance=this.target=distance;
-   this.ring=new Float32Array(2**Math.ceil(Math.log2(rate*.25)));
+   this.ring=new Float32Array(2**Math.ceil(Math.log2(rate*.5)));
    this.mask=this.ring.length-1;this.index=0;
    this.a=new Float64Array(12);this.b=new Float64Array(12);
    this.old=new Float64Array(12);this.end=new Float64Array(12);
@@ -581,10 +977,10 @@ class Courtyard{
    const s=Math.sin(ang),c=Math.cos(ang);
    const x=d-this.arm*s,h=this.height+this.arm*(1-c);
    const direct=Math.hypot(x,h-EAR_LEVEL),ground=Math.hypot(x,h+EAR_LEVEL);
-   const orientation=1+.26*(Math.cos(4*(ang+.31))-Math.cos(1.24));
+   
    const k=this.rate/343;
    p[0]=direct*k;p[1]=ground*k;
-   p[2]=orientation*1.55/Math.max(.95,direct);
+   p[2]=1.55/Math.max(.25,direct);
    p[3]=.39*1.55/ground;
    for(let j=0;j<2;j++){
      const ear=(j-.5)*.175;
@@ -644,7 +1040,7 @@ class Courtyard{
 
 const BLOCK=SR*4;
 function addMode(parts,out,c,freq,amp,life,phase=0){
- if(!amp||freq>SR*.43||freq<8)return;
+ if(!amp||freq>SR*.43||freq<.1)return;
  const a=TAU*freq/SR,damp=Math.log(1000)/(life*SR),r=Math.exp(-damp),rc=2*r*Math.cos(a),rr=r*r;
  let re=0,im=0;
  const q=Math.exp(-damp*.25),co=Math.cos(a*.25)*q,si=Math.sin(a*.25)*q;
@@ -670,64 +1066,24 @@ function runModes(parts,out,offset){
    part.y0=y0;part.y1=y1;
  }
 }
-function startTone(p,b,c,dry,parts){
- const hard=p.hard/100;
- const level=.36*(c.impulse/115)**.70*(1580/b.bellMass)**.15;
- const brightness=(.45+.97*hard)*Math.pow(b.v/2.15,.34);
- for(const z of b.list){
-   const h=limit((z.freq/b.f-1)/8,0,1);
-   const radiation=level*z.amp*(1+(brightness-1)*h)*(.68+.32*Math.min(1,z.freq/95));
-   addMode(parts,dry,c,z.freq,radiation,z.life,(z.i*2.39)%(TAU));
- }
 
- // Short modes of the log and dense high-frequency contact transients.
- const wood=(32/p.mass)**.29, snap=.45+hard*1.15;
- for(const [f,a,t] of [[89,.36,.19],[174,.34,.14],[392,.31,.104],[779,.23,.082],[1560,.14,.065]]){
-    addMode(parts,dry,c,f*wood,level*a,t,0);
- }
- let seed=17531;
- function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
- const extra=level*snap*Math.pow(b.v/2.15,.45);
- for(let i=0;i<48;i++){
-   let f=(570+rand()**1.45*4250)*limit(b.f/108,.63,1.6);
-   let life=.14+rand()**1.4*.89;
-   // Very short asperity impacts excite a wider band than the main log.
-   let w=f*TAU/SR,tau=Math.exp(-6.908/(SR*life)),k=2*tau*Math.cos(w),r=tau*tau;
-   let v=rand()*TAU,y1=Math.sin(v),y0=Math.sin(v-w);
-   const a=(.011+.034*rand())*extra*(1/(1+(f/(1400+3000*hard))**1.8));
-   for(let j=0;j<SR*life*1.35;j++){
-      const y=k*y1-r*y0; y0=y1;y1=y;
-      dry[j]+=y*a*Math.min(1,j/84);
-   }
- }
- let low=0,hi=0;
- for(let i=0;i<.15*SR;i++){
-    low+=(rand()-.5-low)*(.24+hard*.37);hi+=(low-hi)*.089;
-    dry[i]+=(low-hi)*extra*.76*Math.min(1,i/54)*Math.exp(-i/(450+380*(1-hard)));
- }
-}
 // Generate the dry contact once. Propagation is live when an AudioWorklet
 // is available, otherwise the worker uses the identical path for each block.
-function* render(p,live=false){
- const b=describe(p),c=contact(p,b),n=Math.ceil((1.22*b.decay+1.5)*SR);
+function* render(p,live=false,body=null){
+ const b=body||describe(p),c=contact(p,b),n=Math.ceil((duration(b,c))*SR);
  const {bell,timber}=motionCurves(b,c,n/SR);
  const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance};
  const space=live?null:new Courtyard(SR,bell,b.sourceArm,b.sourceHeight,p.distance);
  const parts=[],dry=new Float32Array(BLOCK);
  startTone(p,b,c,dry,parts);
- let trim=1;
+
  for(let base=0;base<n;base+=BLOCK){
    const len=Math.min(n-base,BLOCK);
    if(base)dry.fill(0);
    runModes(parts,dry,base);
-   if(!base){
-     let peak=1e-9;
-     for(let i=0;i<len;i++)peak=Math.max(peak,Math.abs(dry[i]));
-     // Limit only the source, before distance attenuation.
-     trim=Math.min(.86,.79*(1-Math.exp(-Math.pow(c.impulse/102,.69)))/peak);
-   }
-   for(let i=0;i<len;i++)dry[i]*=trim*Math.min(1,(n-1-base-i)/(SR*1.5));
-   const first=base?null:{scene,b,timber};
+   // Fixed reference gain. Soft overload protection, no per-strike normalisation.
+   for(let i=0;i<len;i++)dry[i]=Math.tanh(dry[i]*GAIN)*Math.min(1,(n-1-base-i)/(SR*1.5));
+   const first=base?null:{scene,b,timber,damage:c.dent,crush:c.crush};
    const block={base,n,first,last:base+len===n};
    if(live)yield {...block,left:dry.slice(0,len)};
    else{
@@ -756,6 +1112,7 @@ function waveFile(p,progress){
  }
  return buf;
 }
+
 
 </script><script>
 const $=id=>document.getElementById(id);
@@ -815,14 +1172,14 @@ function rosette(x,y,r,id){
 function sectionArt(p,geo){
  const {R,top,sy,bottom,radius,crown,px}=geo,N=radius(0);
  const a=cycle(41,i=>`L${radius(i/40)} ${sy(i/40)}`);
- const inside=cycle(41,i=>{const t=1-i/40;return `L${radius(t)-px*thicknessAt(p,t)} ${sy(t)}`});
- const shell=`M0 ${top} Q${N} ${top} ${N} ${sy(0)} ${a} L${R} ${bottom+3} H${R-p.wall*px} ${inside} Q${N-px*thicknessAt(p,0)} ${top+px*p.wall*.42} 0 ${top+px*p.wall*.42} Z`;
+ const inside=cycle(41,i=>{const t=1-i/40;return `L${Math.max(0,radius(t)-px*thicknessAt(p,t))} ${sy(t)}`});
+ const shell=`M0 ${top} Q${N} ${top} ${N} ${sy(0)} ${a} L${R} ${bottom+3} H${Math.max(0,R-p.wall*px)} ${inside} Q${Math.max(0,N-px*thicknessAt(p,0))} ${top+Math.min(.94*crown,px*p.wall*.43)} 0 ${top+Math.min(.94*crown,px*p.wall*.43)} Z`;
  return `<g id="sectionPath" style="display:none">
    <path d="M0 ${top} Q${N} ${top} ${N} ${sy(0)} ${a} L${R} ${bottom+3} L0 ${bottom+7}Z" fill="#0a171e"/>
    <path d="${shell}" fill="url(#petal)" stroke="#ffdfa0" stroke-width="1.1"/>
    <path d="${shell}" fill="url(#etchCut)"/>
    <path d="M0 ${top}V${bottom+7}" stroke="#cfb384" stroke-dasharray="5 4"/>
-   <rect x="${R-p.wall*px}" y="${sy(1)}" width="${p.wall*px}" height="${bottom-sy(1)+3}" fill="#ffc674" opacity=".93"/>
+   <rect x="${Math.max(0,R-p.wall*px)}" y="${sy(1)}" width="${Math.min(R,p.wall*px)}" height="${bottom-sy(1)+3}" fill="#ffc674" opacity=".93"/>
  </g><g id="guide" pointer-events="none"></g>`;
 }
 function paintGuide(){
@@ -845,9 +1202,9 @@ function paintGuide(){
    const x=-Math.max(R,radius(0),radius(.5))-16;
    marks=rule(x,top,x,bottom)+label(x+36,(top+bottom)/2,'高さ '+p.height+' cm');
  }else if(k==='wall'||(cut&&!k)){
-   const y=bottom+3,r=R-p.wall*px;
+   const y=bottom+3,r=Math.max(0,R-p.wall*px);
    marks=`<path d="M${r} ${y-4}v17M${R} ${y-4}v17M${r} ${y+8}H${R}" stroke="#ffe1a5" stroke-width="2" fill="none"/>`+
-    label(R-p.wall*px*.5,y+32,p.wall+' mm');
+    label(R-Math.min(R,p.wall*px)*.5,y+32,p.wall+' mm');
  }else if(ids.includes(k)){
    marks=label(0,sy(.48),elements.find(e=>e[0]===k)[1]+' '+(p[k]/10).toFixed(1)+'%');
  }else if(k==='hit'){
@@ -859,7 +1216,7 @@ function paintGuide(){
  const left=cx-listenerSpan(current.distance)*100*diagram.scale;
  $('earLine').setAttribute('d',k==='distance'?`M${left} ${ear}L${cx} ${bottom-12}`:'');
  $('guide').innerHTML=marks;
- const logKey=['angle','mass','hard','length','hit'].includes(k);
+ const logKey=['angle','mass','span','hard','length','hit','woodDensity','woodE','wood'].includes(k);
  $('log').style.filter=logKey?'drop-shadow(0 0 4px #ffd899)':'';
  $('rope').style.filter=k==='length'?'drop-shadow(0 0 4px #ffd899)':'';
 }
@@ -894,8 +1251,8 @@ function cacheArt(){
  snapshotTimer=setTimeout(()=>{
    const {W,H,F,rh,top}=diagram,defs=$('machine').querySelector('defs');
    const cap=Math.ceil(60*F);
-   if($('casting'))cacheLayer($('casting'),defs,[-164,top-cap,328,H+cap+19]);
-   if($('woodgrain'))cacheLayer($('woodgrain'),defs,[-15,-rh-6,W+22,2*rh+12]);
+   if($('casting'))cacheLayer($('casting'),defs,[-295,top-cap,590,H+cap+19]);
+   if($('woodgrain'))cacheLayer($('woodgrain'),defs,[-rh*.32-6,-rh-6,W+rh*.32+14,2*rh+12]);
  },100);
 }
 
@@ -917,11 +1274,11 @@ function drawBell(p){
  const band=(y,w,r,deep=0)=>`<g><path d="M${-r} ${y+1}q${r} ${deep} ${2*r} 0" fill="none" stroke="#061216" stroke-width="${w+3}"/><path d="M${-r} ${y}q${r} ${deep} ${2*r} 0" fill="none" stroke="url(#edge)" stroke-width="${w}"/><path d="M${-r} ${y-w*.41}q${r} ${deep} ${2*r} 0" fill="none" stroke="url(#fine)" stroke-width="1"/></g>`;
  const rib=(t,w)=>band(sy(t),w,radius(t)+1.2,t*11-5);
  const hit=hitPoint(p),ty=bottom-hit.above*100*scale,L=p.length*scale;
- const W=118*scale*(p.mass/32)**.32,rh=100*scale*Math.sqrt(p.mass/(550*PI*(W/(scale*100))));
+ const W=p.span*scale,rh=100*scale*Math.sqrt(p.mass/(p.woodDensity*PI*(W/(scale*100))));
  const arrival=-Math.asin(GAP*100/p.length),ground=bottom+RIM_LEVEL*100*scale;
  diagram={y:ty,L,W,rh,cx,R,H,top,bottom,pivot,sy,radius,px,p:{...p},ty,angle:toRad(p.angle),scale,F,ground,arrival};
  diagram.x=strikerFace(diagram,0,ty);
- const tint=blendColor([['#f8c085',100-p.hard],['#773e20',p.hard]]);
+ const tint=blendColor([['#f8c085',1400-p.woodDensity],['#773e20',p.woodDensity]]);
 
 
  const rand=randomSource(7139);
@@ -968,18 +1325,18 @@ function drawBell(p){
    let r=Math.min(4.95*F,.019*H);
    return `<g transform="translate(${x},${y}) scale(${Math.cos(ang)} 1)"><circle cy="2" r="${r+.85}" fill="#0009"/><circle r="${r}" fill="url(#stud)" stroke="${dark}" stroke-width="1"/></g>`;
  }))}
- <path d="M-180 ${sy(.53)}h360v${sy(.65)-sy(.53)}h-360Z" fill="url(#waveband)" opacity=".56"/>
- <path d="M-180 ${sy(.88)}h360v${sy(1)-sy(.88)}h-360Z" fill="url(#waveband)" opacity=".54"/>
+ <path d="M-295 ${sy(.53)}h590v${sy(.65)-sy(.53)}h-590Z" fill="url(#waveband)" opacity=".56"/>
+ <path d="M-295 ${sy(.88)}h590v${sy(1)-sy(.88)}h-590Z" fill="url(#waveband)" opacity=".54"/>
  </g>
  ${band(top+crown*.47,3,N*.861,-5)}
  ${rib(.006,6)}${rib(.039,2)}${rib(.377,3)}${rib(.407,5)}
  ${rib(.528,3)}${rib(.633,4)}${rib(.658,2)}${rib(.89,3)}
- ${rosette(-radius(.77)*.18,ty,Math.min(R*.248,H*.097))}
- <ellipse cx="${radius(.77)-3}" cy="${ty}" rx="${5*F}" ry="${Math.min(H*.086,26)}" fill="url(#edge)" stroke="${dark}"/>
+ ${rosette(-radius(hit.t)*.18,ty,Math.min(R*.248,H*.097))}
+ <ellipse cx="${radius(hit.t)-3}" cy="${ty}" rx="${5*F}" ry="${Math.min(H*.086,26)}" fill="url(#edge)" stroke="${dark}"/>
  <ellipse cy="${bottom-1}" rx="${R+3}" ry="${8*F}" fill="#050b0f" stroke="${dim}" stroke-width="3"/>
  <path d="M${-R} ${sy(1)}q${R} 10 ${2*R} 0l4 ${foot}q${-R-4} 14 ${-2*R-8} 0Z" fill="url(#shell)"/>
  ${band(sy(1),5,R+1,9)}${band(bottom-4,4,R+5,12)}${band(bottom,2,R+4,12)}
- </g>${sectionArt(p,diagram)}
+ </g>${sectionArt(p,diagram)}<g id="indent" pointer-events="none"></g>
  <g transform="translate(${radius(hit.t)} ${ty})">
    <circle r="8.2" fill="#18303a" stroke="#ffe2ab" stroke-width="1.6"/>
    <circle r="3.9" fill="#f6bf73"/>
@@ -995,7 +1352,7 @@ function drawBell(p){
  <path d="M4 ${-rh+1}h${W-8}" stroke="#e6c187" opacity=".7"/>
  </g></g><g id="ripples" stroke="#ffe3a9" fill="none"></g>`;
  $('machine').innerHTML=svg;
- fitInstrument();moveLog(diagram.angle,true);paintGuide();cacheArt();
+ fitInstrument();moveLog(diagram.angle,true);paintGuide();drawDents(p);cacheArt();
 }
 function floorArt({ground,cx}){
  const y=ground;
@@ -1021,7 +1378,8 @@ function floorArt({ground,cx}){
 
 // The vertical scale is common to the listener, the bell and the striker.
 // Compress the horizontal distance across the marked break only.
-const listenerSpan=d=>1.33+.98*Math.log(d/1.5)/Math.log(20);
+const listenerBase=()=>Math.max(1.33,Math.max(diagram.p.upper,diagram.p.middle,diagram.p.diameter)/200+.5);
+const listenerSpan=d=>listenerBase()+.98*Math.log(d/.5)/Math.log(200);
 function listenerArt(d){
  const {cx,ground,scale}=diagram,s=scale,x=cx-listenerSpan(d)*100*s;
  const mid=(x+cx)/2,y=ground+20;
@@ -1061,7 +1419,7 @@ function strikerFace(geo,turn,y){
    const r=radius(limit((h-sy(0))/(sy(1)-sy(0)),0,1));
    max=Math.max(max,r*c-(h-pivot)*s+rh*.32*Math.sqrt(1-dy*dy));
  }
- return geo.cx+max;
+ return Number.isFinite(max)?geo.cx+max:-Infinity;
 }
 function hanging(){
  const {x,y,L,W,rh,scale}=diagram,base=x+GAP*scale*100;
@@ -1078,7 +1436,7 @@ function pose(angle,turn){
  const {x,y,L,W,scale,arrival}=diagram;
  const base=x+GAP*scale*100,u=base+W*.235,v=y-L*Math.cos(arrival);
  // The near edge of a flared profile, not the centre line, limits travel.
- let a=limit(angle,-1.5,1.5);
+ let a=limit(angle,-PI/2,PI/2);
  for(let j=0;j<2;j++){
    const stop=strikerFace(diagram,turn,v+L*Math.cos(a));
    if(base+L*Math.sin(a)>=stop)break;
@@ -1104,10 +1462,10 @@ function fitInstrument(){
  if(!diagram)return;
  const ratio=$('scene').clientWidth/$('scene').clientHeight;
  const {x,y,L,W,angle,top,scale,cx,ground,rh,arrival}=diagram;
- const right=x+GAP*scale*100+L*Math.sin(angle)+W+30,left=cx-268*scale;
+ const right=Math.max(cx+Math.max(diagram.p.upper,diagram.p.middle,diagram.p.diameter)*scale*.5,x+GAP*scale*100+L*Math.sin(angle)+W)+30,left=cx-(listenerBase()+1.35)*100*scale;
  const topClearance=innerWidth<=600?119:81;
  const ceiling=Math.min(top-50*diagram.F-14,ground-170*scale-57,y-L*(Math.cos(arrival)-Math.cos(angle))-rh-topClearance);
- const floor=ground+59;
+ const floor=Math.max(ground+59,y+rh+16);
  const width=Math.max(810,right-left,(floor-ceiling)*ratio),height=width/ratio;
  const x0=left-(width-(right-left))*.45;
  const y0=ceiling-(height-(floor-ceiling))*.50;
@@ -1135,8 +1493,8 @@ function handles(){
  scene.addEventListener('pointermove',e=>{
    if(!drag||drag.id!==e.pointerId)return;
    const pt=point(e),{k}=drag;
-   const val=k==='hit'?limit(Math.round(drag.hit-(pt.y-drag.pt.y)/diagram.H*100),12,78):
-     limit(Math.round(3*20**((drag.d-(pt.x-drag.pt.x)/(diagram.scale*100)-1.33)/.98))*.5,1.5,30);
+   const val=k==='hit'?limit(Math.round(drag.hit-(pt.y-drag.pt.y)/diagram.H*100),1,85):
+     limit(Math.round(200**((drag.d-(pt.x-drag.pt.x)/(diagram.scale*100)-listenerBase())/.98))*.5,.5,100);
    if(current[k]!==val){current=withValue(current,k,val);update(k)}
  });
  scene.addEventListener('lostpointercapture',()=>{drag=null});
@@ -1146,15 +1504,18 @@ function handles(){
 'use strict';
 let ctx,master,analyser,limiter,voices=[], pending=false, swing=null, frameId=0, epoch=0;
 const ranges={
- bodyParams:[['upper','上部の幅',45,175,1,'cm'],['middle','中部の幅',45,175,1,'cm'],['diameter','下部の幅（口径）',65,175,1,'cm'],['height','鐘身の高さ',90,225,1,'cm'],['wall','縁の厚さ',55,145,1,'mm']],
+ bodyParams:[['upper','上部の幅',12,350,1,'cm'],['middle','中部の幅',12,350,1,'cm'],['diameter','下部の幅（口径）',20,350,1,'cm'],['height','鐘身の高さ',20,420,1,'cm'],['wall','縁の厚さ',1,300,1,'mm'],['uneven','厚みのむら',0,85,.1,'%']],
  recipeParams:elements.map(([key,name,sym,max])=>[key,name,0,max,1,'%']),
- logParams:[['hit','打つ高さ（下端から）',12,78,1,'%'],['angle','振り上げ角度',3,75,1,'°'],['mass','撞木の重さ',8,95,1,'kg'],['length','吊り紐の長さ',90,235,5,'m'],['hard','撞木の硬さ',0,100,1,'%']],
- listenerParams:[['distance','聴く距離',1.5,30,.5,'m']]
+ metalParams:[['elastic','ヤング率',1,400,.1,'GPa'],['strength','降伏強さ',1,1500,1,'MPa']],
+ logParams:[['hit','打つ高さ（下端から）',1,85,1,'%'],['angle','振り上げ角度',0,90,1,'°'],['mass','撞木の重さ',.1,500,.1,'kg'],['span','撞木の長さ',30,500,1,'cm'],['length','吊り紐の長さ',10,500,1,'m']],
+ woodParams:[['woodDensity','木の密度',80,1400,1,'kg/m³'],['woodE','繊維方向のヤング率',.1,40,.1,'GPa'],['hard','圧縮強さ',1,180,1,'MPa']],
+ listenerParams:[['distance','聴く距離',.5,100,.5,'m']]
 };
+
 const fields=Object.values(ranges).flat(),ids=elements.map(e=>e[0]);
-const choices={form:Object.keys(contours),metal:Object.keys(materials)};
+const choices={form:Object.keys(contours),metal:Object.keys(materials),wood:Object.keys(woods)};
 for(const [key,,lo,hi,step] of fields)
- choices[key]=Array.from({length:1+Math.floor((hi-lo)/step)},(_,i)=>lo+i*step);
+ choices[key]=Array.from({length:1+Math.round((hi-lo)/step)},(_,i)=>+(lo+i*step).toFixed(3));
 function randPick(list,old){
  const available=list.filter(x=>x!==old);
  return available[Math.floor(Math.random()*available.length)];
@@ -1178,36 +1539,47 @@ function balance(p,key,value){
  }
  return next;
 }
+function woodName(p){
+ return choices.wood.find(k=>ranges.woodParams.every(([x])=>p[x]===woods[k][x]))||'custom';
+}
 function withValue(p,key,value){
- if(key==='form')return {...p,...shapeOf(value,p.diameter)};
- if(key==='metal')return {...p,...recipe(value)};
- if(ids.includes(key))return balance(p,key,value);
- return {...p,[key]:value};
+ if(key==='form')return {...p,...shapeOf(value,p.diameter),dents:[]};
+ if(key==='metal')return estimates({...p,...recipe(value),dents:[]});
+ if(key==='wood')return {...p,...woods[value]};
+ if(ids.includes(key))return estimates({...balance(p,key,value),dents:[]});
+ const cast=[...ranges.bodyParams,...ranges.metalParams].some(([k])=>key===k);
+ return {...p,[key]:value,dents:cast?[]:p.dents};
 }
 function randomOne(p,key){
- const old=key==='form'?shapeName(p):key==='metal'?materialName(p):p[key];
+ const old=key==='form'?shapeName(p):key==='metal'?materialName(p):key==='wood'?woodName(p):p[key];
  return withValue(p,key,randPick(choices[key],old));
 }
 function randomized(p={}){
- let q={...defaults};
- for(const [k] of [...ranges.logParams,...ranges.listenerParams,...ranges.bodyParams]){
-    if(k==='upper'||k==='middle')continue;
-    const set=k==='distance'?choices[k].filter(a=>a<=7.5):k==='hit'?choices[k].filter(a=>a<=48):choices[k];
-    q[k]=randPick(set,p[k]);
+ let q=withValue({...defaults},'wood',randPick(choices.wood,woodName(p)));
+ q=withValue(q,'metal',randPick(choices.metal,materialName(p)));
+ // Initial examples sample a broad range of sizes. Explicit randomisation
+ // also explores independently chosen, physically unlikely combinations.
+ const wild=!!p.height&&Math.random()<.5;
+ function roll(k,l,h){
+   q[k]=randPick(wild?choices[k]:choices[k].filter(v=>v>=l&&v<=h),p[k]);
  }
- // Start near coherent silhouettes and alloys, then vary the actual dimensions
- // and constituents. Each preset remains available as an exact reference.
- Object.assign(q,shapeOf(randPick(choices.form,shapeName(p)),q.diameter));
- for(const k of ['upper','middle']){
-   const v=choices[k].filter(x=>Math.abs(x-q[k])<=Math.max(5,q.diameter*.105));
-   q[k]=randPick(v,p[k]);
+ roll('height',60,240);roll('diameter',54,185);roll('wall',12,145);
+ roll('angle',9,78);roll('mass',4,100);roll('span',65,240);roll('length',60,250);
+ roll('distance',1.5,10);roll('hit',4,74);roll('uneven',0,9);
+ const shape=shapeOf(randPick(choices.form,shapeName(p)),q.diameter);
+ for(const k of ['upper','middle'])roll(k,shape[k]*.78,shape[k]*1.22);
+ for(const [k] of ranges.woodParams)roll(k,.77*q[k],1.22*q[k]);
+ if(wild){
+   for(const k of ids)q=randomOne(q,k);
+   for(const [k] of ranges.metalParams)q=randomOne(q,k);
+ }else{
+   const k=q.fe?'carbon':q.sn?'sn':'zn';
+   const v=choices[k].filter(x=>x>=q[k]*.55&&x<=q[k]*1.45);
+   q=withValue(q,k,randPick(v,p[k]));
  }
- const metal=randPick(choices.metal,materialName(p));
- Object.assign(q,recipe(metal));
- const concentration=metal==='bronze'?['sn',90,220]:metal==='brass'?['zn',180,390]:metal==='steel'?['carbon',1,15]:['carbon',25,43];
- const [k,a,b]=concentration;
- return balance(q,k,randPick(choices[k].filter(x=>x>=a&&x<=b),p[k]));
+ return q;
 }
+
 let current=randomized();
 function diceButton(key,name){
  const label=name+'をランダム化';
@@ -1215,9 +1587,10 @@ function diceButton(key,name){
 }
 function opts(id,entries,key){
  const caption=$(id).previousElementSibling;
- caption.querySelector('.tag').insertAdjacentHTML('beforebegin',diceButton(key,key==='form'?'形状':'材質'));
+ caption.querySelector('.tag').insertAdjacentHTML('beforebegin',diceButton(key,key==='form'?'形状':key==='wood'?'木の種類':'材質'));
  $(id).innerHTML=Object.entries(entries).map(([k,z])=>{
   let picture=`<svg viewBox="0 0 24 26" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true"><path d="${k==='straight'?'M4 22V9Q4 4 12 4T20 9V22Z':k==='classic'?'M3 22Q5 15 5 10Q5 4 12 4T19 10Q19 15 21 22Z':'M2 22Q7 16 7 8Q7 4 12 4T17 8Q17 16 22 22Z'}M11 4V2H13V4M5 19h14"/></svg>`;
+  if(key==='wood')picture='';
   if(z.mix){
     const c=alloy(recipe(k)).color;
     picture=`<span class="swatch" style="--c1:${c[1]};--c2:${c[4]};--c3:${c[2]}"></span>`;
@@ -1230,6 +1603,7 @@ function track(el){el.style.setProperty('--pct',((+el.value-el.min)/(el.max-el.m
 function valueText(k,v,unit){
  if(k==='hit')return (current.height*v/100).toFixed(1)+' cm ('+v+'%)';
  if(k==='distance')return v.toFixed(1)+' m';
+ if(k==='uneven')return v.toFixed(1)+'%';
  const t=ids.includes(k)?(v/10).toFixed(1):k==='length'?(v/100).toFixed(2):v;
  return t+(['°','%'].includes(unit)?'':' ')+unit;
 }
@@ -1244,7 +1618,10 @@ function showGuide(k){
  guideTimer=setTimeout(hideGuide,2200);
 }
 function fillControls(){
- opts('forms',contours,'form');opts('metals',materials,'metal');
+ opts('forms',contours,'form');opts('metals',materials,'metal');opts('woods',woods,'wood');
+ $('repair').onclick=()=>{current={...current,dents:[]};stop();update()};
+ $('uniform').onclick=()=>{current={...defaults,uneven:0};stop();update()};
+ $('soft').onclick=()=>{current=estimates({...defaults,wall:22,cu:0,sn:1000});stop();update()};
  for(const [area,items] of Object.entries(ranges)){
   $(area).innerHTML=items.map(([key,name,lo,hi,step,unit])=>{
     const elem=elements.find(e=>e[0]===key);
@@ -1279,8 +1656,8 @@ function fillControls(){
  };
 }
 function highlights(p,b){
- const rim=p.wall,inner=(p.diameter-rim*.2).toFixed(1);
- const w=rim*.46,L=112-w;
+ const rim=p.wall,inner=Math.max(0,p.diameter-rim*.2).toFixed(1);
+ const w=Math.min(rim,p.diameter*5)*.265,L=112-w;
  $('rimVal').innerHTML=`厚さ <b>${rim} mm</b>`;
  $('innerVal').innerHTML=`内径 <b>${inner} cm</b>`;
  $('edgeView').innerHTML=`<defs><pattern id="etch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(35)"><path d="M0 0v5" stroke="#ffe4a9" opacity=".45"/></pattern></defs>
@@ -1289,19 +1666,149 @@ function highlights(p,b){
  <g stroke="#f5cf91" fill="none"><path d="M${L} 66v20M112 66v20M${L} 78H112"/><path d="M${L+5} 75l-5 3 5 3M107 75l5 3-5 3"/></g>
  <text x="4" y="54" font-size="12" fill="#b9cbd0">内側</text><text x="119" y="54" font-size="12" fill="#b9cbd0">外側</text>`;
  $('mixBar').innerHTML=elements.map(([k,name,,,color])=>`<i style="width:${p[k]/10}%;background:${color}" title="${name} ${p[k]/10}%"></i>`).join('');
- const x=130,y=16,Ls=44+54*(p.length-90)/145,theta=toRad(p.angle),dx=Ls*Math.sin(theta),dy=Ls*Math.cos(theta),h=4+p.mass*.07;
+ const x=130,y=16,Ls=28+70*(p.length-10)/490,theta=toRad(p.angle),dx=Ls*Math.sin(theta),dy=Ls*Math.cos(theta),h=3+Math.sqrt(p.mass)*.76;
  $('logView').innerHTML=`<path d="M${x} ${y}V${y+Ls}a${Ls} ${Ls} 0 0 0 ${dx} ${dy-Ls}" fill="none" stroke="#9cbdc9" stroke-dasharray="4 4"/>
  <path d="M${x} ${y}l${dx} ${dy}M${x+54} ${y}l${dx} ${dy}" stroke="#deb678" stroke-width="2"/>
- <path d="M${x-7} 15h68" stroke="#94a8ab" stroke-width="3"/><rect x="${x+dx-15}" y="${dy+y-h}" width="86" height="${2*h}" rx="3" fill="${blendColor([['#e9bb7e',100-p.hard],['#905527',p.hard]])}"/>
+ <path d="M${x-7} 15h68" stroke="#94a8ab" stroke-width="3"/><rect x="${x+dx-15}" y="${dy+y-h}" width="86" height="${2*h}" rx="3" fill="${blendColor([['#e9bb7e',1400-p.woodDensity],['#905527',p.woodDensity]])}"/>
  <g fill="#f1d5a7" font-size="14"><text x="14" y="38">${p.angle}°</text><text x="14" y="63">${(p.length/100).toFixed(2)} m</text><text x="14" y="88">${p.mass} kg</text></g>`;
  const row=(a,v)=>`<div><span>${a}</span><b>${v}</b></div>`;
- $('hitInfo').innerHTML=row('下端からの高さ',(p.height*p.hit/100).toFixed(1)+' cm')+row('衝突まで',b.flight.toFixed(2)+' 秒')+row('鐘の推定質量',Math.round(b.bellMass).toLocaleString('ja-JP')+' kg');
+ $('hitInfo').innerHTML=row('下端からの高さ',(p.height*p.hit/100).toFixed(1)+' cm')+row('撞木の直径',(200*b.wood.radius).toFixed(1)+' cm')+row('衝突まで',b.v?b.flight.toFixed(2)+' 秒':'接触なし')+row('鐘の推定質量',Math.round(b.bellMass).toLocaleString('ja-JP')+' kg');
 
 }
+function materialView(p,b){
+ const bottom=p.diameter*5;
+ const widths=Array.from(angular,(_,i)=>Math.min(bottom,p.wall*variation(p,i)));
+ const outline=cycle(256,i=>{
+   const r=34*(1-widths[i]/bottom),a=TAU*i/256;
+   return (i?'L':'M')+(38+r*Math.cos(a))+' '+(38+r*Math.sin(a));
+ });
+ $('unevenView').innerHTML=`<circle cx="38" cy="38" r="34" fill="${b.m.color[2]}" stroke="#f3d9a3"/><path d="${outline}Z" fill="#0b1a21" stroke="#f3d9a3" stroke-width=".8"/><circle cx="72" cy="38" r="2.7" fill="#ffd18b"/>`;
+ $('variationInfo').textContent=`最薄 ${Math.min(...widths).toFixed(1)} 〜 最厚 ${Math.max(...widths).toFixed(1)} mm`;
+ $('mixInfo').textContent=`密度 ${Math.round(b.m.rho).toLocaleString('ja-JP')} kg/m³　内部損失係数 ${b.m.loss.toExponential(2)}`;
+ $('woodTag').textContent=woodName(p)==='custom'?'カスタム':'';
+ $('wear').hidden=!p.dents.length;
+ if(p.dents.length)$('wearValue').textContent='凹み '+millimetres(Math.max(...p.dents.map(mark=>depthAt(p,mark.z))));
+}
+function millimetres(v){return v>0&&v<.000005?'0.01 mm 未満':(v*1000).toFixed(2)+' mm'}
+function drawDents(p){
+ const {top,scale,sy,radius}=diagram;
+ $('indent').innerHTML=p.dents.map(mark=>{
+   const y=top+mark.z*100*scale,h=mark.size*scale*100;
+   const path=cycle(33,i=>{
+     const v=(i-16)/6,at=limit(y+v*h,sy(0),diagram.bottom);
+     const r=radius(limit((at-sy(0))/(sy(1)-sy(0)),0,1));
+     const x=r-Math.min(r*.92,100*scale*depthAt(p,(at-top)/(100*scale)));
+     return (i?'L':'M')+x+' '+at;
+   });
+   return `<path d="${path}" fill="none" stroke="#152126" stroke-width="5"/><path d="${path}" fill="none" stroke="#eab48b" stroke-width="1.4"/>`;
+ }).join('');
+}
+function applyDent(s){
+ if(!s.damage||current.dents!==s.p.dents)return;
+ const mark={z:s.b.z,depth:s.damage,size:Math.hypot(s.b.wood.radius*.5,Math.sqrt(s.b.thick*s.b.hitRadius))};
+ const dents=current.dents.slice(),index=dents.findIndex(d=>d.z===mark.z);
+ if(index!==-1){
+   mark.depth+=dents[index].depth;
+   dents[index]=mark;
+ }else dents.push(mark);
+ current={...current,dents};
+ drawDents(current);materialView(current,basics(current));schedulePreview();
+ message('鐘に '+millimetres(s.damage)+' の凹みが残りました',3200);
+}
+// Estimate the listener's initial partial spectrum with the same direct,
+// ground and wall paths as playback. Excludes late reverberation and motion.
+function spectrumAtEar(p,b,d){
+ const paths=new Float64Array(12);
+ const field=new Courtyard(SR,new Float32Array(2),b.sourceArm,b.sourceHeight,p.distance);
+ field.paths(0,p.distance,paths);
+ const a=1-Math.exp(-TAU*18500/(SR*(1+.028*p.distance)));
+ const entries=d.spectrum.map(q=>{
+   const r=TAU*q.freq/SR;
+   let energy=0;
+   for(let ear=0;ear<2;ear++){
+     let x=0,y=0;
+     for(const i of [0,1,4+ear*4,5+ear*4]){
+       x+=paths[i+2]*Math.cos(paths[i]*r);y+=paths[i+2]*Math.sin(paths[i]*r);
+     }
+     energy+=.5*(x*x+y*y);
+   }
+   const amplitude=q.amplitude*Math.sqrt(energy)*a/Math.hypot(1-(1-a)*Math.cos(r),(1-a)*Math.sin(r));
+   return {...q,amplitude};
+ }).sort((a,b)=>b.amplitude-a.amplitude);
+ const x=f=>30+Math.log(f/10)/Math.log(2100)*277;
+ const peak=entries[0]?.amplitude||1;
+ let svg=[0,-30,-60].map((l,i)=>`<path d="M30 ${10+34*i}H308" stroke="#465a66" opacity=".75" stroke-dasharray="2 3"/><text x="24" text-anchor="end" y="${14+34*i}">${l}</text>`).join('');
+ svg+=entries.slice().reverse().map(q=>{
+   const h=68*(1+20*Math.log10(q.amplitude/peak)/60);
+   if(h<=0||q.freq<10)return '';
+   return `<path d="M${x(q.freq)} 78v-${h}" stroke="${q.wood?'#79caca':'#f0c785'}" stroke-width="1.7"><title>${q.freq.toFixed(2)} Hz ・ T60 ${q.life.toFixed(2)} s</title></path>`;
+ }).join('');
+ svg+=[10,100,1000,10000].map(f=>`<text x="${x(f)}" y="99" text-anchor="middle">${f<1000?f:f/1000+'k'} Hz</text>`).join('');
+ $('partials').innerHTML=`<g font-family="sans-serif" font-size="10" fill="#a5bac4">${svg}</g>`;
+ const peaks=entries.filter(q=>q.amplitude>0&&q.freq>=10).slice(0,3);
+ $('peaks').textContent=peaks.length?'強い順　'+peaks.map(q=>q.freq.toFixed(1)+' Hz').join(' / '):'この条件では発音しません。';
+}
+let analysisTimer,inspector,version=0,waiting=false,latest=null;
+const keyOf=p=>JSON.stringify({...p,distance:0});
+function showResult(p,d){
+ const b=basics(p),fmt=f=>f?.toFixed(f>=1000?0:1)??'—';
+ $('freq').textContent=fmt(d.f);
+ $('calcState').textContent=b.v?'推定値':'接触なし';
+ const forecast=d.dent>0?'凹み予測 '+millimetres(d.dent):'';
+ const outOfRange=d.exceeded||d.dent+b.depth>b.thick||p.uneven>25;
+ const closed=p.wall>=p.diameter*5||p.wall*.325>=p.upper*5||thicknessAt(p,.5)>=p.middle*5;
+ $('warning').textContent=!b.v?'鐘に届きません':d.exceeded?'大変形・計算限界':forecast||(closed?'空洞の一部が閉塞':p.uneven>25?'むら大・参考値':'');
+ const cautions=[];
+ if(!b.v)cautions.push('振り幅が小さく、撞木が鐘に届きません。');
+ if(closed)cautions.push('厚さが半径を超える部分は、ほぼ中実として計算します。');
+ if(p.distance<=Math.max(p.diameter,p.middle,p.upper)/200)cautions.push('聴く位置が鐘の投影内にあります。近距離の音は概算です。');
+ if(p.si+p.carbon>50)cautions.push('非金属成分が多いため、均質な材料を仮定した参考値です。');
+ if(b.wood.radius*2>b.wood.span)cautions.push('木の直径が長さを超えています。細長い棒としての計算は参考値です。');
+ if(outOfRange)cautions.push('大きなむらや変形は近似範囲外です。破断や座屈は扱いません。');
+ if(d.exceeded)cautions.push('接触計算の上限に達したため、途中までの値を使用しています。');
+ if(d.time>=300)cautions.push('非常に長い余韻は再生・保存ともに5分で終了します。');
+ if(p.wall<.07*p.height)cautions.push('極薄のため、分割の細かさによって低次の周波数に誤差が出ます。');
+ $('caution').textContent=cautions.join(' ');
+ spectrumAtEar(p,b,d);
+ const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
+ $('numbers').innerHTML=row('楕円振動の周波数差',d.f?d.split.toFixed(3)+' Hz':'—')+row('楕円振動の60 dB減衰',d.decay?fmt(d.decay)+' 秒':'—')+
+   row('最大接触力',(d.force/1000).toFixed(2)+' kN')+row('接触時間',(d.seconds*1000).toFixed(2)+' ms')+
+   row('変形に使うエネルギー',d.work.toFixed(2)+' J')+row('木のつぶれ',millimetres(d.crush))+row('鐘に残る凹みの増分',millimetres(d.dent))+
+   row('直接音が届くまで',(Math.hypot(p.distance,b.sourceHeight-EAR_LEVEL)/.343).toFixed(1)+' ms');
+ $('detailValues').textContent=`${b.s.name}・${b.m.name}　鐘の質量は約 ${b.bellMass.toFixed(1)} kg、吊り下げた鐘の揺れの周期は約 ${(TAU/Math.sqrt(b.omega2)).toFixed(2)} 秒。計算した鐘の部分音は ${d.spectrum.filter(v=>!v.wood).length} 成分です。`;
+}
+function schedulePreview(){
+ clearTimeout(analysisTimer);
+ const key=keyOf(current),rev=++version;
+ if(latest?.key===key){showResult(current,latest.result);return}
+ $('freq').textContent='…';$('calcState').textContent='解析中…';$('warning').textContent='';
+ $('peaks').textContent='';$('numbers').replaceChildren();$('partials').replaceChildren();$('caution').textContent='';
+ analysisTimer=setTimeout(()=>{
+   const p=current;
+   if(waiting){inspector?.terminate();inspector=null}
+   inspector??=engineWorker();
+   const accept=result=>{
+     if(rev!==version)return;
+     waiting=false;latest={key,result};showResult(current,result);
+   };
+   const local=()=>{
+     try{accept(inspect(p))}catch(e){
+       waiting=false;$('calcState').textContent='計算できません';$('freq').textContent='—';
+       $('warning').textContent='形状の計算限界';console.error(e);
+     }
+   };
+   if(!inspector){local();return}
+   waiting=true;
+   inspector.onmessage=e=>accept(e.data);
+   inspector.onerror=e=>{e.preventDefault();inspector.terminate();inspector=null;local()};
+   inspector.postMessage({inspect:p});
+ },95);
+}
+
 let refresh=0;
 function update(key){
- const selected={form:shapeName(current),metal:materialName(current)};
- for(const k of ['form','metal'])document.querySelectorAll('[data-'+k+']').forEach(el=>el.setAttribute('aria-pressed',el.dataset[k]===selected[k]));
+ const selected={form:shapeName(current),metal:materialName(current),wood:woodName(current)};
+ for(const k of ['form','metal','wood'])document.querySelectorAll('[data-'+k+']').forEach(el=>el.setAttribute('aria-pressed',el.dataset[k]===selected[k]));
  $('shapeTag').textContent=selected.form==='custom'?'カスタム':'';
  $('metalTag').textContent=selected.metal==='custom'?'自由配合':'';
  for(const [k,name,lo,hi,step,unit] of fields){
@@ -1309,12 +1816,12 @@ function update(key){
    const val=valueText(k,current[k],unit);
    $(k+'Val').textContent=val;el.setAttribute('aria-valuetext',val);
  }
- const b=describe(current);
- $('freq').textContent=b.f.toFixed(1);$('speed').textContent=b.v.toFixed(2);$('energy').textContent=b.energy.toFixed(1);
- $('detailValues').textContent=`現在の設定　${b.s.name}・${b.m.name}（推定ヤング率 ${b.m.E.toFixed(1)} GPa、密度 ${Math.round(b.m.rho).toLocaleString('ja-JP')} kg/m³）。60 dB減衰時間は基音が約 ${b.decay.toFixed(1)} 秒、第2部分音が約 ${b.overtone.toFixed(1)} 秒です。基音のうなりは約 ${(b.list[1].freq-b.list[0].freq).toFixed(2)} Hz、鐘の揺れの周期は約 ${(TAU/Math.sqrt(b.omega2)).toFixed(2)} 秒です。`;
+ const b=basics(current);
+ $('speed').textContent=b.v.toFixed(2);$('energy').textContent=b.energy.toFixed(b.energy<1000?1:0);
+ materialView(current,b);schedulePreview();
  highlights(current,b);
  if(key)showGuide(key);else hideGuide();
- if(key==='distance'||key==='all')listenHere(current.distance);
+ if(!key||key==='distance'||key==='all')listenHere(current.distance);
  if(key==='distance'&&diagram){
    diagram.p.distance=current.distance;
    $('listener').innerHTML=listenerArt(current.distance);
@@ -1334,11 +1841,12 @@ function engineWorker(){
  const impl=`
  let stream;
  self.onmessage=({data})=>{
+   if(data.inspect){postMessage(inspect(data.inspect));return}
    if(data.export){
      const buffer=waveFile(data.export,progress=>postMessage({progress}));
      postMessage({buffer},[buffer]);return;
    }
-   if(data.start)stream=render(data.start,data.live);
+   if(data.start)stream=render(data.start,data.live,data.body);
    const chunk=stream.next().value;
    if(chunk)postMessage(chunk,chunk.right?[chunk.left.buffer,chunk.right.buffer]:[chunk.left.buffer]);
  };`;
@@ -1359,13 +1867,14 @@ function exportAudio(p,show){
  })
 }
 function chunkPlayer(p,live,first,fail){
+ const body=latest?.key===keyOf(p)?latest.result.body:null;
  const worker=engineWorker();
  let local,closed=false,done=false,queued=0;
  const next=()=>{
   if(closed||done||queued>=3)return;
   queued++;
   if(local)setTimeout(()=>{if(!closed)try{accept(local.next().value)}catch(e){fail(e)}},0);
-  else worker.postMessage(queued===1&&!started?{start:p,live}:{next:true});
+  else worker.postMessage(queued===1&&!started?{start:p,live,body}:{next:true});
  };
  let started=false;
  function accept(block){
@@ -1379,9 +1888,9 @@ function chunkPlayer(p,live,first,fail){
    worker.onerror=e=>{
     e.preventDefault();worker.terminate();
     if(started){fail(e);return}
-    queued=0;local=render(p,live);next();
+    queued=0;local=render(p,live,body);next();
    }
- }else local=render(p,live);
+ }else local=render(p,live,body);
  next();
  return {free(){queued--;next()},close(){closed=true;worker?.terminate()}};
 }
@@ -1492,6 +2001,7 @@ function addChunk(v,r){
 let motions=[];
 async function play(){
  if(pending||swing)return;
+ if(!descent(current).v){message('振り幅が足りず、鐘に届きません',2400);return}
  const id=++epoch;pending=true;state();message('');
  const p={...current},key=JSON.stringify({...p,distance:0});cancelAnimationFrame(refresh);
  let v;
@@ -1510,7 +2020,7 @@ async function play(){
    v.stream=chunkPlayer(p,live,r=>{
      if(v.dead)return;
      if(r.first){
-       const {scene,b,timber}=r.first;
+       const {scene,b,timber,damage}=r.first;
        if(id!==epoch){silence(v);return}
        voices=voices.filter(w=>{if(w.key!==key){silence(w,.19);return false}return true});
        if(voices.length>4)silence(voices.shift(),.18);
@@ -1520,7 +2030,7 @@ async function play(){
        const impact=start+lift.duration+b.flight;
        if(live)bindField(v,scene,impact);
        v.start=impact;
-       swing={p,b,start,impact,timber,curve:scene.curve,key,lift};
+       swing={p,b,start,impact,damage,timber,curve:scene.curve,key,lift};
        hideGuide();released=null;
        if(fields.some(([k])=>k!=='distance'&&p[k]!==diagram.p[k]))drawBell({...p,distance:current.distance});
        renderMotion(ctx.currentTime);queueMotion(swing);
@@ -1588,7 +2098,7 @@ function frame(){
  frameId=0;
  const t=ctx?.currentTime||0;
  if(swing&&t>=swing.impact){
-   impactTime=swing.impact;
+   impactTime=swing.impact;applyDent(swing);
    motions.push(swing);released=swing;swing=null;state();
    if(fields.some(([k])=>k!=='distance'&&released.p[k]!==current[k])){
      released=null;drawBell(current);
@@ -1626,7 +2136,8 @@ function queueMotion(strike){
    // A preceding strike can leave the surface displaced at the next impact.
    if(motions.length&&Math.abs(q)<.22){
      const residual=turn-swingAt(curve,q);
-     const shift=(strikerFace(diagram,residual,diagram.y)-diagram.x)/diagram.L;
+     const face=strikerFace(diagram,residual,diagram.y);
+     const shift=Number.isFinite(face)?(face-diagram.x)/diagram.L:0;
      const w=.5+.5*Math.cos(PI*q/.22);
      angle=Math.asin(limit(Math.sin(angle)+w*shift,-.99,.99));
    }
