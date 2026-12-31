@@ -295,6 +295,20 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #partialBars b{display:block;height:100%;background:currentColor}
 .studyLinks a{display:block;margin:4px 0;font-size:13px;line-height:1.65}
 @media(max-width:385px){.cmp,.cmp td{font-size:12px}#templeCard{padding:10px 8px}.cmpTools button,.cmpTools a,.ab button{font-size:12px}#studyTitle{font-size:16px}}
+#massLab,#morphLab{border-top:1px solid #ffffff20;margin-top:9px}
+#massLab summary,#morphLab summary{min-height:37px;padding:9px 0;line-height:1.4;font-size:14px}
+#massNow,#morphPct,#pathNote{color:var(--gold)}
+#massLab .note,#morphLab .note{margin:6px 0 10px;font-size:12px;line-height:1.6}
+#templeCard :is(#morphTo,#chartField){color:var(--bright);background:#111f26;color-scheme:dark;border:1px solid #425158;border-radius:6px;min-width:0;flex:1;padding:7px 6px;font:13px sans-serif}
+.pathNames,#pathKey{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.pathNames{font-size:13px}.pathNames span{flex:1}.pathNames span:last-child{text-align:right}
+#pathKey{font-size:12px;flex-wrap:wrap}
+#pathPlot{display:block;width:100%;background:#091318;border-radius:6px}
+#hearPath{color:#91d4d0;border-color:#8cd5cf80}
+#morphLab .ab button,#massLab .ab button{min-height:36px}
+#sampleGraph{display:block;width:100%;margin:8px 0}
+#trackTable{font-variant-numeric:tabular-nums}
+
 </style></head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -355,6 +369,35 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
    <button id="openStudy" aria-haspopup="dialog">音色を比較・資料</button>
    <a id="fieldVideo" target="_blank" rel="noopener noreferrer">実際の映像 ↗</a>
  </div>
+<details id="massLab">
+ <summary>質量と断面を確認<span id="massNow"></span></summary>
+ <p class="note" id="massParts"></p><p class="note" id="massAssumptions"></p>
+ <div id="chionMass" hidden>
+  <p class="note"><a href="https://www.chion-in.or.jp/special/joya/" target="_blank" rel="noopener noreferrer">知恩院の案内 ↗</a> は約70 t。<a href="https://www.at-takaoka.co.jp/casting/history1-5.html" target="_blank" rel="noopener noreferrer">石野亨氏の解説 ↗</a> は知恩院を含む大鐘3口を約25〜36 tとしています。資料間で差があり、知恩院の秤量記録は確認できていません。</p>
+  <p class="note">断面の仮説を試せます。知恩院の音から推定した初期値を基準に、胴厚と下胴の増減を同じ割合で各上限まで動かし、目標の質量を探ります。形状の実測値ではなく、70 tの例では下胴が縁より厚くなります。</p>
+  <div class="ab"><button id="test25">約25 t</button><button id="test36">約36 t</button><button id="test70">約70 t</button></div>
+  <p class="note">試すと現在の編集と損傷をリセットします。「設定を戻す」で元の推定に戻ります。</p>
+ </div>
+</details>
+<details id="morphLab">
+ <summary>寺院間の音の変化を調べる</summary>
+ <div class="templePicker"><label for="morphTo">変化先</label><select id="morphTo"></select></div>
+ <div class="pathNames"><span id="morphA"></span><output for="morphPosition" id="morphPct"></output><span id="morphB"></span></div>
+ <input type="range" id="morphPosition" min="0" max="1000" step="1" value="0" aria-label="変化先までの割合">
+ <p class="note" id="pathNote"></p>
+ <p class="note">スライダーで両寺の初期設定の間を移動し、「鐘を撞く」でその位置を試せます。移動すると編集・損傷をリセットします。比較表の実測欄は出発点の鐘です。</p>
+ <div class="ab"><button id="scanPath">21点を計算</button><button id="hearPath" aria-pressed="false" disabled>変化を聴く</button></div>
+ <p class="note" aria-live="polite" id="scanNote"></p>
+ <div id="pathChart" hidden>
+  <div class="templePicker"><label for="chartField">表示</label><select id="chartField">
+   <option value="f">部分音の周波数（Hz）</option><option value="amp">0.8秒後の相対音圧（dB）</option>
+   <option value="time">60 dB減衰時間（秒）</option><option value="mass">鐘の質量（t）</option>
+  </select></div>
+  <svg id="pathPlot" role="img" viewBox="0 0 340 145" aria-label="物理量を5%ずつ変えたときの計算結果"></svg>
+  <div id="pathKey"></div><p class="note" id="pathStats"></p>
+ </div>
+ <p class="note">5%ごとに新しい鐘と撞木で一打を計算します。試聴では0.8秒後の5組の部分音を使い、位相をつないで8秒で移動します。打撃音と反響は含みません。滑らかさはモデルの整合性を調べる手がかりです。</p>
+</details>
 </section>
 <div id="listenerParams"></div>
 <nav class="tabs" aria-label="設定の種類">
@@ -438,7 +481,14 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
   <input type="file" accept="audio/*" id="fieldFile" aria-label="録音を選択">
   <div class="ab"><button id="listenFile" aria-pressed="false" disabled>録音</button><button id="listenModel" aria-pressed="false" disabled>現在の一打</button></div>
   <p id="recordStatus" aria-live="polite"></p><p id="renderStatus" aria-live="polite"></p>
-  <p class="note">先頭の最大4秒をモノラルにし、最大音量をそろえて再生します。ピークは冒頭から0.8秒付近の20〜2,000 Hzを解析し、強い順に最大5つ表示します。周囲の音や反響も含みます。設定値は変わりません。</p>
+  <p class="note">先頭の最大12秒をモノラルにし、最大音量をそろえて再生します。ピークは自動検出した打撃から0.8秒付近の20〜2,000 Hzを解析し、強い順に最大5つ表示します。周囲の音や反響も含みます。設定値は変わりません。</p>
+  <div id="sampleAnalysis" hidden>
+   <h3>打撃直後の波形</h3>
+   <svg id="sampleGraph" role="img" aria-label="録音と計算の波形の比較" viewBox="0 0 400 160"></svg>
+   <h3>ピークごとの音圧の変化（dB）</h3>
+   <table class="cmp"><thead><tr><th>0.8秒時点</th><th>2.5秒後</th><th>5秒後</th><th>10秒後</th></tr></thead><tbody id="trackTable"></tbody></table>
+   <p class="note">録音と計算で個別にピークを探し、打撃から0.8秒後の各帯域を0 dBとして、その後の増減を示します。時間は打撃からの経過です。解析窓は1.28秒、帯域は前後1.5 Hzまたは0.8%の広い方です。短い録音では「—」を表示します。うなりや雑音で増減するため、減衰時間の実測値とは異なります。</p>
+  </div>
   <button id="forgetFile">録音をクリア</button>
  </details>
  <h3>プリセットに使った寸法</h3>
@@ -460,7 +510,8 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
   <a href="https://www.jstage.jst.go.jp/article/jasj/37/12/37_KJ00001455136/_pdf#page=2" target="_blank" rel="noopener noreferrer">栗原正次（1981）口径・厚さ・部分音の周波数　表1 ↗</a>
   <a href="https://www.jstage.jst.go.jp/article/jasj/37/12/37_KJ00001455137/_pdf#page=2" target="_blank" rel="noopener noreferrer">栗原正次（1981）鐘身高・撞座高・部分音の強さ　表1 ↗</a>
   <a href="https://www.jstage.jst.go.jp/article/jasj/54/2/54_KJ00001451001/_pdf#page=7" target="_blank" rel="noopener noreferrer">大熊恒靖（1998）部分音の周波数比　付表 ↗</a>
-  <a id="chionStudy" href="https://www.chion-in.or.jp/highlight/building/daishoro.php" target="_blank" rel="noopener noreferrer">知恩院　大鐘の寸法・重さ ↗</a>
+  <a href="https://www.at-takaoka.co.jp/casting/history1-5.html" target="_blank" rel="noopener noreferrer">石野亨『鋳物の歴史』大鐘の重量 ↗</a>
+  <a id="chionStudy" href="https://www.chion-in.or.jp/special/joya/" target="_blank" rel="noopener noreferrer">知恩院　大鐘の寸法・重さ ↗</a>
   <a href="https://www.eng-book.com/pdfs/cc204d064dad453cd627e8781b67f851.pdf#page=1" target="_blank" rel="noopener noreferrer">ケヤキの強度と曲げヤング係数の参考値 ↗</a>
   <a id="logStudy" href="https://www.todaiji.or.jp/information/shoro/" target="_blank" rel="noopener noreferrer">東大寺　鐘楼と撞木の寸法 ↗</a>
  </div>
@@ -484,7 +535,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <dialog id="about" aria-labelledby="aboutHeading">
 <div class="dialogTop"><h2 id="aboutHeading">梵鐘の音をつくる</h2><button id="close" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
 <p>「鐘を撞く」か鐘の絵を押すと、撞木が振り下ろされます。鐘や撞木の設定は次の一打から反映されます。再生中でも続けて撞けます。</p>
-<p>「実在の梵鐘」で寺院を選ぶと、次の一打と実測値を比較できます。寺院や推定のオン・オフを切り替えると、編集内容と損傷はリセットされます。比較を終えるには選択欄で「寺院を選ぶ」に戻してください。</p>
+<p>「実在の梵鐘」で寺院を選ぶと、次の一打と実測値を比較できます。「寺院間の音の変化を調べる」では、上部と縁の厚さ、打点、各部の寸法や物性を連続的に変え、同じ物理モデルで各点を解きます。スライダーは次の一打に反映されます。寺院や推定のオン・オフを切り替えると、編集内容と損傷はリセットされます。比較を終えるには選択欄で「寺院を選ぶ」に戻してください。</p>
 <p>「すべてランダム」で鐘の形状や配合、撞木、聴く距離をまとめて変えます。サイコロで個別に変えることもできます。「初期値に戻す」で標準の青銅の和鐘に戻ります。</p>
 <h3>形と振動</h3>
 <p>3つの幅は外径です。「断面表示」で内側の形を確認できます。「胴の厚さ」は下端から肩までの高さの4分の3の位置で、縁厚に対する割合を指定します。「下胴の増減」はこの位置から縁の上端までの中間で最も大きくなります。「縁の高さ」は縁厚に対する比率で、最大は鐘全体の高さの14.5%です。天井の厚さも縁の厚さから推定します。半径より厚い部分は軸付近まで金属で埋めます。装飾や吊り金具の細部は省略しています。</p>
@@ -744,14 +795,16 @@ function geometry(p,m){
  // Integrate mass, first moment and inertia over the solver section.
  const hook=Math.min(.125*H,.255*p.upper/100),foot=lipHeight(p);
  let M=0,Mz=0,I=0;
+ const zoneMass=[0,0,0];
  for(const a of quadrature(section(p,p.wall<.07*p.height?2:1),true,p).points){
    const dm=TAU*a.volume*m.rho,z=hook+a.z;
+   zoneMass[a.z<.14*H?0:a.z<H-foot?1:2]+=dm;
    M+=dm;Mz+=dm*z;I+=dm*(z*z+.5*a.r*a.r);
  }
  const hit=hitPoint(p),arm=hook+H-hit.above;
  const hitRadius=localShell(p,H-hit.above).r;
  const sourceHeight=RIM_LEVEL+foot*.5;
- return {s,bellMass:M,I,arm,omega2:g*Mz/I,com:Mz/M,hitRadius,sourceHeight,sourceArm:hook+H-.5*foot};
+ return {s,bellMass:M,zoneMass,I,arm,omega2:g*Mz/I,com:Mz/M,hitRadius,sourceHeight,sourceArm:hook+H-.5*foot};
 }
 const RIM_LEVEL=.72, EAR_LEVEL=1.57, GAP=.035, MOTION_RATE=240;
 function hitPoint(p){
@@ -1402,6 +1455,12 @@ function flexure(p,b,requested){
     mode:{freq,alpha,life:Math.log(1000)/alpha,wood:true,flex:true,invMass,transfer,phase:0}};
 }
 
+// Absorb poorly converged and out-of-band components smoothly, both
+// in the force feedback and in the radiation to the listener.
+function rollOff(x,lo,hi){
+ const u=limit((x-lo)/(hi-lo),0,1);
+ return (1-u)*(1-u)*(1+2*u);
+}
 const shapes=new Map();
 // Reduced-model calibration. The shell has no reliefs and a rectangular
 // lip. Fit log(measured / FEM) against log((rim / diameter) / 0.09)
@@ -1462,15 +1521,19 @@ function describe(p){
    const lowest=!seen.has(q.n);
    seen.add(q.n);
    const corrected=q.freq*(lowest?(fit.scale[q.n]||1):1);
-   const at=drive.reduce((v,{i,u,arc,weight})=>{
+   const confidence=rollOff(q.residual,.0001,.001)*rollOff(q.freq/SR,.40,.435);
+   const projection=drive.reduce((v,{i,u,arc,weight})=>{
      const x=arc*q.n,face=x<1e-5?1:2*ringFactor(1,x)/x;
      return v+weight*face*(q.U[i]*(1-u)+q.U[i+1]*u);
    },0);
    const damage=Math.min(.95,q.affected);
-   const g=air.modes.length&&q.n<=2&&corrected<2*air.modes.at(-1).freq?airFlux(q,skin,air,p):null;
+   const coupling=air.modes.length&&q.n<=2?rollOff(corrected/air.modes.at(-1).freq,1.6,2):0;
+   const g=coupling?airFlux(q,skin,air,p):null;
    const group=[];
    for(const {ratio,weight} of pairs(p,q.n,damage)){
      const freq=corrected*ratio;if(freq>=SR*.43||freq<.1||weight<=1e-12)continue;
+     const taper=confidence*rollOff(freq/SR,.4,.43);
+     const at=projection*taper;
      const rad=radiation(q,skin,freq),drag=rad.drag;
      // Receiver calibration is separate from radiation damping and the
      // compliance seen by the striker. Scale only the lowest branch.
@@ -1479,8 +1542,8 @@ function describe(p){
      const alpha=(TAU*freq*(m.loss+.012*q.support+.045*q.affected)+drag)*.5;
      const mode={freq,n:q.n,life:Math.log(1000)/alpha,alpha,invMass:sq(at)*weight,
        transfer:at*weight*pressure*(q.n%2?-1:1),phase:q.n%2?PI/2:0};
-     if(g&&g.some(x=>Math.abs(x)>1e-7)&&list.filter(q=>q.g).length<28){
-       mode.g=g.map(x=>x*Math.sqrt(weight));
+     if(g&&g.some(x=>Math.abs(x)>1e-10)){
+       mode.g=g.map(x=>x*Math.sqrt(weight)*coupling*taper);
        mode.drive=at*Math.sqrt(weight);
        mode.output=pressure*(q.n%2?-1:1)*Math.sqrt(weight);
      }
@@ -1497,9 +1560,10 @@ function describe(p){
    if(freq>=SR*.43)break;
    const w=TAU*freq,k=w/343,area=PI*sq(wood.radius),invMass=2/wood.mass;
    const aperture=2*ringFactor(1,k*wood.radius)/(k*wood.radius);
-   const transfer=invMass*1.2*w*area*aperture/(4*PI);
+   const apertureWeight=rollOff(freq/SR,.4,.43);
+   const transfer=invMass*1.2*w*area*aperture*apertureWeight/(4*PI);
    const alpha=.5*((.018+.24*wood.damage)*w+1.2*343*area*invMass);
-   rod.push({freq,alpha,life:Math.log(1000)/alpha,invMass,transfer,phase:0,wood:true});
+   rod.push({freq,alpha,life:Math.log(1000)/alpha,invMass:invMass*sq(apertureWeight),transfer,phase:0,wood:true});
  }
  const first=main?.[0];
  return {...b,flex,list:[...couple(list,air),...rod],f:first?.freq,decay:first?.life,split:main?.length===2?Math.abs(first.freq-main[1].freq):0};
@@ -2195,6 +2259,25 @@ function waveFile(p,progress,bellOnly=false){
 }
 
 
+
+// Same polarisation pairs for the numerical table, the scan and its audition.
+// Track the two members by frequency within an angular order, never by loudness.
+function pathBands(d){
+ return [2,3,4,5,6].map(n=>{
+   const list=d.spectrum.filter(q=>!q.wood&&!q.air&&q.n===n).sort((a,b)=>a.freq-b.freq);
+   const a=list[0];
+   if(!a)return {};
+   const b=d.split&&list[1]?.freq<a.freq*1.22?list[1]:null;
+   const pair=(b?[a,b]:[a]).map(m=>({f:m.freq,amp:m.amplitude*10**(-2.4/m.life)}));
+   return {f:b?(a.freq+b.freq)/2:a.freq,time:b?(a.life+b.life)/2:a.life,
+     beat:b?.freq>a.freq?1/(b.freq-a.freq):null,pair,amp:Math.hypot(...pair.map(v=>v.amp))};
+ });
+}
+function measureCast(p){
+ const d=inspect(p);
+ return {modes:pathBands(d),mass:d.before.bellMass,damage:!!(d.changed||d.snap||d.woodBroken||d.woodAdded)};
+}
+
 </script><script>
 const $=id=>document.getElementById(id);
 const cycle=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
@@ -2281,10 +2364,10 @@ function paintGuide(){
    const t=map[k],r=radius(t),y=t===1?bottom+4:sy(t);
    const name={upper:'上部',middle:'中部',diameter:'下部'}[k];
    marks=`<path d="M${-r} ${y}H${r}" stroke="#ffcf79" stroke-width="14" opacity=".29"/>`+
-    rule(-r,y,r,y)+label(0,y+(t===1?25:-24),name+' '+p[k]+' cm');
+    rule(-r,y,r,y)+label(0,y+(t===1?25:-24),name+' '+(+p[k].toFixed(2))+' cm');
  }else if(k==='height'){
    const x=-Math.max(R,radius(0),radius(.5))-16;
-   marks=rule(x,top,x,bottom)+label(x+36,(top+bottom)/2,'高さ '+p.height+' cm');
+   marks=rule(x,top,x,bottom)+label(x+36,(top+bottom)/2,'高さ '+(+p.height.toFixed(2))+' cm');
  }else if(k==='lipScale'){
    const x=R+12;
    marks=rule(x,sy(1),x,bottom)+label(R-8,sy(1)-26,'縁の高さ '+(1000*lipHeight(p)).toFixed(1)+' mm');
@@ -2297,7 +2380,7 @@ function paintGuide(){
  }else if(k==='wall'||(cut&&!k)){
    const y=bottom+3,r=Math.max(0,R-p.wall*px);
    marks=`<path d="M${r} ${y-4}v17M${R} ${y-4}v17M${r} ${y+8}H${R}" stroke="#ffe1a5" stroke-width="2" fill="none"/>`+
-    label(R-Math.min(R,p.wall*px)*.5,y+32,p.wall+' mm');
+    label(R-Math.min(R,p.wall*px)*.5,y+32,(+p.wall.toFixed(2))+' mm');
  }else if(ids.includes(k)){
    marks=label(0,sy(.48),elements.find(e=>e[0]===k)[1]+' '+(p[k]/10).toFixed(1)+'%');
  }else if(k==='hit'){
@@ -2554,7 +2637,7 @@ function moveLog(angle,guide=false,turn=0){
  const textY=Math.max(diagram.viewTop+30,Math.min(v+L*.6,v+dy-30));
  $('arcGuide').innerHTML=guide?`<path d="M${u} ${v}V${v+L}M${u} ${v+L}A${L} ${L} 0 0 0 ${u+dx} ${v+dy}" stroke-dasharray="5 5"/>
  <path d="M${u} ${v+rad}A${rad} ${rad} 0 0 0 ${u+rad*Math.sin(a)} ${v+rad*Math.cos(a)}" stroke-width="1.8"/>
- <text x="${u+8}" y="${textY}" fill="#fff2c7" stroke="#17232d" stroke-width="3.5" paint-order="stroke" font-size="${innerWidth<600?23:18}" font-family="sans-serif">${diagram.p.angle}°</text>`:'';
+ <text x="${u+8}" y="${textY}" fill="#fff2c7" stroke="#17232d" stroke-width="3.5" paint-order="stroke" font-size="${innerWidth<600?23:18}" font-family="sans-serif">${+diagram.p.angle.toFixed(2)}°</text>`:'';
 }
 function fitInstrument(){
  if(!diagram)return;
@@ -2744,7 +2827,225 @@ for(const [start,end,label] of [[0,3,'三大梵鐘'],[3,temples.length,'各地�
  }
  templePicker.append(group);
 }
+// A path in physical input space. Never mix two renderings. Interpolate
+// the two measured heights as lengths and the thickness at the upper
+// anchor in mm, then convert to the solver's fractional coordinates.
+function interpolateCast(a,b,t){
+ if(t<=0)return {...a};
+ if(t>=1)return {...b};
+ const blend=(x,y)=>x+(y-x)*t;
+ const p={...a};
+ for(const key of Object.keys(a))if(typeof a[key]==='number'&&typeof b[key]==='number')
+    p[key]=a[key]===b[key]?a[key]:blend(a[key],b[key]);
+ p.hit=blend(a.height*a.hit,b.height*b.hit)/p.height;
+ p.bodyRatio=blend(a.wall*a.bodyRatio,b.wall*b.bodyRatio)/p.wall;
+ p.lipScale=blend(a.wall*a.lipScale,b.wall*b.lipScale)/p.wall;
+ p.name=woodName(p)==='custom'?'混合':woods[woodName(p)].name;
+ return p;
+}
+const pathColors=['#eac17e','#8bddd4','#ec9894','#afacf3','#bbd894'];
+const targetPicker=$('morphTo'),position=$('morphPosition');
+let pathData=[],scanJob=null,scanID=0,previewVoice=null,previewID=0,activePosition=null;
+function cancelScan(){
+ ++scanID;scanJob?.terminate();scanJob=null;pathData=[];
+ $('scanPath').textContent='21点を計算';$('hearPath').disabled=true;
+ $('pathChart').hidden=true;$('scanNote').textContent='';
+}
+function pathEnds(){
+ return [templeOriginal,templeParams(temples[Number(targetPicker.value)],$('inferInputs').checked)];
+}
+function showPathLabels(){
+ const t=position.value/10;
+ $('morphA').textContent=temples[templeIndex].name;
+ $('morphB').textContent=temples[Number(targetPicker.value)].name;
+ $('morphPct').textContent=t.toFixed(1)+'%';
+ position.setAttribute('aria-valuetext',$('morphB').textContent+'へ '+t.toFixed(1)+'%');
+ track(position);
+}
+function resetPath(){
+ cancelScan();activePosition=null;
+ const next=targetPicker.value;
+ targetPicker.replaceChildren();
+ for(const [i,r] of temples.entries())if(i!==templeIndex)targetPicker.append(new Option(r.name+'（'+r.city+'）',String(i)));
+ targetPicker.value=next&&temples[Number(next)]&&Number(next)!==templeIndex?next:String(templeIndex===0?1:0);
+ position.value='0';showPathLabels();
+ $('chionMass').hidden=templeIndex!==0;
+}
+function setPathPosition(){
+ const [a,b]=pathEnds();
+ activePosition=interpolateCast(a,b,position.value/1000);
+ current={...activePosition};
+ if(swing||pending||voices.length||previewVoice)stop();else{released=null;motions=[]}
+ showPathLabels();update();
+}
+position.oninput=setPathPosition;
+targetPicker.onchange=()=>{cancelScan();position.value='0';setPathPosition()};
+function massDetails(p,m){
+ const tonnes=x=>(x/1000).toFixed(2)+' t';
+ const [cap,body,rim]=m.zoneMass.map(tonnes);
+ $('massNow').textContent=tonnes(m.bellMass);
+ $('massParts').textContent='笠 '+cap+'　胴 '+body+'　縁 '+rim+'。金属体積 '+(m.bellMass/m.m.rho).toFixed(3)+' m³ × 密度 '+Math.round(m.m.rho)+' kg/m³。装飾・竜頭・吊り金具は除きます。';
+ $('massAssumptions').textContent='肩から下の高さの上から4分の1で胴厚 '+(p.bodyRatio*p.wall/100).toFixed(1)+' mm、下胴の調整点で '+thicknessAt(p,bellyPosition(p)).toFixed(1)+' mm。縁は厚さ '+(+p.wall.toFixed(2))+' mm、高さ '+(lipHeight(p)*1000).toFixed(1)+' mm。';
+}
+function trialMass(tonnes){
+ // A one-dimensional sensitivity experiment. Do not change the density,
+ // modal frequencies or loss to compensate for the modified section.
+ const a=templeParams(temples[0]),p={...a};
+ let lo=0,hi=1;
+ for(let j=0;j<23;j++){
+   const t=(lo+hi)*.5;
+   p.bodyRatio=a.bodyRatio+t*(95-a.bodyRatio);
+   p.belly=a.belly+t*(150-a.belly);
+   if(basics(p).bellMass<tonnes*1000)lo=t;else hi=t;
+ }
+ return p;
+}
+for(const weight of [25,36,70])$('test'+weight).onclick=()=>{
+ if(templeIndex!==0)return;
+ activePosition=null;current=trialMass(weight);
+ stop();update();showGuide('belly');
+};
+function updatePathReadout(p,d,changed){
+ massDetails(p,d.before);
+ const exact=activePosition&&fields.every(([k])=>p[k]===activePosition[k]);
+ const ref=changed&&!exact?'パラメータを個別に変更中。':'';
+ const f=pathBands(d)[0].f;
+ $('pathNote').textContent=ref+'現在の基音 '+(f?f.toFixed(2)+' Hz':'—')+'　質量 '+(d.before.bellMass/1000).toFixed(2)+' t';
+ const mark=$('scanMarker');
+ if(mark&&!previewVoice){
+   mark.setAttribute('opacity',exact||!changed?'1':'0');
+   mark.setAttribute('transform','translate('+(42+286*(exact?position.value/1000:0))+' 0)');
+ }
+}
+function plotPath(){
+ if(pathData.length!==21)return;
+ const key=$('chartField').value,isMass=key==='mass';
+ const onPath=previewVoice||fields.every(([k])=>current[k]===(activePosition||templeOriginal)[k]);
+ const maxAmp=Math.max(1e-14,...pathData.flatMap(row=>row.modes.map(q=>q.amp)));
+ const series=pathColors.slice(0,isMass?1:5).map((_,n)=>pathData.map(r=>{
+   const m=r.modes[n];
+   return isMass?r.mass/1000:key==='amp'?20*Math.log10(Math.max(1e-6,m.amp/maxAmp)):m[key];
+ }));
+ const values=series.flat(),high=Math.max(...values),low=Math.min(...values),range=high-low||1;
+ const X=i=>42+286*i/20,Y=v=>118-104*(v-low)/range;
+ const label=(x,y,msg)=>'<text x="'+x+'" y="'+y+'">'+msg+'</text>';
+ let svg='<g fill="#9eb8be" font-size="11" font-family="sans-serif" text-anchor="end">';
+ for(let j=0;j<=4;j++){
+   const v=low+range*j/4,y=Y(v);
+   svg+='<path stroke="#22333b" d="M42 '+y+'H328"/>'+label(38,y+3,v.toFixed(range<30?1:0));
+ }
+ svg+=label(54,136,'0%')+label(196,136,'50%')+label(334,136,'100%')+'</g>';
+ let worst=0,at=0,order=0;
+ series.forEach((row,k)=>{
+   svg+='<polyline fill="none" stroke="'+pathColors[k]+'" stroke-width="1.7" points="'+row.map((v,i)=>X(i)+','+Y(v)).join(' ')+'"/>';
+   row.forEach((v,i)=>{
+     const delta=i?Math.abs(v-row[i-1]):0;
+     if(delta>worst){worst=delta;order=k;at=i-1}
+     svg+='<circle fill="'+pathColors[k]+'" cx="'+X(i)+'" cy="'+Y(v)+'" r="1.65"><title>'+i*5+'%　'+v.toFixed(2)+'</title></circle>';
+   });
+ });
+ $('pathPlot').innerHTML=svg+'<path id="scanMarker" opacity="'+(onPath?1:0)+'" d="M0 6 V121" stroke="#fff" stroke-dasharray="3 2" transform="translate('+X(position.value/50)+' 0)"/>';
+ const names=isMass?['質量']:['基音','第2','第3','第4','第5'];
+ $('pathKey').innerHTML=names.map((v,k)=>'<span style="color:'+pathColors[k]+'">● '+v+'</span>').join('');
+ const unit={f:'Hz',amp:'dB',time:'秒',mass:'t'}[key];
+ $('pathStats').textContent='隣り合う点の最大差は'+at*5+'〜'+(at+1)*5+'%の'+names[order]+(order?'部分音':'')+'で '+worst.toFixed(2)+' '+unit+'。'+(key==='amp'?'全区間の最大音圧を0 dBとしています。':'')+'5%の間の急変はスライダーで細かく確認できます。';
+}
+$('chartField').onchange=plotPath;
+function scanPath(){
+ if(scanJob){cancelScan();return}
+ stopPathAudio();cancelScan();
+ const id=scanID,[a,b]=pathEnds();
+ const job=scanJob=engineWorker()||{terminate(){}};
+ $('scanPath').textContent='計算を中止';
+ const fail=()=>{
+   if(id!==scanID)return;
+   cancelScan();$('scanNote').textContent='途中の設定で5組の振動を特定できませんでした。';
+ };
+ function next(){
+   if(id!==scanID)return;
+   const p=interpolateCast(a,b,pathData.length/20);
+   $('scanNote').textContent='一打ずつ計算中　'+pathData.length+' / 21';
+   if(job.postMessage)job.postMessage({scan:p});
+   else setTimeout(()=>{if(id===scanID)try{accept(measureCast(p))}catch{fail()}},10);
+ }
+ function accept(row){
+   if(id!==scanID)return;
+   if(!row.modes.every(m=>m.f>0&&m.time>0&&Number.isFinite(m.amp)&&m.pair?.length===2)){fail();return}
+   pathData.push(row);
+   if(pathData.length<21){next();return}
+   job.terminate();scanJob=null;
+   $('scanPath').textContent='再計算';$('hearPath').disabled=false;$('pathChart').hidden=false;
+   $('scanNote').textContent=pathData.some(r=>r.damage)?'損傷が生じる地点を含みます。':'21点の計算が完了しました。';
+   plotPath();
+ }
+ job.onmessage=e=>accept(e.data);
+ job.onerror=e=>{e.preventDefault();fail()};
+ next();
+}
+$('scanPath').onclick=scanPath;
+function stopPathAudio(){
+ ++previewID;
+ if(previewVoice){
+   const {source,gain}=previewVoice;
+   gain.gain.setTargetAtTime(0,ctx.currentTime,.006);
+   source.stop(ctx.currentTime+.04);previewVoice=null;
+ }
+ $('hearPath').setAttribute('aria-pressed','false');$('hearPath').textContent='変化を聴く';
+ if(pathData.length===21)plotPath();
+}
+function pathWave(rows,rate){
+ // Integrate instantaneous frequency, preserving phase at every knot.
+ const samples=Math.round(.4*rate),wave=new Float32Array(samples*(rows.length-1));
+ const parts=rows.map(row=>row.modes.flatMap(m=>m.pair));
+ const phase=new Float64Array(parts[0].length);
+ for(let j=0;j<parts.length-1;j++){
+   for(let k=0;k<phase.length;k++){
+     const a=parts[j][k],b=parts[j+1][k];
+     let phi=phase[k];
+     for(let i=0;i<samples;i++){
+       const t=i/samples;
+       wave[j*samples+i]+=(a.amp+t*(b.amp-a.amp))*Math.sin(phi);
+       phi+=TAU*(a.f+(t+.5/samples)*(b.f-a.f))/rate;
+     }
+     phase[k]=phi;
+   }
+ }
+ let peak=1e-9;
+ for(const x of wave)peak=Math.max(peak,Math.abs(x));
+ for(let j=0;j<wave.length;j++)wave[j]*=.32/peak*Math.min(1,j/(rate*.06),(wave.length-1-j)/(rate*.12));
+ return wave;
+}
+$('hearPath').onclick=async()=>{
+ if(previewVoice){stopPathAudio();state();return}
+ if(pathData.length!==21)return;
+ stop();
+ const id=previewID;
+ try{
+   await audioInit();
+   if(id!==previewID||pathData.length!==21)return;
+   const wave=pathWave(pathData,SR),source=ctx.createBufferSource(),gain=ctx.createGain();
+   source.buffer=ctx.createBuffer(1,wave.length,SR);source.buffer.copyToChannel(wave,0);
+   source.connect(gain).connect(analyser);
+   previewVoice={gain,source};plotPath();state();
+   $('hearPath').textContent='試聴を停止';$('hearPath').setAttribute('aria-pressed','true');
+   const start=ctx.currentTime;
+   function tick(){
+     if(id!==previewID)return;
+     const x=limit((ctx.currentTime-start)/8,0,1);
+     $('scanMarker')?.setAttribute('transform','translate('+(42+x*286)+' 0)');
+     if(x<1)requestAnimationFrame(tick);
+   }
+   source.onended=()=>{
+     source.disconnect();gain.disconnect();
+     if(id===previewID){previewVoice=null;stopPathAudio();state()}
+   };
+   source.start();tick();
+ }catch{stopPathAudio();state();$('scanNote').textContent='試聴を開始できませんでした。'}
+};
+
+
 function clearTemple(){
+ stopPathAudio();cancelScan();activePosition=null;
  templeIndex=-1;templeOriginal=null;templePicker.value='';
  $('templeCard').hidden=true;
 }
@@ -2753,7 +3054,7 @@ function chooseTemple(){
  templeIndex=Number(templePicker.value);
  const r=temples[templeIndex];
  templeOriginal=templeParams(r,$('inferInputs').checked);
- current={...templeOriginal};
+ current={...templeOriginal};resetPath();
  $('templeCard').hidden=false;
  $('fieldVideo').hidden=!fieldVideos[templeIndex];
  if(fieldVideos[templeIndex])$('fieldVideo').href='https://www.youtube.com/watch?v='+fieldVideos[templeIndex];
@@ -2766,25 +3067,21 @@ $('restoreTemple').onclick=chooseTemple;
 // Average a split pair. With a symmetric casting (or an absent branch),
 // never substitute an unrelated overtone for the missing partner.
 function comparisonModes(d){
- function low(order){
-   const list=d.spectrum.filter(q=>!q.wood&&!q.air&&q.n===order).sort((a,b)=>a.freq-b.freq);
-   if(!list.length)return {};
-   const a=list[0],b=d.split&&list[1]?.freq<a.freq*1.22?list[1]:a;
-   return {f:(a.freq+b.freq)/2,time:(a.life+b.life)/2,beat:b.freq>a.freq?1/(b.freq-a.freq):null};
- }
- return {first:low(2),second:low(3),higher:[4,5,6].map(low)};
+ const [first,second,...higher]=pathBands(d);
+ return {first,second,higher};
 }
 function updateComparison(p,d){
  if(templeIndex<0)return;
  const r=temples[templeIndex],output=$('cmpValues');
  const changed=fields.some(([key])=>p[key]!==templeOriginal[key])||p.dents.length||p.wear.chips||p.wear.crush||p.wear.split||p.wear.snapped;
- $('templeName').textContent=r.name+' ・ '+(changed?'変更後':$('inferInputs').checked?'推定あり':'共通値');
+ $('templeName').textContent=r.name+' ・ '+(changed?(activePosition&&fields.every(([k])=>p[k]===activePosition[k])?'出発点':'変更後'):$('inferInputs').checked?'推定あり':'共通値');
  $('openStudy').disabled=!d;
  if(!d){
    output.innerHTML='<tr><td colspan="4">計算中…</td></tr>';
    $('cmpStatus').textContent='';
    return;
  }
+ updatePathReadout(p,d,changed);
  const {first,second,higher}=comparisonModes(d);
  function row(name,ref,value,digits=1){
    const fmt=x=>Number.isFinite(x)?x.toFixed(digits):'—';
@@ -2798,18 +3095,9 @@ function updateComparison(p,d){
  $('cmpStatus').textContent=($('inferInputs').checked?'録音の分析値を使って未測定の物性・形状を推定。':'未測定の物性・形状には共通の仮定を使用。')+'減衰は60 dB下がる時間です。'+(r.beat?'':'「—」は記載なし、または算出不可。');
 }
 function extractTones(d){
- // Use the same modal assignment as the table. Sum incoherent power
- // over each doublet rather than treating a beat as two partials.
- const tones=[];
- for(let n=2;n<=6;n++){
-   const list=d.spectrum.filter(q=>!q.wood&&!q.air&&q.n===n).sort((a,b)=>a.freq-b.freq);
-   if(!list.length)continue;
-   const a=list[0],b=d.split&&list[1]?.freq<a.freq*1.22?list[1]:null;
-   const amp=m=>m?m.amplitude*Math.exp(-.8*Math.log(1000)/m.life):0;
-   tones.push({freq:b?(a.freq+b.freq)/2:a.freq,amp:Math.hypot(amp(a),amp(b))});
- }
+ const tones=pathBands(d).filter(m=>m.f&&m.amp>0);
  const peak=Math.max(0,...tones.map(t=>t.amp));
- return peak?tones.map(t=>({freq:t.freq,amp:t.amp/peak})):[];
+ return peak?tones.map(t=>({freq:t.f,amp:t.amp/peak})):[];
 }
 let compareSets=[],comparisonVoice=null,cmpEpoch=0;
 function endComparison(){
@@ -2876,7 +3164,7 @@ $('openStudy').onclick=()=>{
  $('logStudy').hidden=i!==1;
  $('chionStudy').hidden=i!==0;
  const tonnes=(latest.result.before.bellMass/1000).toFixed(1);
- $('massNote').textContent=i<2?'現在の計算質量は約'+tonnes+' t。'+r.name+'の公表値は約'+[70,26.3][i]+' tです。'+(i===0?'断面の推定には大きな不確かさがあります。':''):'';
+ $('massNote').textContent=i<2?'現在の計算質量は約'+tonnes+' t。'+r.name+'の公表値は約'+[70,26.3][i]+' tです。'+(i===0?'石野亨氏の解説では3口の重量は約25〜36 tです。どちらを採るかは未確定です。':''):'';
  $('massNote').hidden=i>1;
  // Okuma 1998 appendix. Frequency ratios omitted from the inversion.
  const survey=[[2.63,3.94,4.10,5.50],[2.76,3.51,3.99,4.78],[2.69,3.09,3.71,4.66]][i];
@@ -2918,14 +3206,64 @@ function valueText(k,v,unit){
  if(k==='belly')return thicknessAt(current,bellyPosition(current)).toFixed(1)+' mm ('+(v>0?'+':'')+v+'%)';
  if(k==='lipScale')return (lipHeight(current)*1000).toFixed(1)+' mm ('+v+'%)';
  if(k==='uneven')return v.toFixed(2)+'%';
- const t=ids.includes(k)?(v/10).toFixed(1):k==='length'?(v/100).toFixed(2):v;
+ const t=ids.includes(k)?(v/10).toFixed(1):k==='length'?(v/100).toFixed(3):v;
  return t+(['°','%'].includes(unit)?'':' ')+unit;
 }
 // Compare the emitted PCM, including contact, propagation and reflections,
 // with a local single strike. No reference tone is used to locate a peak.
-function recordedPeaks(samples,rate){
+// Follow narrow frequency bands found independently in each recording.
+// A common 1.28 s Hann window is applied to all time slices. A fixed
+// frequency bin would turn beating and small shifts into false decay.
+function attackTime(pcm,rate){
+ let peak=0;
+ for(let j=0;j<Math.min(pcm.length,2*rate);j++)peak=Math.max(peak,Math.abs(pcm[j]));
+ if(peak<1e-7)return 0;
+ const i=pcm.findIndex(x=>Math.abs(x)>.06*peak);
+ return Math.max(0,i-Math.round(rate*.002));
+}
+function trackTones(samples,rate){
+ const at=attackTime(samples,rate);
+ const frames=[.8,2.5,5,10].map(t=>{
+   if((t+.64)*rate+at>samples.length)return null;
+   return recordedPeaks(samples.subarray(at),rate,t);
+ });
+ const tones=(frames[0]?.out||[]).map(p=>{
+   const level=frames.map(frame=>{
+     if(!frame)return null;
+     const u=frame.scale,r=Math.max(1.5,.008*p.freq);
+     let power=0;
+     for(let i=Math.ceil((p.freq-r)*u);i<=(p.freq+r)*u;i++)power+=frame.bin(i);
+     return 10*Math.log10(power+1e-30);
+   });
+   return {freq:p.freq,level:level.map(v=>v==null?null:v-level[0])};
+ });
+ return {at,tones,peaks:tones.map(p=>p.freq.toFixed(1)).join(' / ')||'—'};
+}
+function drawTakes(){
+ const samples=[localStrike,modelStrike];
+ $('sampleAnalysis').hidden=!samples.every(Boolean);
+ if($('sampleAnalysis').hidden)return;
+ let svg='',html='';
+ const fmt=x=>x==null?'—':x< -90?'＜−90':(x>0?'+':'')+x.toFixed(1);
+ samples.forEach(({at,rate,pcm,tones},index)=>{
+   const color=['#eac17e','#8bddd4'][index],name=index?'計算':'録音',y=index*79+46;
+   let line='';
+   for(let j=0;j<400;j++){
+     const i=at+Math.floor(j*.12*rate/400),end=at+Math.floor((j+1)*.12*rate/400);
+     let lo=1,hi=-1;
+     for(let k=i;k<end;k++){const x=pcm[k]||0;lo=Math.min(lo,x);hi=Math.max(hi,x)}
+     line+='M'+j+' '+(y-82*hi).toFixed(2)+'V'+(y-82*lo).toFixed(2);
+   }
+   svg+='<text x="0" y="'+(y-33)+'" font-size="12" fill="'+color+'">'+name+'　0〜120 ms</text><path stroke="#3b4649" d="M0 '+y+'h400"/><path stroke="'+color+'" stroke-width="1.2" d="'+line+'"/>';
+   html+='<tr><th colspan="4" style="color:'+color+'">'+name+'</th></tr>';
+   html+=tones.map(p=>'<tr><th>'+p.freq.toFixed(1)+' Hz</th>'+p.level.slice(1).map(v=>'<td>'+fmt(v)+'</td>').join('')+'</tr>').join('');
+ });
+ $('sampleGraph').innerHTML=svg;$('trackTable').innerHTML=html;
+}
+
+function recordedPeaks(samples,rate,time=.8){
  const size=Math.min(samples.length,Math.round(rate*1.28));
- const start=Math.max(0,Math.min(samples.length-size,Math.round(.8*rate-size/2)));
+ const start=Math.max(0,Math.min(samples.length-size,Math.round(time*rate-size/2)));
  const N=2**Math.ceil(Math.log2(size*2)),a=new Float64Array(N),b=new Float64Array(N);
  for(let j=0;j<size;j++)a[j]=samples[j+start]*(.5-.5*Math.cos(TAU*j/(size-1)));
  for(let j=1,k=0;j<N;j++){
@@ -2957,22 +3295,22 @@ function recordedPeaks(samples,rate){
    if(out.length===5||p.level<peaks[0].level-30)break;
    if(out.every(q=>Math.abs(q.freq-p.freq)>Math.max(3,p.freq*.018)))out.push(p);
  }
- return out.map(p=>p.freq.toFixed(1)).join(' / ')||'—';
+ return {out,scale:N/rate,bin:i=>a[i]*a[i]+b[i]*b[i]};
 }
 let localStrike=null,sampleTemple=-1,sampleJob=null,jobSerial=0,localSerial=0,modelStrike=null;
 function cancelPreview(){
  ++jobSerial;++localSerial;sampleJob?.close();sampleJob=null;modelStrike=null;
 }
 function shortTake(pcm,rate){
- const v=pcm.slice(0,4*rate);
+ const v=pcm.slice(0,12*rate);
  let peak=0;
  for(const x of v)peak=Math.max(peak,Math.abs(x));
  if(!(peak>1e-7))return null;
- for(let i=0;i<v.length;i++)v[i]*=.36/peak*Math.min(1,i/(rate*.002),(v.length-1-i)/(rate*.08));
- return {pcm:v,rate,peaks:recordedPeaks(v,rate)};
+ for(let i=0;i<v.length;i++)v[i]*=.36/peak;
+ return {pcm:v,rate,...trackTones(v,rate)};
 }
 function resetSample(i){
- cancelPreview();
+ cancelPreview();drawTakes();
  if(i!==sampleTemple){localStrike=null;sampleTemple=i;$('fieldFile').value=''}
  $('recordStatus').textContent=localStrike?'録音のピーク（Hz）　'+localStrike.peaks:'';
  $('renderStatus').textContent='';
@@ -2982,17 +3320,21 @@ function resetSample(i){
 function computePreview(){
  const rev=++jobSerial;
  sampleJob?.close();
- $('renderStatus').textContent='現在の設定で最初の4秒を計算中…';
+ $('renderStatus').textContent='現在の設定で最初の12秒を計算中…';
  const fail=()=>{
    if(rev!==jobSerial)return;
    $('renderStatus').textContent='比較用の音を生成できませんでした。';
    sampleJob?.close();sampleJob=null;
  };
+ const mono=new Float32Array(12*SR);
  sampleJob=chunkPlayer(current,false,block=>{
    if(rev!==jobSerial)return;
+   for(let i=0;i<block.left.length;i++)mono[block.base+i]=.5*(block.left[i]+block.right[i]);
+   const end=block.base+block.left.length;
+   if(end<mono.length&&!block.last)return;
    sampleJob.close();sampleJob=null;
-   const mono=block.left.map((x,j)=>.5*(x+block.right[j]));
-   modelStrike=shortTake(mono,SR);
+   modelStrike=shortTake(mono.subarray(0,end),SR);
+   drawTakes();
    $('listenModel').disabled=!modelStrike;
    $('renderStatus').textContent=modelStrike?'計算のピーク（Hz）　'+modelStrike.peaks:'この設定では発音しません。';
  },fail);
@@ -3008,13 +3350,14 @@ $('fieldFile').onchange=async()=>{
    const audio=await ctx.decodeAudioData(await file.arrayBuffer());
    if(rev!==localSerial)return;
    if(audio.duration<1.5)throw Error('1.5秒以上の音声を選んでください。');
-   const pcm=new Float32Array(Math.min(audio.length,Math.round(4*audio.sampleRate)));
+   const pcm=new Float32Array(Math.min(audio.length,Math.round(12*audio.sampleRate)));
    for(let ch=0;ch<audio.numberOfChannels;ch++){
      const v=audio.getChannelData(ch);
      for(let j=0;j<pcm.length;j++)pcm[j]+=v[j]/audio.numberOfChannels;
    }
    localStrike=shortTake(pcm,audio.sampleRate);
-   if(!localStrike)throw Error('先頭4秒から音が見つかりません。');
+   if(!localStrike)throw Error('先頭12秒から音が見つかりません。');
+   if(localStrike.at+1.44*audio.sampleRate>pcm.length){localStrike=null;throw Error('打撃から1.5秒以上ある録音を選んでください。')}
    resetSample(sampleTemple);
  }catch(e){
    if(rev===localSerial){
@@ -3034,7 +3377,9 @@ async function playTake(id,take){
    if(rev!==cmpEpoch||!$('study').open)return;
    const source=ctx.createBufferSource(),level=ctx.createGain();
    source.buffer=ctx.createBuffer(1,take.pcm.length,take.rate);
-   source.buffer.copyToChannel(take.pcm,0);source.connect(level).connect(analyser);
+   const {pcm,rate}=take;
+   const faded=pcm.map((x,i)=>x*Math.min(1,i/(rate*.002),(pcm.length-1-i)/(rate*.08)));
+   source.buffer.copyToChannel(faded,0);source.connect(level).connect(analyser);
    comparisonVoice={source,level};button.setAttribute('aria-pressed','true');
    source.onended=()=>{
      source.disconnect();level.disconnect();
@@ -3101,7 +3446,7 @@ function fillControls(){
 function highlights(p,b){
  const rim=p.wall,inner=Math.max(0,p.diameter-rim*.2).toFixed(1);
  const w=Math.min(rim,p.diameter*5)*.265,L=112-w;
- $('rimVal').innerHTML=`厚さ <b>${rim} mm</b> ・ 高さ <b>${(1000*lipHeight(p)).toFixed(1)} mm</b>`;
+ $('rimVal').innerHTML=`厚さ <b>${+rim.toFixed(2)} mm</b> ・ 高さ <b>${(1000*lipHeight(p)).toFixed(1)} mm</b>`;
  $('innerVal').innerHTML=`内径 <b>${inner} cm</b>`;
  $('edgeView').innerHTML=`<defs><pattern id="etch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(35)"><path d="M0 0v5" stroke="#ffe4a9" opacity=".45"/></pattern></defs>
  <path d="M90 5 Q91 25 112 39V64H${L}V42Q${L} 33 ${90-w*.34} 5Z" fill="${b.m.color[2]}" stroke="#e9c38a" stroke-width="1.6"/>
@@ -3113,7 +3458,7 @@ function highlights(p,b){
  $('logView').innerHTML=`<path d="M${x} ${y}V${y+Ls}a${Ls} ${Ls} 0 0 0 ${dx} ${dy-Ls}" fill="none" stroke="#9cbdc9" stroke-dasharray="4 4"/>
  <path d="M${x} ${y}l${dx} ${dy}M${x+54} ${y}l${dx} ${dy}" stroke="#deb678" stroke-width="2"/>
  <path d="M${x-7} 15h68" stroke="#94a8ab" stroke-width="3"/><rect x="${x+dx-15}" y="${dy+y-h}" width="86" height="${2*h}" rx="3" fill="${blendColor([['#e9bb7e',1400-p.woodDensity],['#905527',p.woodDensity]])}"/>
- <g fill="#f1d5a7" font-size="14"><text x="14" y="38">${p.angle}°</text><text x="14" y="63">${(p.length/100).toFixed(2)} m</text><text x="14" y="88">${+b.wood.mass.toFixed(2)} kg</text></g>`;
+ <g fill="#f1d5a7" font-size="14"><text x="14" y="38">${+p.angle.toFixed(2)}°</text><text x="14" y="63">${(p.length/100).toFixed(2)} m</text><text x="14" y="88">${+b.wood.mass.toFixed(2)} kg</text></g>`;
  const row=(a,v)=>`<div><span>${a}</span><b>${v}</b></div>`;
  $('hitInfo').innerHTML=row('下端からの高さ',(p.height*p.hit/100).toFixed(1)+' cm')+row('撞木の直径',(200*b.wood.radius).toFixed(1)+' cm')+row('現在の長さ',(100*b.wood.span).toFixed(1)+' cm')+row('現在の質量',b.wood.mass.toFixed(2)+' kg')+row('衝突まで',b.v?b.flight.toFixed(2)+' 秒':'接触なし')+row('鐘の推定質量',Math.round(b.bellMass).toLocaleString('ja-JP')+' kg');
 
@@ -3597,7 +3942,7 @@ function update(key){
  $('metalTag').textContent=selected.metal==='custom'?'自由配合':'';
  for(const [k,name,lo,hi,step,unit] of fields){
    const el=$(k); el.value=current[k];track(el);
-   const val=valueText(k,current[k],unit);
+   const val=valueText(k,+current[k].toFixed(3),unit);
    $(k+'Val').textContent=val;el.setAttribute('aria-valuetext',val);
  }
  const b=basics(current);
@@ -3625,6 +3970,7 @@ function engineWorker(){
  const impl=`
  let stream;
  self.onmessage=({data})=>{
+   if(data.scan){postMessage(measureCast(data.scan));return}
    if(data.inspect){postMessage(inspect(data.inspect));return}
    if(data.export){
      const buffer=waveFile(data.export,progress=>postMessage({progress}),data.bellOnly);
@@ -3769,7 +4115,7 @@ function state(){
  $('strike').disabled=pending||!!swing;$('strike').querySelector('span').textContent=pending?'音を計算中…':swing?'撞木を振っています…':current.wear.snapped?'交換して撞く':'鐘を撞く';
  $('strike').toggleAttribute('data-exchange',!!current.wear.snapped);
  $('scene').setAttribute('aria-label',current.wear.snapped?'撞木を交換して撞く':'鐘を撞く');
- $('stop').disabled=!pending&&!swing&&!voices.length;
+ $('stop').disabled=!pending&&!swing&&!voices.length&&!previewVoice;
  $('scene').toggleAttribute('data-busy',!!swing||pending);
 }
 function silence(v,fade=.08){
@@ -3783,6 +4129,7 @@ function silence(v,fade=.08){
  },fade*1000+80);
 }
 function stop(){
+ stopPathAudio();
  ++epoch;pending=false;swing=null;released=null;motions=[];
  voices.splice(0).forEach(v=>silence(v));state();message('');drawBell(current);startFrame()
 }
@@ -3804,7 +4151,7 @@ function addChunk(v,r){
 let motions=[];
 async function play(){
  if(pending||swing)return;
-
+ stopPathAudio();
  if(!descent(current).v){message('振り幅が足りず、鐘に届きません',2400);return}
  const id=++epoch;pending=true;state();message('');
  const p=forStrike({...current}),key=JSON.stringify({...p,distance:0,wear:undefined,dents:undefined,rubble:undefined});cancelAnimationFrame(refresh);
@@ -3853,7 +4200,7 @@ async function play(){
 const scope=$('scope'),pen=scope.getContext('2d'),wave=new Float32Array(2048);
 let env=0,impactTime=-Infinity;
 function plot(){
- let w=scope.width,h=scope.height,active=voices.length&&analyser&&+volume.value>0;
+ let w=scope.width,h=scope.height,active=(voices.length||previewVoice)&&analyser&&+volume.value>0;
  if(active)analyser.getFloatTimeDomainData(wave);else wave.fill(0);
  let peak=0;for(let q of wave)peak=Math.max(peak,Math.abs(q));env=Math.max(peak,.93*env);
  pen.clearRect(0,0,w,h);let line=pen.createLinearGradient(0,0,w,0);
@@ -4011,7 +4358,7 @@ async function saveWav(bellOnly){
    const wav=await exportAudio(p,percent=>{txt.textContent=percent+'%'},bellOnly);
    const file=new Blob([wav],{type:'audio/wav'});
    const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;
-   a.download=`bonsho-${materialName(p)}-${shapeName(p)}-${p.diameter}cm-${p.angle}deg-${p.hit}pct-${p.distance}m-${bellOnly?"bell":"full"}.wav`;
+   a.download=`bonsho-${materialName(p)}-${shapeName(p)}-${+p.diameter.toFixed(2)}cm-${+p.angle.toFixed(2)}deg-${+p.hit.toFixed(2)}pct-${+p.distance.toFixed(2)}m-${bellOnly?"bell":"full"}.wav`;
    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  }catch(e){message('WAVを保存できませんでした。',4200);console.error(e)}
  finally{txt.textContent='WAV保存';btn.disabled=false}
