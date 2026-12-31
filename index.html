@@ -226,6 +226,12 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  .experiments button{font-size:12px}
  #wear:not([hidden])+#warning{top:54px}
 }
+.examples{padding-bottom:14px}.examples .experiments{margin-top:0}
+.physics{border-top:1px solid var(--line)}
+#numbers{min-height:398px}
+#peaks{min-height:23px}
+#numbers[aria-busy=true],#numbers[aria-busy=true]~#caution{visibility:hidden}
+#damageInfo svg{width:100%;margin-top:5px}
 </style></head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -304,6 +310,11 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  <div class="insight" id="hitInfo"></div>
 </div>
 </div>
+<div class="examples"> <div class="experiments"><span>条件を試す</span>
+  <button id="uniform">均一な和鐘</button><button id="soft">薄いスズ</button><button id="brittle">薄い鋳鉄</button>
+ </div>
+ <p class="note">スズで座屈、鋳鉄で破断を試せます。選択すると鐘と撞木の設定が切り替わります。</p>
+</div>
 <section class="group physics" aria-label="計算結果">
  <div class="groupHead"><h2>次の一打</h2><span id="calcState">解析中…</span></div>
  <div id="damageInfo" hidden></div>
@@ -313,10 +324,6 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  <dl id="numbers"></dl>
  <p id="caution" class="note"></p>
  <p class="note">円周方向の厚みの差や打つ位置で、強く鳴る部分音が変わります。矢印は打撃前から打撃後への変化です。グラフは打撃後の推定値です。最も強い成分が 0 dB で、紫は空気が主に振動する成分です。</p>
- <div class="experiments"><span>条件を試す</span>
-  <button id="uniform">均一な和鐘</button><button id="soft">薄いスズ</button><button id="brittle">薄い鋳鉄</button>
- </div>
- <p class="note">「薄いスズ」は座屈、「薄い鋳鉄」は破断を試せる設定です。鐘を撞くと変形が残ります。</p>
 </section>
 </section>
 </main>
@@ -329,7 +336,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <p>鐘の縦断面を二次の有限要素に分け、円周方向に0〜10次の波を仮定して、各次数で最大10個の固有振動を求めます。「楕円振動」は口が楕円に変わる最初の2次モードの周波数です。対に分かれたときは剛性と質量の比が大きい側を表示します。別の成分が最も強く聞こえる場合もあります。</p>
 <p>「厚みのむら」は円周に沿った厚さの平均厚さに対する最大偏差です。固定したむらの分布を拡大・縮小し、直交する2方向の振動に対する曲げ剛性と質量の差を近似します。周波数が近く、両方が十分に鳴ると、うなりが生じます。</p>
 <h3>材質と打撃</h3>
-<p>配合は質量比です。配合を変えるとヤング率と降伏強さを推定し直します。材質や木の数値は代表値をもとにした仮定です。鋳造、熱処理、木の含水率は個別に扱っていません。実在しない組み合わせも選べます。</p>
+<p>配合は質量比です。配合を変えるとヤング率、降伏強さ、破壊靱性を推定し直します。材質や木の数値は代表値をもとにした仮定です。鋳造、熱処理、木の含水率は個別に扱っていません。実在しない組み合わせも選べます。</p>
 <p>金色の点を上下にドラッグして打点を指定できます。撞木の長さと重さ、木の密度から丸太の直径を求めます。静止時の隙間は3.5 cmです。吊り紐の長さと角度から衝突速度を求め、撞木の縦振動と鐘の各モードが打点に及ぼす動きを計算します。打撃は指定した高さに水平方向の力が加わると仮定します。図の木口全体の衝突判定は行いません。</p>
 <h3>変形と破断</h3>
 <p>接触面の圧力と曲げ荷重に応じて、木のつぶれや鐘の永久変形を求めます。座屈は打点近くを浅いアーチとみなして、押し込むと荷重が下がり始める点から推定します。亀裂は応力拡大係数と破壊靱性、または引き伸ばされた割合で判定し、変形に使えるエネルギーから進展量を求めます。亀裂が局所的な破片を囲む長さに達すると、その部分が脱落します。</p>
@@ -2205,16 +2212,16 @@ function showResult(p,d){
  if(!b.v)cautions.push('振り幅が小さく、撞木が鐘に届きません。');
  if(closed)cautions.push('厚さが半径を超える部分は、ほぼ中実として計算します。');
  if(p.distance<=Math.max(p.diameter,p.middle,p.upper)/200)cautions.push('聴く位置が鐘の投影内にあります。近距離の音は概算です。');
- if(p.si+p.carbon>50)cautions.push('非金属成分が多いため、均質な材料を仮定した参考値です。');
+ if(p.si+p.carbon>100)cautions.push('炭素・ケイ素が多い配合です。均質な材料を仮定した参考値です。');
  if(b.wood.radius*2>b.wood.span)cautions.push('木の直径が長さを超えています。細長い棒としての計算は参考値です。');
  if(outOfRange)cautions.push('大きな変形やむらがある場合、局所的な座屈や破断の計算は参考値です。');
  if(d.exceeded)cautions.push('接触計算の上限に達したため、途中までの値を使用しています。');
  if(d.time>=300)cautions.push('非常に長い余韻は再生・保存ともに5分で終了します。');
  if(p.wall<.07*p.height)cautions.push('極薄のため、分割の細かさによって低次の周波数に誤差が出ます。');
- $('caution').textContent=cautions.join(' ');
+ $('numbers').setAttribute('aria-busy','false');$('caution').textContent=cautions.join(' ');
  spectrumAtEar(p,b,d);
  const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
- const change=(a,v,unit)=>a===undefined||v===undefined?'—':(Math.abs(a-v)>.005?a.toFixed(2)+' → ':'')+v.toFixed(2)+unit;
+ const change=(a,v,unit)=>a===undefined||v===undefined?'—':(a.toFixed(2)!==v.toFixed(2)?a.toFixed(2)+' → ':'')+v.toFixed(2)+unit;
  const event=d.through?'欠損部':!b.v?'接触なし':!d.changed?'変化なし':d.mark.broken?'破断・欠損':d.added>0?'亀裂進展':d.mark.buckled?'座屈':'塑性変形';
  $('numbers').innerHTML=row('打撃による変化',event)+row('楕円振動',change(b.f,d.f,' Hz'))+row('楕円振動の周波数差',d.f?d.split.toFixed(3)+' Hz':'—')+row('楕円振動の60 dB減衰',d.decay?fmt(d.decay)+' 秒':'—')+
    row('最大接触力',(d.force/1000).toFixed(2)+' kN')+row('接触時間',(d.seconds*1000).toFixed(2)+' ms')+
@@ -2232,7 +2239,7 @@ function schedulePreview(){
  const key=keyOf(current),rev=++version;
  if(latest?.key===key){showResult(current,latest.result);return}
  $('freq').textContent='…';$('calcState').textContent='解析中…';$('warning').textContent='';
- $('peaks').textContent='';$('numbers').replaceChildren();$('partials').replaceChildren();$('caution').textContent='';
+ $('peaks').textContent='';$('numbers').setAttribute('aria-busy','true');$('partials').replaceChildren();
  analysisTimer=setTimeout(()=>{
    const p=current;
    if(waiting){inspector?.terminate();inspector=null}
