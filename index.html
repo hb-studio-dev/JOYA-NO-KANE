@@ -270,6 +270,15 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 .cmpTools button,.ab button{font-size:13px;color:var(--gold);background:#e9c38a0a;border:1px solid #e9c38a77;min-height:36px;padding:3px 10px;border-radius:7px}
 .cmpTools button:hover,.ab button:hover,.ab button[aria-pressed=true]{background:#e9c38a21}
 #study{padding:clamp(14px,4vw,25px);max-width:min(505px,94vw)}
+.infer{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;margin:9px 0 7px}
+.infer input{accent-color:var(--gold);width:16px;height:16px;margin:0}
+#woods{grid-template-columns:repeat(4,minmax(0,1fr))}
+#fieldFile{display:block;width:100%;min-width:0;margin:9px 0 12px;font:13px sans-serif;color:var(--sub)}
+#fieldFile::file-selector-button,#forgetFile{font-size:13px;border:1px solid #e9c38a77;background:none;padding:6px 9px;cursor:pointer;color:var(--gold);border-radius:7px;margin-right:8px}
+#forgetFile{margin:0 0 12px}
+#renderStatus{color:#91d4d0}
+#recordStatus,#massNote{color:var(--gold)}
+#study details+details{margin-top:0;border-top:0}
 #studyTitle{font-size:18px;color:var(--bright)}
 #study h3{margin:14px 0 8px;font-size:15px}
 #study p{margin:6px 0;font-size:13px;line-height:1.75}
@@ -336,6 +345,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 </div>
 <section id="templeCard" hidden aria-label="実測値と計算値の比較">
  <div class="cmpTop"><strong id="templeName"></strong><button id="restoreTemple">設定を戻す</button></div>
+ <label class="infer"><input type="checkbox" id="inferInputs" checked>録音分析から未測定値を推定</label>
  <table class="cmp" aria-label="鐘の測定と現在の設定の比較">
   <thead><tr><th scope="col">比較項目</th><th scope="col">実測</th><th scope="col">計算</th><th scope="col">差</th></tr></thead>
   <tbody id="cmpValues" aria-live="polite"></tbody>
@@ -369,12 +379,12 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  <div id="mixBar" aria-hidden="true"></div><div id="recipeParams"></div>
  <p class="note">質量の割合です。動かした成分を優先し、残りを自動調整します。</p>
  <div id="metalParams"></div>
- <p class="note" id="mixInfo"></p><p class="note">配合を変えると物性値を推定し直します。降伏強さが小さいほど凹みやすく、破壊靱性が小さいほど亀裂が進みやすくなります。</p>
+ <p class="note" id="mixInfo"></p><p class="note">配合を変えると物性値を推定し直します。内部損失係数が大きいほど振動は早く弱まります。降伏強さが小さいほど凹みやすく、破壊靱性が小さいほど亀裂が進みやすくなります。</p>
 </div>
 <div id="striker" class="pane" hidden>
  <div class="caption">撞木の設定 <small>しゅもく</small></div>
  <svg class="aux" id="logView" viewBox="0 0 320 128" aria-label="振り上げ角度と衝突までの軌道"></svg>
- <div id="logParams"></div>
+ <div id="logParams"></div><p class="note">金具は木部の太さを変えず、撞木全体に重さが分散すると仮定します。</p>
  <div class="caption woodHead">木の種類<span class="tag" id="woodTag"></span></div>
  <div class="options" role="group" aria-label="木の種類" id="woods"></div><div id="woodParams"></div>
  <div class="insight" id="hitInfo"></div>
@@ -416,16 +426,31 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
  </div>
  <p class="note" id="abNote">どちらも部分音の高さと強さで作った2秒間の比較音です。音量をそろえ、打撃音と境内の反響を省いています。Aは録音ではありません。</p>
  <div id="partialBars"></div>
- <p class="note">左は栗原（1981）の第1〜5部分音です。右は計算上、0.8秒後に強い成分から25 dB以内にある低い順の最大5組です。近接する同種の振動はまとめています。棒の長さは各列の最大を基準にした相対音圧です。</p>
+ <p class="note">左は栗原（1981）の第1〜5部分音です。右は計算した円周方向の2〜6次の最低振動です。うなりを作る対は1組にまとめています。棒の長さは各列の最大を基準にした相対音圧です。</p>
+ <details id="otherStudy">
+  <summary>別の調査と照合する</summary>
+  <p class="note">大熊（1998）の基音と周波数比から換算した値と、現在の計算を比較します。第2〜5部分音のこの調査の比率は推定に使っていません。単位はHzです。</p>
+  <table class="cmp"><thead><tr><th>成分</th><th>別調査</th><th>計算</th><th>差</th></tr></thead><tbody id="crossValues"></tbody></table>
+ </details>
+ <details id="sampleStudy">
+  <summary>手元の録音と聴き比べる</summary>
+  <p class="note">冒頭から一打が入った録音を選んでください。音声の処理は端末内で完結します。1.5秒以上、32 MBまで。</p>
+  <input type="file" accept="audio/*" id="fieldFile" aria-label="録音を選択">
+  <div class="ab"><button id="listenFile" aria-pressed="false" disabled>録音</button><button id="listenModel" aria-pressed="false" disabled>現在の一打</button></div>
+  <p id="recordStatus" aria-live="polite"></p><p id="renderStatus" aria-live="polite"></p>
+  <p class="note">先頭の最大4秒をモノラルにし、最大音量をそろえて再生します。ピークは冒頭から0.8秒付近の20〜2,000 Hzを解析し、強い順に最大5つ表示します。周囲の音や反響も含みます。設定値は変わりません。</p>
+  <button id="forgetFile">録音をクリア</button>
+ </details>
  <h3>プリセットに使った寸法</h3>
- <p id="measuredInputs"></p>
+ <p id="measuredInputs"></p><p id="massNote"></p>
  <p class="note" id="assumptions"></p>
  <details>
   <summary>計算と検証の方法</summary>
-  <p>大熊（1997）の基音、60 dB減衰時間、うなりの周期を比較の基準としています。第2部分音は栗原（1981）の値です。調査の違いで同じ鐘の数値にも差があります。表の差は（計算値 − 実測値）÷ 実測値です。</p>
-  <p>基音と第2部分音は、円周方向の2次と3次の最低振動をそれぞれ対応させた近似です。対になる周波数と減衰時間は平均し、周波数差の逆数をうなりの周期としています。論文の帯域別減衰と個々の振動の減衰は測り方が異なります。部分音の順序が入れ替わることもあります。</p>
-  <p>知恩院・東大寺・方広寺を除く10口で、縁の厚さと口径の比から、簡略化した断面による周波数のずれを推定しました。青銅の損失と基音の相対音圧は10口の差の中央値で補正しています。形や厚さが調整範囲から外れるほど補正を弱めます。寺院名や実測周波数を打撃時の計算に渡すことはありません。</p>
-  <p>補正に使わなかった3口の初期設定では、平均絶対誤差率は基音が23.5%から13.6%、減衰時間が89.1%から23.1%に下がりました。第2部分音では18.8%から20.9%に上がりました。従来の断面・振動計算に同じ口径・高さ・縁厚などを入れた場合との比較です。</p>
+  <p>比較の基準は大熊（1997）の基音・60 dB減衰時間・うなりの周期と、栗原（1981）の第2〜5部分音です。測定ごとに値が違うため、上の音色比較では周波数と強さを同時に得られる栗原の値にそろえています。</p>
+  <p>計算では円周方向の2〜6次の最低振動を第1〜5部分音に対応させています。対に分かれたときは周波数と減衰時間を平均し、周波数差の逆数をうなりの周期とします。部分音の順序や強さが変わり、対応がずれる場合があります。表の差は実測値に対する相対誤差です。</p>
+  <p>簡略化した断面による系統的なずれを、知恩院・東大寺・方広寺を除く10口の縁厚と口径の比から推定しました。13口の0.8秒後の相対音圧から、口径に応じた放射音の補正を求めました。どの鐘でも共通の式を使い、極端な形状では周波数と音圧の補正を弱めます。</p>
+  <p>「録音分析から未測定値を推定」をオンにすると、各鐘の5つの周波数から最小二乗法で推定した断面形状とヤング率を使います。東大寺では公表質量も考慮しました。さらに、厚みのむらをうなりから、内部損失を放射と支持部の損失を考慮して減衰時間から推定しました。推定は一意には決まりません。</p>
+  <p>オンのときの差は当てはめの誤差です。オフにすると個別推定を外し、共通補正と各鐘の既知の寸法で計算します。どちらも寺院名や目標周波数を打撃時の計算に渡しません。手動で同じ物理量を設定すれば同じ計算になります。</p>
   <p>画面の「楕円振動」は打撃前の対の片側、比較表の「基音」は打撃後の対の中心です。厚みのむらが大きい場合や損傷が進むと差が広がります。</p>
   <p>選択した鐘と同じ個体でも、吊り方や撞木、気象条件、録音位置によって結果が変わります。現地の建物や収録機器は再現していません。試聴は1回の測定時点の音色を比べるための近似です。</p>
  </details>
@@ -434,6 +459,9 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
   <a href="https://www.jstage.jst.go.jp/article/jasj/53/3/53_KJ00003053938/_pdf#page=6" target="_blank" rel="noopener noreferrer">大熊恒靖（1997）基音・減衰・うなり　付表 ↗</a>
   <a href="https://www.jstage.jst.go.jp/article/jasj/37/12/37_KJ00001455136/_pdf#page=2" target="_blank" rel="noopener noreferrer">栗原正次（1981）口径・厚さ・部分音の周波数　表1 ↗</a>
   <a href="https://www.jstage.jst.go.jp/article/jasj/37/12/37_KJ00001455137/_pdf#page=2" target="_blank" rel="noopener noreferrer">栗原正次（1981）鐘身高・撞座高・部分音の強さ　表1 ↗</a>
+  <a href="https://www.jstage.jst.go.jp/article/jasj/54/2/54_KJ00001451001/_pdf#page=7" target="_blank" rel="noopener noreferrer">大熊恒靖（1998）部分音の周波数比　付表 ↗</a>
+  <a id="chionStudy" href="https://www.chion-in.or.jp/highlight/building/daishoro.php" target="_blank" rel="noopener noreferrer">知恩院　大鐘の寸法・重さ ↗</a>
+  <a href="https://www.eng-book.com/pdfs/cc204d064dad453cd627e8781b67f851.pdf#page=1" target="_blank" rel="noopener noreferrer">ケヤキの強度と曲げヤング係数の参考値 ↗</a>
   <a id="logStudy" href="https://www.todaiji.or.jp/information/shoro/" target="_blank" rel="noopener noreferrer">東大寺　鐘楼と撞木の寸法 ↗</a>
  </div>
 </dialog>
@@ -456,15 +484,15 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 <dialog id="about" aria-labelledby="aboutHeading">
 <div class="dialogTop"><h2 id="aboutHeading">梵鐘の音をつくる</h2><button id="close" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
 <p>「鐘を撞く」か鐘の絵を押すと、撞木が振り下ろされます。鐘や撞木の設定は次の一打から反映されます。再生中でも続けて撞けます。</p>
-<p>「実在の梵鐘」で寺院を選ぶと、次の一打と実測値を比較できます。寺院を切り替えると損傷はリセットされます。比較を終えるには選択欄で「寺院を選ぶ」に戻してください。</p>
+<p>「実在の梵鐘」で寺院を選ぶと、次の一打と実測値を比較できます。寺院や推定のオン・オフを切り替えると、編集内容と損傷はリセットされます。比較を終えるには選択欄で「寺院を選ぶ」に戻してください。</p>
 <p>「すべてランダム」で鐘の形状や配合、撞木、聴く距離をまとめて変えます。サイコロで個別に変えることもできます。「初期値に戻す」で標準の青銅の和鐘に戻ります。</p>
 <h3>形と振動</h3>
-<p>3つの幅は外径です。「断面表示」で内側の形を確認できます。「胴の厚さ」は下端から肩までの高さの4分の3の位置で、縁厚に対する割合を指定します。天井の厚さも縁の厚さから推定します。半径より厚い部分は軸付近まで金属で埋めます。装飾や吊り金具の細部は省略しています。</p>
+<p>3つの幅は外径です。「断面表示」で内側の形を確認できます。「胴の厚さ」は下端から肩までの高さの4分の3の位置で、縁厚に対する割合を指定します。「下胴の増減」はこの位置から縁の上端までの中間で最も大きくなります。「縁の高さ」は縁厚に対する比率で、最大は鐘全体の高さの14.5%です。天井の厚さも縁の厚さから推定します。半径より厚い部分は軸付近まで金属で埋めます。装飾や吊り金具の細部は省略しています。</p>
 <p>鐘の縦断面を二次の有限要素に分け、円周方向に0〜10次の波を仮定して、各次数で最大10個の固有振動を求めます。「楕円振動」は口が楕円に変わる最初の2次モードの周波数です。過去の測定と簡略化した断面のずれをもとに、低次の振動、音圧、減衰を補正しています。対に分かれたときは剛性と質量の比が大きい側を表示します。別の成分が最も強く聞こえる場合もあります。</p>
 <p>「厚みのむら」は円周に沿った厚さの平均厚さに対する最大偏差です。固定したむらの分布を拡大・縮小し、直交する2方向の振動に対する曲げ剛性と質量の差を近似します。周波数が近く、両方が十分に鳴ると、うなりが生じます。</p>
 <h3>材質と打撃</h3>
-<p>配合は質量比です。配合を変えるとヤング率、降伏強さ、破壊靱性を推定し直します。材質や木の数値は代表値をもとにした仮定です。鋳造、熱処理、木の含水率は個別に扱っていません。実在しない組み合わせも選べます。</p>
-<p>金色の点を上下にドラッグして打点を指定できます。撞木の長さと重さ、木の密度から丸太の直径を求めます。静止時の隙間は3.5 cmです。吊り紐の長さと角度から衝突速度を求め、撞木の縦振動と鐘の各モードが打点に及ぼす動きを計算します。鐘の振動には水平方向の力を使い、撞木の曲げには壁の傾きと木口の中心からのずれを考慮します。打点が欠けた場合は円形の木口を高さ方向に分割し、残った面積と縁の位置から力を求めます。穴より細い木口は縁をかすめる近似です。</p>
+<p>配合は質量比です。配合を変えるとヤング率、内部損失係数、降伏強さ、破壊靱性を推定し直します。内部損失係数は振動エネルギーが金属内部で失われる度合いで、100 ppmは0.0001です。材質や木の数値は代表値をもとにした仮定です。鋳造、熱処理、木の含水率は個別に扱っていません。実在しない組み合わせも選べます。</p>
+<p>金色の点を上下にドラッグして打点を指定できます。木部の長さと重さ、密度から直径を求めます。金具の質量は慣性に加えます。木口と鐘の曲率、衝突時のエネルギーと両方の材質から接触面の広さを推定し、面内の圧力分布で各振動の励起を計算します。静止時の隙間は3.5 cmです。吊り紐の長さと角度から衝突速度を求め、撞木の縦振動と鐘の各モードが打点に及ぼす動きを計算します。鐘の振動には水平方向の力を使い、撞木の曲げには壁の傾きと木口の中心からのずれを考慮します。打点が欠けた場合は円形の木口を高さ方向に分割し、残った面積と縁の位置から力を求めます。穴より細い木口は縁をかすめる近似です。</p>
 <h3>変形と破断</h3>
 <p>接触面の圧力と曲げ荷重に応じて、木のつぶれや鐘の永久変形を求めます。座屈は打点近くを浅いアーチとみなして、押し込むと荷重が下がり始める点から推定します。亀裂は応力拡大係数と破壊靱性、または引き伸ばされた割合で判定し、変形に使えるエネルギーから進展量を求めます。亀裂が局所的な破片を囲む長さに達すると、その部分が脱落します。</p>
 <p>損傷後の断面を円周方向に平均し、厚さや剛性、欠けた部分の質量と空洞の開口を更新して再び振動を解きます。一打の接触力を変形後の振動に投影して余韻を合成します。数値の矢印は打撃前と打撃後の予測です。亀裂の細かな枝や破片の輪郭は模式図です。三次元の非線形破壊解析は省略しています。</p>
@@ -532,26 +560,53 @@ function shapeName(p){
 const woods={
  cedar:{name:'スギ',woodE:7,woodDensity:380,hard:31,cleave:2.8,woodBend:56},
  cypress:{name:'ヒノキ',woodE:10,woodDensity:470,hard:42,cleave:4.3,woodBend:76},
+ zelkova:{name:'ケヤキ',woodE:11.8,woodDensity:568,hard:49,cleave:5,woodBend:98},
  oak:{name:'カシ',woodE:15,woodDensity:830,hard:65,cleave:6,woodBend:108}
 };
 const cleanWood=()=>({crush:0,split:0,lost:0,chips:0});
 function timberOf(p){
  const L=p.span/100,radius=Math.sqrt(p.mass/(p.woodDensity*PI*L));
  const {crush,split,lost,chips}=p.wear;
- const span=L-lost-crush,mass=p.mass*(1-lost/L);
+ // Fittings stay on the shaft as it chips. Approximate their inertia
+ // as distributed along the remaining wood, without increasing its area.
+ const span=L-lost-crush,bare=p.mass*(1-lost/L),mass=bare+p.hardware;
  // Equivalent axial springs in series: crushed fibres and a split tip
  // contribute additional compliance; compaction alone conserves mass.
  const zone=Math.min(.19*L,.86*radius);
  const damage=(4*crush+split*.65+Math.min(zone,lost)*.45)/span;
- const wave=Math.sqrt(p.woodE*1e9*span/(p.woodDensity*(L-lost)*(1+damage)));
+ const wave=Math.sqrt(p.woodE*1e9*span/(p.woodDensity*(L-lost)*(1+damage))*(bare/mass));
  return {span,mass,radius,wave,zone,damage,crush,split,lost,chips};
+}
+function hertz(b,r){
+ const {wood,m}=b;
+ const R=1/(.32/(wood.radius+wood.crush)+1/r);
+ const k=4/3*Math.sqrt(R)/((1-sq(m.nu))/(m.E*1e9)+.91/(b.woodE*1e9));
+ return {R,k};
 }
 // Intersect horizontal slices of the circular end grain with the metal
 // left on either side of the opening. The two rims drive the modes together.
 // If a narrow tip enters the opening, approximate grazing contact at its edge.
-function contactPatch(p,z,R){
+function contactPatch(p,z,R,b){
  const central=localShell(p,z);
- if(!central.groove)return {z,spot:central,fraction:1,samples:[[z,1]],rimHit:false};
+ if(!central.groove){
+   // Equivalent Hertz disk at the elastic turning point. Its integrated
+   // pressure in a strip at offset u is proportional to (1-u²). Three
+   // Gauss points for this weight, also averaging cos(n theta) across
+   // each strip. A previous perforation still uses the cut rim below.
+   const {R:r,k}=hertz(b,central.r);
+   const reduced=1/(1/b.wood.mass+sq(b.arm)/b.I);
+   const delta=(1.25*reduced*sq(b.v)/k)**.4;
+   const radius=Math.min(R,Math.sqrt(r*delta));
+   const samples=[];
+   for(const j of [-1,0,1]){
+     const u=j*Math.sqrt(3/7),t=z+radius*u;
+     if(t<.14*p.height*.01||t>p.height*.01)continue;
+     samples.push([t,j?7/30:8/15,Math.asin(Math.min(1,radius*Math.sqrt(1-u*u)/central.r))]);
+   }
+   const w=samples.reduce((a,m)=>a+m[1],0);
+   if(!w)samples.push([z,1,0]);else for(const a of samples)a[1]/=w;
+   return {z,spot:central,fraction:1,samples,rimHit:false};
+ }
  const H=p.height/100;
  let full=0,area=0,near=Infinity,edge=z;
  const sides=[[0,0],[0,0]];
@@ -610,7 +665,7 @@ function splitLaw(p,b){
  };
 }
 
-const defaults={...shapeOf('classic',110),height:150,wall:92,bodyRatio:34.25,uneven:1,...recipe('bronze'),angle:32,mass:32,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[],wear:cleanWood(),rubble:[]};
+const defaults={...shapeOf('classic',110),height:150,wall:92,bodyRatio:34.25,lipScale:110,belly:0,uneven:1,...recipe('bronze'),angle:32,mass:32,hardware:0,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[],wear:cleanWood(),rubble:[]};
 const toRad=d=>PI*d/180;
 function blendColor(stops){
  const chan=[0,0,0];let total=0;
@@ -648,7 +703,7 @@ function alloy(p){
   [sn+zn*(1-gold)+si,['#1d232b','#575e67','#a3a8ab','#cbced0','#fffdf5']]
  ];
  const color=colors[0][1].map((_,i)=>blendColor(colors.map(([w,list])=>[list[i],w])));
- return {name:materials[materialName(p)]?.name||'自由配合',rho,E:p.elastic??E,nu,tough:p.tough??tough0,ductility,strength:p.strength??yield0,loss:Math.max(1e-5,loss),color};
+ return {name:materials[materialName(p)]?.name||'自由配合',rho,E:p.elastic??E,nu,tough:p.tough??tough0,ductility,strength:p.strength??yield0,loss:p.lossPPM!=null?p.lossPPM*1e-6:Math.max(1e-5,loss+.000227*Math.min(1,sn/.15,cu/.85)),color};
 }
 // Monotone cubic Hermite interpolation passes exactly through all 3 widths.
 function widthAt(p,t){
@@ -660,17 +715,25 @@ function widthAt(p,t){
  const dl=first?edge(a,b):mid,dr=first?mid:edge(b,a);
  return l+(h-l)*u*u*(3-2*u)+u*(1-u)*((1-u)*dl-u*dr);
 }
-// Upper-wall thickness at three quarters of the shoulder height.
+// Height of the bottom rim, measured axially in metres.
+function lipHeight(p){return Math.min(.145*p.height*.01, p.wall*.00001*p.lipScale)}
+function bellyPosition(p){
+ const anchor=.215/(.86-lipHeight(p)*100/p.height);
+ return (1+anchor)/2;
+}
 function thicknessAt(p,t){
- const foot=Math.min(.145, .11*p.wall/p.height),u=.215/(.86-foot);
+ const foot=lipHeight(p)*100/p.height,u=.215/(.86-foot);
  const at=Math.pow(u,14),lip=Math.pow(t,14);
  const offset=(p.bodyRatio*.01-.325-.07*u-.605*at)/((.325+.07*u)*(1-at));
- return p.wall*((.325+.07*t)*(1+offset*(1-lip))+.605*lip);
+ // A smooth intermediate control between the measured upper wall
+ // and the sound bow. Value and slope at both anchors are invariant.
+ const v=limit((t-u)/(1-u),0,1),bulge=16*sq(v*(1-v));
+ return p.wall*((.325+.07*t)*(1+offset*(1-lip))+.605*lip)*(1+.01*p.belly*bulge);
 }
 
 function estimates(p){
- const m=alloy({...p,strength:null,elastic:null,tough:null});
- return {...p,tough:Math.max(1,Math.round(m.tough)),strength:Math.round(m.strength),elastic:+m.E.toFixed(1)};
+ const m=alloy({...p,strength:null,elastic:null,tough:null,lossPPM:null});
+ return {...p,lossPPM:Math.round(1e6*m.loss),tough:Math.max(1,Math.round(m.tough)),strength:Math.round(m.strength),elastic:+m.E.toFixed(1)};
 }
 Object.assign(defaults,estimates(defaults));
 
@@ -679,7 +742,7 @@ function geometry(p,m){
  const s={name:contours[shapeName(p)]?.name||'自由形状'};
 
  // Integrate mass, first moment and inertia over the solver section.
- const hook=Math.min(.125*H,.255*p.upper/100),foot=Math.min(H*.145,1.1*d);
+ const hook=Math.min(.125*H,.255*p.upper/100),foot=lipHeight(p);
  let M=0,Mz=0,I=0;
  for(const a of quadrature(section(p,p.wall<.07*p.height?2:1),true,p).points){
    const dm=TAU*a.volume*m.rho,z=hook+a.z;
@@ -692,7 +755,7 @@ function geometry(p,m){
 }
 const RIM_LEVEL=.72, EAR_LEVEL=1.57, GAP=.035, MOTION_RATE=240;
 function hitPoint(p){
- const H=p.height/100,d=p.wall/1000,foot=Math.min(.145*H,1.1*d);
+ const H=p.height/100,d=p.wall/1000,foot=lipHeight(p);
  const above=H*p.hit/100;
  return {above,t:limit((.86*H-above)/(.86*H-foot),0,1)};
 }
@@ -844,7 +907,7 @@ function modesOf(K,M,N,order){
 // Lengths in metres. Project its true cross-sectional area onto the mesh
 // surface of revolution, keeping the local profile for contact and display.
 function shellAt(p,z){
- const H=p.height*.01,foot=Math.min(.145*H,.0011*p.wall);
+ const H=p.height*.01,foot=lipHeight(p);
  const t=limit((z-.14*H)/(.86*H-foot),0,1);
  const r=widthAt(p,t)/200,h=Math.min(r,.001*thicknessAt(p,t));
  return {r,h};
@@ -965,7 +1028,7 @@ const gauss=[[-Math.sqrt(.6),5/9],[0,8/9],[Math.sqrt(.6),5/9]];
 const basis=x=>[.5*x*(x-1),1-x*x,.5*x*(x+1)];
 const deriv=x=>[x-.5,-2*x,x+.5];
 function section(p,refine=1){
- const H=p.height/100,cap=.14*H,d=p.wall*.001,lip=Math.min(.145*H,1.1*d),span=H-cap-lip;
+ const H=p.height/100,cap=.14*H,d=p.wall*.001,lip=lipHeight(p),span=H-cap-lip;
  const R=p.upper/200,roof=Math.min(cap*.94,.43*d),rows=[];
  const inner=(r,t)=>Math.max(.0001*r,r-t);
  // Fix the small suspension patch, not the entire shoulder.
@@ -1245,7 +1308,7 @@ const peak=Math.max(...angular.map(Math.abs));
 function variation(p,j){return 1+angular[j]/peak*p.uneven*.01}
 function basics(p){
  const m=alloy(p),fall=descent(p),wood=timberOf(p);
- return {...geometry(p,m),...fall,m,energy:.5*wood.mass*sq(fall.speed),wood};
+ return {...geometry(p,m),woodE:p.woodE,...fall,m,energy:.5*wood.mass*sq(fall.speed),wood};
 }
 
 // Project local variations onto the two orthogonal polarisations. Mass
@@ -1342,25 +1405,34 @@ function flexure(p,b,requested){
 const shapes=new Map();
 // Reduced-model calibration. The shell has no reliefs and a rectangular
 // lip. Fit log(measured / FEM) against log((rim / diameter) / 0.09)
-// on the ten smaller bells only. Only the lowest n=2,3 families have
+// on the ten smaller bells only. Only the lowest n=2…6 families have
 // calibration data. Fade to raw elasticity for unlike shapes/solid bodies.
 function calibration(p){
  const x=.1*p.wall/p.diameter;
  const band=(v,a,b,w)=>limit(1-Math.max(0,a-v,v-b)/w,0,1);
  const coverage=band(x,.06,.115,.055)*band(p.height/p.diameter,1.15,1.66,.5)
-   *band(p.upper/p.diameter,.83,.88,.16)*band(p.middle/p.diameter,.86,.92,.13)
-   *band(p.bodyRatio,28,50,23);
+   *band(p.upper/p.diameter,.75,.94,.16)*band(p.middle/p.diameter,.81,.98,.13)
+   *band(p.bodyRatio,20,55,23);
  const u=Math.log(limit(x,.06,.115)/.09);
- return {oval:Math.exp(coverage*(-.129-.4486*u)),
-         second:Math.exp(coverage*(.1065-.4363*u)),coverage};
+ // Empirical compliance of the lowest branch in each order. Ratios
+ // are shared by every geometry. No reference pitch enters the solver.
+ const coefficients=[[0,0],[0,0],[-.129,-.4486],[.1065,-.4363],
+                     [-.1384,-.5558],[-.3451,-.6127],[-.4974,-.4604]];
+ // Pressure residuals relative to the n=3 mode at 0.8 s, 13 bells.
+ // Ridge regression vs log diameter. Keep only terms supported by
+ // the level comparisons. The n=2 intercept includes the old 7.8 dB.
+ const v=Math.log(limit(p.diameter,80,276)/130);
+ const receiver=[0,0,6.51-12.46*v,0,0,2.42-2.33*v,9.07+4*v]
+   .map(db=>10**(db*coverage/20));
+ return {scale:coefficients.map(([a,b])=>Math.exp(coverage*(a+b*u))),receiver};
 }
 
 function describe(p){
  const b=basics(p),{m,wood}=b,hit=hitPoint(p);
  const requested=p.height/100-hit.above;
- const {z,spot,samples,fraction,rimHit}=contactPatch(p,requested,wood.radius);
+ const {z,spot,samples,fraction,rimHit}=contactPatch(p,requested,wood.radius,b);
  b.arm+=z-requested;b.hitRadius=spot.r;b.rimHit=rimHit;b.area=fraction;
- const key=JSON.stringify([p.upper,p.middle,p.diameter,p.height,p.wall,p.bodyRatio,m.E,m.rho,m.nu,p.dents]);
+ const key=JSON.stringify([p.upper,p.middle,p.diameter,p.height,p.wall,p.bodyRatio,p.lipScale,p.belly,m.E,m.rho,m.nu,p.dents]);
  if(!shapes.has(key)){
    if(shapes.size>=3)shapes.delete(shapes.keys().next().value);
    const refinement=p.wall<.07*p.height?2:1;
@@ -1378,32 +1450,33 @@ function describe(p){
 
  b.thick=spot.h;b.z=z;b.depth=spot.depth;b.groove=spot.groove;
  const list=[];
- const drive=samples.map(([s,weight])=>{
+ const drive=samples.map(([s,weight,arc=0])=>{
    let i=0;
    while(i<skin.length-2&&skin[i+1].z<s)i++;
-   return {i,weight,u:limit((s-skin[i].z)/(skin[i+1].z-skin[i].z),0,1)};
+   return {i,weight,arc,u:limit((s-skin[i].z)/(skin[i+1].z-skin[i].z),0,1)};
  });
  const fit=calibration(p);
- // Median residual loss of historical cast bronze, relative to the
- // calculated material, mount and radiation loss. No temple IDs here.
- const extraLoss=.000227*fit.coverage*Math.min(1,p.sn/150,p.cu/850);
- let main,foundThree=false;
+ let main;
+ const seen=new Set();
  for(const q of modes){
-   const oval=q.n===2&&!main,second=q.n===3&&!foundThree;
-   if(second)foundThree=true;
-   const corrected=q.freq*(oval?fit.oval:second?fit.second:1);
-   const at=drive.reduce((v,{i,u,weight})=>v+weight*(q.U[i]*(1-u)+q.U[i+1]*u),0);
+   const lowest=!seen.has(q.n);
+   seen.add(q.n);
+   const corrected=q.freq*(lowest?(fit.scale[q.n]||1):1);
+   const at=drive.reduce((v,{i,u,arc,weight})=>{
+     const x=arc*q.n,face=x<1e-5?1:2*ringFactor(1,x)/x;
+     return v+weight*face*(q.U[i]*(1-u)+q.U[i+1]*u);
+   },0);
    const damage=Math.min(.95,q.affected);
    const g=air.modes.length&&q.n<=2&&corrected<2*air.modes.at(-1).freq?airFlux(q,skin,air,p):null;
    const group=[];
    for(const {ratio,weight} of pairs(p,q.n,damage)){
      const freq=corrected*ratio;if(freq>=SR*.43||freq<.1||weight<=1e-12)continue;
      const rad=radiation(q,skin,freq),drag=rad.drag;
-     // The median broadside level ratio L1-L2 at 0.8 s differs by
-     // 7.8 dB. Correct the receiver projection, not the integrated drag.
-     const pressure=rad.pressure*(oval?10**(.39*fit.coverage):1);
-     // Additional loss is confined to the suspension patch.
-     const alpha=(TAU*freq*(m.loss+extraLoss+.012*q.support+.045*q.affected)+drag)*.5;
+     // Receiver calibration is separate from radiation damping and the
+     // compliance seen by the striker. Scale only the lowest branch.
+     const pressure=rad.pressure*(lowest?(fit.receiver[q.n]??1):1);
+     // Dissipation in the casting, suspension and damaged areas.
+     const alpha=(TAU*freq*(m.loss+.012*q.support+.045*q.affected)+drag)*.5;
      const mode={freq,n:q.n,life:Math.log(1000)/alpha,alpha,invMass:sq(at)*weight,
        transfer:at*weight*pressure*(q.n%2?-1:1),phase:q.n%2?PI/2:0};
      if(g&&g.some(x=>Math.abs(x)>1e-7)&&list.filter(q=>q.g).length<28){
@@ -1439,8 +1512,7 @@ function contact(p,b){
  const dt=1/(4*SR),{wood,m,list,thick}=b;
  const law=failureLaw(p,b),split=splitLaw(p,b);
  let crackStart=null;
- const R=1/(.32/(wood.radius+wood.crush)+1/b.hitRadius);
- const k=4/3*Math.sqrt(R*b.area)/((1-sq(m.nu))/(m.E*1e9)+.91/(p.woodE*1e9));
+ const {R,k:k0}=hertz(b,b.hitRadius),k=k0*Math.sqrt(b.area);
  const yieldPa=m.strength*1e6,metalPressure=2.7*yieldPa,woodPressure=p.hard*1e6;
  const rigid=1/wood.mass+sq(b.arm)/b.I;
  const total=rigid+list.reduce((s,q)=>s+q.invMass,0);
@@ -2197,7 +2269,7 @@ function sectionArt(p,geo){
 function paintGuide(){
  const {R,top,sy,bottom,radius,cx,px,p,ty}=diagram;
  let k=guideKey,marks='';
- const cut=cross||k==='wall'||k==='bodyRatio';
+ const cut=cross||['wall','bodyRatio','belly','lipScale'].includes(k);
  $('sectionPath').style.display=cut?'':'none';
  const label=(x,y,text)=>{
    const width=Array.from(text).reduce((a,ch)=>a+(ch.charCodeAt(0)>255?17:10.5),19);
@@ -2213,6 +2285,12 @@ function paintGuide(){
  }else if(k==='height'){
    const x=-Math.max(R,radius(0),radius(.5))-16;
    marks=rule(x,top,x,bottom)+label(x+36,(top+bottom)/2,'高さ '+p.height+' cm');
+ }else if(k==='lipScale'){
+   const x=R+12;
+   marks=rule(x,sy(1),x,bottom)+label(R-8,sy(1)-26,'縁の高さ '+(1000*lipHeight(p)).toFixed(1)+' mm');
+ }else if(k==='belly'){
+   const y=sy(bellyPosition(p)),r=edgeAt(diagram,y);
+   marks=rule(edgeAt(diagram,y,true),y,r,y)+label(Math.max(0,r-42),y-27,'下胴 '+thicknessAt(p,bellyPosition(p)).toFixed(1)+' mm');
  }else if(k==='bodyRatio'){
    const y=bottom-.75*(bottom-sy(0)),r=edgeAt(diagram,y),inner=edgeAt(diagram,y,true);
    marks=rule(inner,y,r,y)+label(Math.max(0,r-42),y-27,'胴 '+(p.wall*p.bodyRatio/100).toFixed(1)+' mm');
@@ -2231,7 +2309,7 @@ function paintGuide(){
  const left=cx-listenerSpan(current.distance)*100*diagram.scale;
  $('earLine').setAttribute('d',k==='distance'?`M${left} ${ear}L${cx} ${bottom-12}`:'');
  $('guide').innerHTML=marks;
- const logKey=['angle','mass','span','hard','cleave','woodBend','length','hit','woodDensity','woodE','wood'].includes(k);
+ const logKey=['angle','mass','hardware','span','hard','cleave','woodBend','length','hit','woodDensity','woodE','wood'].includes(k);
  $('log').style.filter=logKey?'drop-shadow(0 0 4px #ffd899)':'';
  $('rope').style.filter=k==='length'?'drop-shadow(0 0 4px #ffd899)':'';
 }
@@ -2280,7 +2358,7 @@ function drawBell(p){
  const scale=1.6,cx=352,bottom=345;
  const H=p.height*scale,R=p.diameter*scale*.5,top=bottom-H;
  const px=scale/10,F=Math.min(.125*H,.255*p.upper*scale)/33,pivot=top-33*F;
- const foot=Math.min(H*.145,1.1*p.wall*px),crown=H*.14;
+ const foot=lipHeight(p)*1000*px,crown=H*.14;
  const radius=t=>widthAt(p,t)*scale*.5;
  const sy=t=>top+crown+t*(H-crown-foot);
  const path=side=>cycle(41,i=>{let t=(side===-1?40-i:i)/40;return `L${side*radius(t)} ${sy(t)}`});
@@ -2513,7 +2591,7 @@ function handles(){
  scene.addEventListener('pointermove',e=>{
    if(!drag||drag.id!==e.pointerId)return;
    const pt=point(e),{k}=drag;
-   const val=k==='hit'?limit(Math.round(drag.hit-(pt.y-drag.pt.y)/diagram.H*100),1,85):
+   const val=k==='hit'?limit(+(drag.hit-(pt.y-drag.pt.y)/diagram.H*100).toFixed(2),1,85):
      limit(Math.round(200**((drag.d-(pt.x-drag.pt.x)/(diagram.scale*100)-listenerBase())/.98))*.5,.5,100);
    if(current[k]!==val){current=withValue(current,k,val);update(k)}
  });
@@ -2524,10 +2602,10 @@ function handles(){
 'use strict';
 let ctx,master,analyser,limiter,voices=[], pending=false, swing=null, frameId=0, epoch=0;
 const ranges={
- bodyParams:[['upper','上部の幅',12,350,1,'cm'],['middle','中部の幅',12,350,1,'cm'],['diameter','下部の幅（口径）',20,350,1,'cm'],['height','鐘身の高さ',20,420,1,'cm'],['wall','縁の厚さ',1,300,1,'mm'],['bodyRatio','胴の厚さ',5,95,.05,'%'],['uneven','厚みのむら',0,85,.1,'%']],
+ bodyParams:[['upper','上部の幅',12,350,.1,'cm'],['middle','中部の幅',12,350,.1,'cm'],['diameter','下部の幅（口径）',20,350,.1,'cm'],['height','鐘身の高さ',20,420,.1,'cm'],['wall','縁の厚さ',1,300,1,'mm'],['bodyRatio','胴の厚さ',5,95,.05,'%'],['belly','下胴の増減',-75,150,1,'%'],['lipScale','縁の高さ',20,220,1,'%'],['uneven','厚みのむら',0,85,.01,'%']],
  recipeParams:elements.map(([key,name,sym,max])=>[key,name,0,max,1,'%']),
- metalParams:[['elastic','ヤング率',1,400,.1,'GPa'],['strength','降伏強さ',1,1500,1,'MPa'],['tough','破壊靱性',1,180,1,'MPa√m']],
- logParams:[['hit','打つ高さ（下端から）',1,85,1,'%'],['angle','振り上げ角度',0,90,1,'°'],['mass','撞木の重さ',.1,500,.1,'kg'],['span','撞木の長さ',30,500,1,'cm'],['length','吊り紐の長さ',10,500,1,'m']],
+ metalParams:[['elastic','ヤング率',1,400,.1,'GPa'],['lossPPM','内部損失係数',10,5000,1,'ppm'],['strength','降伏強さ',1,1500,1,'MPa'],['tough','破壊靱性',1,180,1,'MPa√m']],
+ logParams:[['hit','打つ高さ（下端から）',1,85,.01,'%'],['angle','振り上げ角度',0,90,1,'°'],['mass','撞木の重さ（木部）',.1,500,.1,'kg'],['hardware','金具の重さ',0,100,.1,'kg'],['span','撞木の長さ',30,500,1,'cm'],['length','吊り紐の長さ',10,500,1,'m']],
  woodParams:[['woodDensity','木の密度',80,1400,1,'kg/m³'],['woodE','繊維方向のヤング率',.1,40,.1,'GPa'],['hard','圧縮強さ',1,180,1,'MPa'],['cleave','繊維直角方向の引張強さ',.1,20,.1,'MPa'],['woodBend','曲げ強さ',.5,220,.5,'MPa']],
  listenerParams:[['distance','聴く距離',.5,100,.5,'m']]
 };
@@ -2568,7 +2646,7 @@ function withValue(p,key,value){
  if(key==='wood')return {...p,...woods[value],wear:cleanWood()};
  if(ids.includes(key))return estimates({...balance(p,key,value),dents:[],rubble:[]});
  const cast=[...ranges.bodyParams,...ranges.metalParams].some(([k])=>key===k);
- const newLog=key==='span'||key==='mass'||ranges.woodParams.some(([k])=>key===k);
+ const newLog=key==='span'||key==='mass'||key==='hardware'||ranges.woodParams.some(([k])=>key===k);
  return {...p,[key]:value,dents:cast?[]:p.dents,rubble:cast?[]:p.rubble,wear:newLog?cleanWood():p.wear};
 }
 function randomOne(p,key){
@@ -2585,8 +2663,8 @@ function randomized(p={}){
    q[k]=randPick(wild?choices[k]:choices[k].filter(v=>v>=l&&v<=h),p[k]);
  }
  roll('height',60,240);roll('diameter',54,185);roll('wall',12,145);
- roll('angle',9,78);roll('mass',4,100);roll('span',65,240);roll('length',60,250);
- roll('bodyRatio',26,48);roll('distance',1.5,10);roll('hit',4,74);roll('uneven',0,9);
+ roll('angle',9,78);roll('mass',4,100);roll('hardware',0,Math.min(8,q.mass*.12));roll('span',65,240);roll('length',60,250);
+ roll('lipScale',76,143);roll('belly',-20,25);roll('bodyRatio',26,48);roll('distance',1.5,10);roll('hit',4,74);roll('uneven',0,9);
  const shape=shapeOf(randPick(choices.form,shapeName(p)),q.diameter);
  for(const k of ['upper','middle'])roll(k,shape[k]*.78,shape[k]*1.22);
  for(const [k] of ranges.woodParams)roll(k,.77*q[k],1.22*q[k]);
@@ -2620,13 +2698,32 @@ const temples=[
  ['円覚寺','鎌倉',142.4,191.2,45.5,148,null,[90,218,296,327,443],91.7,46,1.3],
  ['増上寺','東京',175,227,48,190,null,[76,214,327,443,549],87.8,90,3.2]
 ].map(([name,city,D,H,h,T,upperWall,partials,f,t60,beat])=>({name,city,D,H,h,T,upperWall,partials,f,t60,beat}));
-function templeParams(r){
- const {D,H,h,T,upperWall}=r,height=Math.round(H/.86),diameter=Math.round(D);
+// Offline inverse estimates, not measurements. In the order above.
+ // Fit T, D, H, strike height and available upper thickness as fixed
+ // constraints. Optimise unobserved shell parameters against 5 partials
+ // with shape and material priors. Separately infer splitting and loss.
+const inferred=[
+ {"upper":213.5,"middle":216.5,"lipScale":38,"belly":-11,"elastic":93.5,"bodyRatio":25.95,"uneven":15.53,"lossPPM":538},
+ {"upper":233.3,"middle":233.2,"lipScale":166,"belly":-36,"elastic":99.6,"uneven":9.2,"lossPPM":248},
+ {"upper":226.1,"middle":245,"lipScale":134,"belly":18,"elastic":120.9,"uneven":9.2,"lossPPM":421},
+ {"upper":76.1,"middle":81.6,"lipScale":150,"belly":-26,"elastic":113.5,"uneven":27.69,"lossPPM":362},
+ {"upper":70,"middle":80.9,"lipScale":95,"belly":-25,"elastic":102.6,"bodyRatio":39,"uneven":10.29,"lossPPM":457},
+ {"upper":98.6,"middle":109.1,"lipScale":95,"belly":7,"elastic":102.4,"uneven":18.85,"lossPPM":355},
+ {"upper":84.6,"middle":84.9,"lipScale":80,"belly":-9,"elastic":94.9,"bodyRatio":32.35,"uneven":13.48,"lossPPM":447},
+ {"upper":69.6,"middle":69.9,"lipScale":91,"belly":7,"elastic":96.8,"bodyRatio":29.45,"uneven":9.16,"lossPPM":397},
+ {"upper":102.7,"middle":112.5,"lipScale":87,"belly":15,"elastic":104.5,"uneven":9.2,"lossPPM":230},
+ {"upper":73.3,"middle":85.4,"lipScale":91,"belly":-5,"elastic":98.4,"bodyRatio":34,"uneven":2.87,"lossPPM":290},
+ {"upper":101.5,"middle":105.2,"lipScale":164,"belly":-5,"elastic":124,"uneven":3.93,"lossPPM":777},
+ {"upper":124.6,"middle":125.2,"lipScale":114,"belly":6,"elastic":105.2,"bodyRatio":30.4,"uneven":6.24,"lossPPM":500},
+ {"upper":140.3,"middle":146.9,"lipScale":136,"belly":0,"elastic":120.4,"bodyRatio":32.3,"uneven":2.7,"lossPPM":248}
+];
+function templeParams(r,useEstimate=true){
+ const {D,H,h,T,upperWall}=r,height=+(H/.86).toFixed(1),diameter=D;
  const span=Math.round(D*1.28),mass=+(32*(D/110)**2).toFixed(1);
- const striker=r.name==='東大寺'?{mass:180,span:448,woodDensity:568}:{mass,span};
- return {...defaults,...shapeOf('classic',diameter),height,hit:Math.round(100*h/height),
+ const striker=r.name==='東大寺'?{...woods.zelkova,mass:180,hardware:20,span:448}:{mass,span};
+ return {...defaults,...shapeOf('classic',diameter),height,hit:+(100*h/height).toFixed(2),
     wall:T,uneven:9.2,bodyRatio:upperWall?Math.round(2000*upperWall/T)/20:34.25,
-    ...striker,angle:D>200?18:32,length:Math.round(D*1.4),distance:3};
+    ...striker,angle:D>200?18:32,length:Math.round(D*1.4),distance:3,...(useEstimate?inferred[temples.indexOf(r)]:null)};
 }
 // Kurihara 1981 sound pressure levels at 0.8 s. Only differences are used.
 const partialLevels=[
@@ -2638,7 +2735,7 @@ const partialLevels=[
 const fieldVideos=['3aMcrTGyrcQ','CYviPZKDQWQ','TCyzfx7Jcso'];
 let templeIndex=-1,templeOriginal=null;
 const templePicker=$('templeSelect');
-for(const [start,end,label] of [[0,3,'検証用の3口'],[3,temples.length,'補正に使った10口']]){
+for(const [start,end,label] of [[0,3,'三大梵鐘'],[3,temples.length,'各地の梵鐘']]){
  const group=document.createElement('optgroup');
  group.label=label;
  for(let i=start;i<end;i++){
@@ -2655,7 +2752,7 @@ function chooseTemple(){
  if(!templePicker.value){clearTemple();return}
  templeIndex=Number(templePicker.value);
  const r=temples[templeIndex];
- templeOriginal=templeParams(r);
+ templeOriginal=templeParams(r,$('inferInputs').checked);
  current={...templeOriginal};
  $('templeCard').hidden=false;
  $('fieldVideo').hidden=!fieldVideos[templeIndex];
@@ -2663,6 +2760,7 @@ function chooseTemple(){
  stop();update();
 }
 templePicker.onchange=chooseTemple;
+$('inferInputs').onchange=chooseTemple;
 $('restoreTemple').onclick=chooseTemple;
 
 // Average a split pair. With a symmetric casting (or an absent branch),
@@ -2674,47 +2772,44 @@ function comparisonModes(d){
    const a=list[0],b=d.split&&list[1]?.freq<a.freq*1.22?list[1]:a;
    return {f:(a.freq+b.freq)/2,time:(a.life+b.life)/2,beat:b.freq>a.freq?1/(b.freq-a.freq):null};
  }
- return {first:low(2),second:low(3)};
+ return {first:low(2),second:low(3),higher:[4,5,6].map(low)};
 }
 function updateComparison(p,d){
  if(templeIndex<0)return;
  const r=temples[templeIndex],output=$('cmpValues');
  const changed=fields.some(([key])=>p[key]!==templeOriginal[key])||p.dents.length||p.wear.chips||p.wear.crush||p.wear.split||p.wear.snapped;
- $('templeName').textContent=r.name+' ・ '+(changed?'変更後':templeIndex<3?'検証用':'補正用');
+ $('templeName').textContent=r.name+' ・ '+(changed?'変更後':$('inferInputs').checked?'推定あり':'共通値');
  $('openStudy').disabled=!d;
  if(!d){
    output.innerHTML='<tr><td colspan="4">計算中…</td></tr>';
    $('cmpStatus').textContent='';
    return;
  }
- const {first,second}=comparisonModes(d);
+ const {first,second,higher}=comparisonModes(d);
  function row(name,ref,value,digits=1){
    const fmt=x=>Number.isFinite(x)?x.toFixed(digits):'—';
-   const ratio=(value/ref-1)*100;
-   const delta=ref&&Number.isFinite(value)?(ratio>0?'+':'')+ratio.toFixed(1)+'%':'—';
+   const ratio=ref?(value/ref-1)*100:NaN;
+   const delta=ref&&Number.isFinite(value)?(Math.abs(ratio)<.05?'0.0%':(ratio>0?'+':'')+ratio.toFixed(1)+'%'):'—';
    return '<tr><th scope="row">'+name+'</th><td>'+fmt(ref)+'</td><td>'+fmt(value)+'</td><td>'+delta+'</td></tr>';
  }
  output.innerHTML=row('基音 Hz',r.f,first.f)+row('第2部分音 Hz',r.partials[1],second.f)
+   +higher.map((part,i)=>row('第'+(i+3)+'部分音 Hz',r.partials[i+2],part.f)).join('')
    +row('減衰 秒',r.t60,first.time)+row('うなり 秒',r.beat,first.beat,2);
- $('cmpStatus').textContent='次の一打の予測。減衰は60 dB下がるまでの時間、うなりは1周期です。'+(r.beat?'':'「—」は記載なし、または算出不可。');
+ $('cmpStatus').textContent=($('inferInputs').checked?'録音の分析値を使って未測定の物性・形状を推定。':'未測定の物性・形状には共通の仮定を使用。')+'減衰は60 dB下がる時間です。'+(r.beat?'':'「—」は記載なし、または算出不可。');
 }
 function extractTones(d){
- // Snapshot at the time used in the pressure-level survey. Sum power
- // within narrow same-order groups, with no matching to the target.
+ // Use the same modal assignment as the table. Sum incoherent power
+ // over each doublet rather than treating a beat as two partials.
  const tones=[];
- for(const m of d.spectrum.filter(q=>!q.wood).sort((a,b)=>a.freq-b.freq)){
-   const power=sq(m.amplitude*Math.exp(-.8*Math.log(1000)/m.life));
-   if(!(power>0))continue;
-   const pair=tones.find(t=>m.n===t.n&&!!m.air===!!t.air&&m.freq<t.freq*1.02);
-   if(!pair)tones.push({freq:m.freq,power,n:m.n,air:m.air});
-   else{
-     pair.freq+=(m.freq-pair.freq)*power/(pair.power+power);
-     pair.power+=power;
-   }
+ for(let n=2;n<=6;n++){
+   const list=d.spectrum.filter(q=>!q.wood&&!q.air&&q.n===n).sort((a,b)=>a.freq-b.freq);
+   if(!list.length)continue;
+   const a=list[0],b=d.split&&list[1]?.freq<a.freq*1.22?list[1]:null;
+   const amp=m=>m?m.amplitude*Math.exp(-.8*Math.log(1000)/m.life):0;
+   tones.push({freq:b?(a.freq+b.freq)/2:a.freq,amp:Math.hypot(amp(a),amp(b))});
  }
- const max=Math.max(0,...tones.map(t=>t.power));
- return tones.filter(t=>t.power>=max*10**(-2.5)).sort((a,b)=>a.freq-b.freq).slice(0,5)
-   .map(t=>({freq:t.freq,amp:Math.sqrt(t.power/max)}));
+ const peak=Math.max(0,...tones.map(t=>t.amp));
+ return peak?tones.map(t=>({freq:t.freq,amp:t.amp/peak})):[];
 }
 let compareSets=[],comparisonVoice=null,cmpEpoch=0;
 function endComparison(){
@@ -2725,7 +2820,7 @@ function endComparison(){
    source.stop(ctx.currentTime+.04);
    comparisonVoice=null;
  }
- for(const id of ['listenRef','listenCalc'])$(id).setAttribute('aria-pressed','false');
+ for(const id of ['listenRef','listenCalc','listenFile','listenModel'])$(id).setAttribute('aria-pressed','false');
 }
 async function playComparison(i){
  const btn=$(i?'listenCalc':'listenRef');
@@ -2760,7 +2855,7 @@ async function playComparison(i){
 $('listenRef').onclick=()=>playComparison(0);
 $('listenCalc').onclick=()=>playComparison(1);
 $('studyClose').onclick=()=>$('study').close();
-$('study').onclose=endComparison;
+$('study').onclose=()=>{endComparison();cancelPreview()};
 $('openStudy').onclick=()=>{
  const i=templeIndex,r=temples[i];
  if(!r||!latest||latest.key!==keyOf(current))return;
@@ -2773,9 +2868,27 @@ $('openStudy').onclick=()=>{
  const bar=t=>t?'<div><span>'+t.freq.toFixed(1)+' Hz</span><i><b style="width:'+100*t.amp+'%"></b></i></div>':'<div>—</div>';
  $('partialBars').innerHTML=a.map((t,k)=>bar(t)+bar(b[k])).join('');
  $('measuredInputs').textContent='口径 '+r.D+' cm、鐘身高 '+r.H+' cm、下端から撞座まで '+r.h+' cm、縁厚 '+r.T+' mm'+(r.upperWall?'、胴厚 '+r.upperWall+' mm':'')+'。';
- $('assumptions').textContent='鐘身高は肩から下の寸法です。モデルでは上の丸みを含む高さに換算し、各設定の刻みに丸めています。上部・中部の幅、'+(r.upperWall?'':'胴厚、')+'青銅の配合、厚みのむら、打ち方、聴く位置は仮定です。厚みのむらは補正用の鐘のうなりから推定した共通値です。'+
- (i===1?'撞木は東大寺公表の長さ448 cm、重さ180 kg、直径30 cmから密度を換算し、木の強度はヒノキで近似しています。':'撞木はヒノキを仮定し、口径から寸法と重さを推定しています。');
+ const cast='上部・中部の幅、縁の高さ、下胴の増減、'+(r.upperWall?'':'胴厚、')+'ヤング率と内部損失係数';
+ $('assumptions').textContent='鐘身高は肩から下の寸法です。上の丸みを含む高さに換算し、各設定の刻みに丸めています。'+
+  ($('inferInputs').checked?cast+'は録音分析から逆算した候補です。'+(r.beat?'うなりから厚みのむらを推定しました。':'うなりの記載がないため、厚みのむらは共通の推定値です。'):cast+'と厚みのむらは共通の仮定です。')+
+ 'いずれも初期設定の説明です。青銅の配合、打ち方、聴く位置は仮定です。'+
+ (i===1?'撞木は東大寺公表のケヤキ、長さ448 cm、木部180 kg、直径30 cm、金具込み約200 kgです。密度は寸法から換算し、ヤング率・圧縮・曲げ強さはケヤキの代表値、繊維直角方向の引張強さは仮定です。':'撞木はヒノキを仮定し、口径から寸法と重さを推定しています。');
  $('logStudy').hidden=i!==1;
+ $('chionStudy').hidden=i!==0;
+ const tonnes=(latest.result.before.bellMass/1000).toFixed(1);
+ $('massNote').textContent=i<2?'現在の計算質量は約'+tonnes+' t。'+r.name+'の公表値は約'+[70,26.3][i]+' tです。'+(i===0?'断面の推定には大きな不確かさがあります。':''):'';
+ $('massNote').hidden=i>1;
+ // Okuma 1998 appendix. Frequency ratios omitted from the inversion.
+ const survey=[[2.63,3.94,4.10,5.50],[2.76,3.51,3.99,4.78],[2.69,3.09,3.71,4.66]][i];
+ $('otherStudy').hidden=!survey;
+ if(survey){
+   const {second,higher}=comparisonModes(latest.result);
+   $('crossValues').innerHTML=[second,...higher].map(({f},j)=>{
+     const expected=survey[j]*r.f,error=100*(f/expected-1);
+     return '<tr><th>第'+(j+2)+'部分音</th><td>'+expected.toFixed(1)+'</td><td>'+(f?.toFixed(1)??'—')+'</td><td>'+(Number.isFinite(error)?(error>0?'+':'')+error.toFixed(1)+'%':'—')+'</td></tr>';
+   }).join('');
+ }
+ resetSample(i);
  $('study').showModal();$('study').scrollTop=0;
 };
 
@@ -2802,10 +2915,137 @@ function valueText(k,v,unit){
  if(k==='hit')return (current.height*v/100).toFixed(1)+' cm ('+v+'%)';
  if(k==='distance')return v.toFixed(1)+' m';
  if(k==='bodyRatio')return (current.wall*v/100).toFixed(1)+' mm ('+v+'%)';
- if(k==='uneven')return v.toFixed(1)+'%';
+ if(k==='belly')return thicknessAt(current,bellyPosition(current)).toFixed(1)+' mm ('+(v>0?'+':'')+v+'%)';
+ if(k==='lipScale')return (lipHeight(current)*1000).toFixed(1)+' mm ('+v+'%)';
+ if(k==='uneven')return v.toFixed(2)+'%';
  const t=ids.includes(k)?(v/10).toFixed(1):k==='length'?(v/100).toFixed(2):v;
  return t+(['°','%'].includes(unit)?'':' ')+unit;
 }
+// Compare the emitted PCM, including contact, propagation and reflections,
+// with a local single strike. No reference tone is used to locate a peak.
+function recordedPeaks(samples,rate){
+ const size=Math.min(samples.length,Math.round(rate*1.28));
+ const start=Math.max(0,Math.min(samples.length-size,Math.round(.8*rate-size/2)));
+ const N=2**Math.ceil(Math.log2(size*2)),a=new Float64Array(N),b=new Float64Array(N);
+ for(let j=0;j<size;j++)a[j]=samples[j+start]*(.5-.5*Math.cos(TAU*j/(size-1)));
+ for(let j=1,k=0;j<N;j++){
+   let m=N>>1;
+   for(;k&m;m>>=1)k^=m;
+   k^=m;
+   if(j<k){const v=a[j];a[j]=a[k];a[k]=v}
+ }
+ for(let n=2;n<=N;n*=2){
+   const half=n/2,co=Math.cos(TAU/n),si=-Math.sin(TAU/n);
+   for(let k=0;k<N;k+=n){
+     let x=1,y=0;
+     for(let j=k;j<k+half;j++){
+       const l=j+half,re=a[l]*x-b[l]*y,im=a[l]*y+b[l]*x;
+       a[l]=a[j]-re;b[l]=b[j]-im;a[j]+=re;b[j]+=im;
+       const nx=x*co-y*si;y=y*co+x*si;x=nx;
+     }
+   }
+ }
+ const db=i=>10*Math.log10(1e-30+a[i]*a[i]+b[i]*b[i]);
+ const peaks=[],out=[];
+ for(let i=Math.ceil(20*N/rate);i<Math.min(N/2-1,2000*N/rate);i++){
+   const l=db(i-1),m=db(i),r=db(i+1);
+   if(m<=l||m<r||m< -100)continue;
+   const t=.5*(l-r)/(l-2*m+r);
+   peaks.push({freq:(i+t)*rate/N,level:m-.25*(l-r)*t});
+ }
+ for(const p of peaks.sort((a,b)=>b.level-a.level)){
+   if(out.length===5||p.level<peaks[0].level-30)break;
+   if(out.every(q=>Math.abs(q.freq-p.freq)>Math.max(3,p.freq*.018)))out.push(p);
+ }
+ return out.map(p=>p.freq.toFixed(1)).join(' / ')||'—';
+}
+let localStrike=null,sampleTemple=-1,sampleJob=null,jobSerial=0,localSerial=0,modelStrike=null;
+function cancelPreview(){
+ ++jobSerial;++localSerial;sampleJob?.close();sampleJob=null;modelStrike=null;
+}
+function shortTake(pcm,rate){
+ const v=pcm.slice(0,4*rate);
+ let peak=0;
+ for(const x of v)peak=Math.max(peak,Math.abs(x));
+ if(!(peak>1e-7))return null;
+ for(let i=0;i<v.length;i++)v[i]*=.36/peak*Math.min(1,i/(rate*.002),(v.length-1-i)/(rate*.08));
+ return {pcm:v,rate,peaks:recordedPeaks(v,rate)};
+}
+function resetSample(i){
+ cancelPreview();
+ if(i!==sampleTemple){localStrike=null;sampleTemple=i;$('fieldFile').value=''}
+ $('recordStatus').textContent=localStrike?'録音のピーク（Hz）　'+localStrike.peaks:'';
+ $('renderStatus').textContent='';
+ $('listenFile').disabled=!localStrike;$('listenModel').disabled=true;
+ if(localStrike)computePreview();
+}
+function computePreview(){
+ const rev=++jobSerial;
+ sampleJob?.close();
+ $('renderStatus').textContent='現在の設定で最初の4秒を計算中…';
+ const fail=()=>{
+   if(rev!==jobSerial)return;
+   $('renderStatus').textContent='比較用の音を生成できませんでした。';
+   sampleJob?.close();sampleJob=null;
+ };
+ sampleJob=chunkPlayer(current,false,block=>{
+   if(rev!==jobSerial)return;
+   sampleJob.close();sampleJob=null;
+   const mono=block.left.map((x,j)=>.5*(x+block.right[j]));
+   modelStrike=shortTake(mono,SR);
+   $('listenModel').disabled=!modelStrike;
+   $('renderStatus').textContent=modelStrike?'計算のピーク（Hz）　'+modelStrike.peaks:'この設定では発音しません。';
+ },fail);
+}
+$('fieldFile').onchange=async()=>{
+ const file=$('fieldFile').files?.[0];if(!file)return;
+ endComparison();localStrike=null;resetSample(sampleTemple);
+ const rev=localSerial;
+ $('recordStatus').textContent='録音を解析中…';
+ try{
+   if(file.size>32*1024*1024)throw Error('32 MB以下の短い音声を選んでください。');
+   await audioInit();
+   const audio=await ctx.decodeAudioData(await file.arrayBuffer());
+   if(rev!==localSerial)return;
+   if(audio.duration<1.5)throw Error('1.5秒以上の音声を選んでください。');
+   const pcm=new Float32Array(Math.min(audio.length,Math.round(4*audio.sampleRate)));
+   for(let ch=0;ch<audio.numberOfChannels;ch++){
+     const v=audio.getChannelData(ch);
+     for(let j=0;j<pcm.length;j++)pcm[j]+=v[j]/audio.numberOfChannels;
+   }
+   localStrike=shortTake(pcm,audio.sampleRate);
+   if(!localStrike)throw Error('先頭4秒から音が見つかりません。');
+   resetSample(sampleTemple);
+ }catch(e){
+   if(rev===localSerial){
+     $('fieldFile').value='';
+     $('recordStatus').textContent=e.name==='Error'?e.message:'音声を読み込めませんでした。短いWAVでお試しください。';
+   }
+ }
+};
+$('forgetFile').onclick=()=>{endComparison();localStrike=null;$('fieldFile').value='';resetSample(sampleTemple)};
+async function playTake(id,take){
+ const button=$(id),off=button.getAttribute('aria-pressed')==='true';
+ endComparison();
+ if(!take||off)return;
+ const rev=cmpEpoch;
+ try{
+   await audioInit();
+   if(rev!==cmpEpoch||!$('study').open)return;
+   const source=ctx.createBufferSource(),level=ctx.createGain();
+   source.buffer=ctx.createBuffer(1,take.pcm.length,take.rate);
+   source.buffer.copyToChannel(take.pcm,0);source.connect(level).connect(analyser);
+   comparisonVoice={source,level};button.setAttribute('aria-pressed','true');
+   source.onended=()=>{
+     source.disconnect();level.disconnect();
+     if(rev===cmpEpoch){comparisonVoice=null;button.setAttribute('aria-pressed','false')}
+   };
+   source.start();
+ }catch{endComparison();$('recordStatus').textContent='再生できませんでした。'}
+}
+$('listenFile').onclick=()=>playTake('listenFile',localStrike);
+$('listenModel').onclick=()=>playTake('listenModel',modelStrike);
+
 let panel='shape',cross=false,guideKey='',guideTimer=0;
 function hideGuide(){
  clearTimeout(guideTimer);guideKey='';
@@ -2861,7 +3101,7 @@ function fillControls(){
 function highlights(p,b){
  const rim=p.wall,inner=Math.max(0,p.diameter-rim*.2).toFixed(1);
  const w=Math.min(rim,p.diameter*5)*.265,L=112-w;
- $('rimVal').innerHTML=`厚さ <b>${rim} mm</b>`;
+ $('rimVal').innerHTML=`厚さ <b>${rim} mm</b> ・ 高さ <b>${(1000*lipHeight(p)).toFixed(1)} mm</b>`;
  $('innerVal').innerHTML=`内径 <b>${inner} cm</b>`;
  $('edgeView').innerHTML=`<defs><pattern id="etch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(35)"><path d="M0 0v5" stroke="#ffe4a9" opacity=".45"/></pattern></defs>
  <path d="M90 5 Q91 25 112 39V64H${L}V42Q${L} 33 ${90-w*.34} 5Z" fill="${b.m.color[2]}" stroke="#e9c38a" stroke-width="1.6"/>
