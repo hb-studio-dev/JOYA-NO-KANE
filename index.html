@@ -256,7 +256,13 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 .wavChoice svg{color:var(--gold)}
 .templePicker,.cmpTop,.cmpTools,.ab{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .templePicker{margin:0 0 10px;font-size:14px}
-#templeSelect{color:var(--bright);color-scheme:dark;background:#0b171e;border:1px solid #425158;border-radius:7px;font:inherit;padding:7px 9px;flex:1;min-width:0;max-width:74%;cursor:pointer}
+.presetPicker{position:relative}
+#templeSelect{-webkit-appearance:none;appearance:none;color:var(--bright);color-scheme:dark;background:#0b171e;border:1px solid #425158;border-radius:7px;font:inherit;font-size:15px;padding:7px 40px 7px 13px;width:100%;min-width:0;height:42px;cursor:pointer;text-overflow:ellipsis}
+.presetPicker .ico{position:absolute;right:16px;top:50%;transform:translateY(-50%);width:14px;height:8px;color:var(--bright);pointer-events:none}
+@media(forced-colors:active){
+ #templeSelect{appearance:auto;padding-right:12px}
+ .presetPicker .ico{display:none}
+}
 #templeSelect:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #templeCard{padding:11px 13px;margin:8px 0 12px;background:#0b171e;border:1px solid #38474b;border-radius:10px}
 .cmpTop strong{font-weight:500;color:var(--gold);font-size:15px}
@@ -400,11 +406,7 @@ body:not(.labMode) #about{max-width:min(460px,93vw)}
 #inset{position:absolute;right:14px;bottom:12px;border:1px solid #e9c38a66;border-radius:12px;background:#09171fee;color:var(--gold);font-size:12px;padding:6px;text-align:center;pointer-events:none;z-index:2}
 #inset svg{display:block;width:clamp(64px,9vw,106px)}
 #notice:not(:empty){border-radius:8px;background:#07141cea;padding:7px 14px}
-#templeSelect{max-width:none;width:0;font-size:15px;height:42px}
 .templePicker{gap:7px;margin-bottom:13px}
-.templePicker button{width:34px;height:38px;color:var(--sub);border:1px solid #34434a}
-.templePicker button:hover{color:var(--gold)}
-#chooseRef svg{width:18px}
 #refLink,#refButton{border:1px solid #b3976c;text-decoration:none;color:#f3cf94;padding:0 19px;font-size:15px;display:flex;align-items:center;justify-content:center;border-radius:9px;white-space:nowrap;height:56px;gap:6px}
 :is(#refLink,#refButton):hover,#refButton[aria-pressed=true]{background:#f8d48618}
 .transport{padding:18px clamp(14px,3vw,38px) 27px}
@@ -517,12 +519,9 @@ body.labMode #switchMode{color:var(--gold)}
 <button type="button" class="randomAll" id="randomize" title="形状・材質・撞木・聴く距離をまとめてランダム化"><svg class="ico" aria-hidden="true"><use href="#diceIcon"/></svg>すべてランダム</button>
 <button class="reset" id="reset" aria-label="初期値に戻す" title="初期値に戻す"><svg class="ico" viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1.3 7M4 4v6h6"/></svg><span>初期値に戻す</span></button>
 </div></div>
-<div class="templePicker">
-
+<div class="templePicker presetPicker">
  <select id="templeSelect" aria-label="寺院のプリセット"><option value="">寺院のプリセットを選択</option></select>
- <button id="chooseRef" hidden title="手元の録音と聴き比べる" aria-label="手元の録音と聴き比べる"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7V5h7l2 2h9v3H3v10h17l2-10M3 20l3-10"/></svg></button>
- <button id="forgetRef" hidden aria-label="手元の録音を外す" title="手元の録音を外す">×</button>
- <input type="file" accept="audio/*" id="refFile" hidden>
+ <svg class="ico" aria-hidden="true" viewBox="0 0 14 8"><path d="m1 1 6 6 6-6"/></svg>
 </div>
 <div id="strikeCompare" class="ab" role="group" aria-label="以前の版と今回のモデルを聴き比べる" hidden>
  <button type="button" id="oldStrike" aria-pressed="false">初期比較版</button>
@@ -888,8 +887,7 @@ body.labMode #switchMode{color:var(--gold)}
 <dialog id="about" aria-labelledby="aboutHeading">
 <div class="dialogTop"><h2 id="aboutHeading">使い方</h2><button id="close" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
 <p>「鐘を撞く」か鐘の絵を押すと、撞木が振り下ろされます。鐘や撞木の設定は次の一打から反映されます。再生中でも続けて撞けます。</p>
-<p>録音や映像がある寺院では「鐘を撞く」の隣に比較ボタンが現れます。「実録音」で現地の音を再生し、「鐘を撞く」で試奏に切り替えます。映像は別タブで開きます。参考映像は同じ寺の別の鐘や復元鐘の場合があります。</p>
-<p>寺院名の横にフォルダーのボタンがある場合は、手元の録音とも聴き比べられます。ファイルは端末の中だけで再生し、WAVには含めません。</p>
+<p>録音や映像がある寺院では「鐘を撞く」の隣に比較ボタンが現れます。「実録音」で現地の音を再生し、「鐘を撞く」で試奏に切り替えます。「実録映像」は鐘を撞く直前を目安に、別タブで開きます。参考映像は同じ寺の別の鐘や復元鐘の場合があります。</p>
 <p>サイコロで一つずつ設定を変えられます。鐘の金色の点を上下に、人の姿を左右にドラッグできます。厚みを調整すると断面が現れます。</p>
 <p>寺院の設定は公開資料と推定によるものです。録音の再生と映像の閲覧にはインターネット接続が必要です。</p>
 <details class="expand"><summary>録音の出典</summary>
@@ -5050,7 +5048,6 @@ const sharedOahu={"upper":106.55514623667143,"middle":108.35072773005592,"diamet
 const fieldTrials={"selection":[{"id":516051,"j":0,"at":10.116,"rms":-10.9,"contrast":29.2,"lr":0,"lag":0,"c":0,"base":1,"strike":1,"mic":1,"all":1,"fixed":1,"first":1,"n":5,"observed":[123.75,305.0],"err":{"base":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"strike":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"mic":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"first":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"fixed":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199],"all":[5.75994,2.32318,0.81693,4.06517,0.1396,0.04199]},"tracks":{"obs":[[0.0,-1.49,-2.98,-4.02,-3.65],[0.0,-9.18,-24.7,-35.75,-44.6]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"mic":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"first":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"fixed":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"all":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.25],"first":[123.75,305.25],"fixed":[123.75,305.25],"all":[123.75,305.25]}},{"id":516052,"j":0,"at":6.169,"rms":-32.1,"contrast":20.8,"lr":0,"lag":0,"c":0,"base":1,"strike":133,"mic":1,"all":133,"fixed":133,"first":133,"n":5,"observed":[123.75,305.0],"err":{"base":[3.81739,2.78524,1.11187,4.99493,0.09797,0.05645],"strike":[3.54858,2.72242,1.14663,4.99354,0.10087,0.05824],"mic":[3.81739,2.78524,1.11187,4.99493,0.09797,0.05645],"first":[3.54858,2.72242,1.14663,4.99354,0.10087,0.05824],"fixed":[3.54858,2.72242,1.14663,4.99354,0.10087,0.05824],"all":[3.54858,2.72242,1.14663,4.99354,0.10087,0.05824]},"tracks":{"obs":[[0.0,-1.52,-3.02,-5.08,-4.72],[0.0,-10.77,-25.36,-37.53,-47.76]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]],"mic":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"first":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]],"fixed":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]],"all":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.25],"first":[123.75,305.25],"fixed":[123.75,305.25],"all":[123.75,305.25]}},{"id":232333,"j":0,"at":6.163,"rms":-14.2,"contrast":34.8,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":217,"fixed":217,"first":217,"n":3,"observed":[123.75,305.5],"err":{"base":[5.52587,7.65472,4.94782,2.23744,0.44344,0.19793],"strike":[4.95507,7.32724,4.87158,2.23471,0.36623,0.16655],"mic":[4.61485,6.04295,4.62431,2.1429,0.37282,0.26679],"first":[4.51515,5.73749,4.55681,2.14402,0.33086,0.19487],"fixed":[4.51515,5.73749,4.55681,2.14402,0.33086,0.19487],"all":[4.51515,5.73749,4.55681,2.14402,0.33086,0.19487]},"tracks":{"obs":[[0.0,1.44,-0.38],[0.0,-6.55,-19.28]],"base":[[0.0,-0.85,-2.38],[0.0,-6.17,-15.0]],"strike":[[0.0,-0.85,-2.38],[0.0,-6.18,-15.01]],"mic":[[0.0,-0.65,-0.19],[0.0,-5.7,-13.84]],"first":[[0.0,-0.65,-0.19],[0.0,-5.7,-13.84]],"fixed":[[0.0,-0.65,-0.19],[0.0,-5.7,-13.84]],"all":[[0.0,-0.65,-0.19],[0.0,-5.7,-13.84]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":232333,"j":1,"at":13.492,"rms":-17.8,"contrast":28.8,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":43,"all":307,"fixed":217,"first":217,"n":2,"observed":[123.75,305.5],"err":{"base":[6.78614,6.8994,6.23796,1.51199,0.32697,0.18391],"strike":[6.05189,6.62196,5.90048,1.51091,0.25288,0.14742],"mic":[6.19515,5.9334,5.80991,1.30831,0.27563,0.20881],"first":[6.48666,5.63649,5.89361,1.84993,0.32421,0.30381],"fixed":[6.48666,5.63649,5.89361,1.84993,0.32421,0.30381],"all":[5.51214,5.72282,6.08187,1.30763,0.2503,0.23038]},"tracks":{"obs":[[0.0,-1.17],[0.0,-8.88]],"base":[[0.0,-0.85],[0.0,-6.17]],"strike":[[0.0,-0.85],[0.0,-6.18]],"mic":[[0.0,-0.8],[0.0,-6.64]],"first":[[0.0,-0.65],[0.0,-5.7]],"fixed":[[0.0,-0.65],[0.0,-5.7]],"all":[[0.0,-0.79],[0.0,-6.64]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.0],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.75,305.0]}},{"id":232333,"j":2,"at":18.638,"rms":-17.8,"contrast":27.4,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":31,"all":295,"fixed":217,"first":217,"n":2,"observed":[123.75,305.5],"err":{"base":[5.13818,6.28441,5.74747,1.09195,0.21575,0.09522],"strike":[4.04413,6.08068,5.40739,1.08804,0.16621,0.09617],"mic":[4.22287,6.15872,5.42737,0.66965,0.19182,0.10687],"first":[5.00812,5.64828,5.78932,1.36359,0.36721,0.35617],"fixed":[5.00812,5.64828,5.78932,1.36359,0.36721,0.35617],"all":[4.07272,5.93963,5.49685,0.66449,0.13723,0.1015]},"tracks":{"obs":[[0.0,-0.79],[0.0,-8.29]],"base":[[0.0,-0.85],[0.0,-6.17]],"strike":[[0.0,-0.85],[0.0,-6.18]],"mic":[[0.0,-0.85],[0.0,-7.02]],"first":[[0.0,-0.65],[0.0,-5.7]],"fixed":[[0.0,-0.65],[0.0,-5.7]],"all":[[0.0,-0.85],[0.0,-7.03]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.0],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.75,304.0]}},{"id":232333,"j":3,"at":23.353,"rms":-8.8,"contrast":34.7,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":85,"fixed":85,"first":217,"n":4,"observed":[123.75,305.5],"err":{"base":[6.2072,4.27435,2.37267,2.99143,0.49652,0.17052],"strike":[5.4195,3.81891,2.40521,2.98968,0.42112,0.14715],"mic":[5.4125,3.04721,2.29201,2.82465,0.37228,0.19981],"first":[5.5293,3.38727,2.26877,2.82632,0.34613,0.14942],"fixed":[5.3852,2.89846,2.25831,2.82914,0.37027,0.19145],"all":[5.3852,2.89846,2.25831,2.82914,0.37027,0.19145]},"tracks":{"obs":[[0.0,1.81,1.67,-1.2],[0.0,-6.32,-17.63,-34.3]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"first":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"fixed":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"all":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":232333,"j":4,"at":33.518,"rms":-7,"contrast":39.9,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":217,"fixed":217,"first":217,"n":4,"observed":[123.75,305.5],"err":{"base":[5.43398,5.24341,2.18087,3.20663,0.543,0.18887],"strike":[4.96085,4.67976,2.11572,3.20655,0.47129,0.1646],"mic":[4.30025,3.23685,1.94692,2.95701,0.38914,0.19211],"first":[4.20367,3.42946,1.91982,2.95867,0.37645,0.1487],"fixed":[4.20367,3.42946,1.91982,2.95867,0.37645,0.1487],"all":[4.20367,3.42946,1.91982,2.95867,0.37645,0.1487]},"tracks":{"obs":[[0.0,2.26,2.36,1.24],[0.0,-5.93,-16.93,-32.62]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"first":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"fixed":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"all":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":232333,"j":5,"at":43.945,"rms":-7.9,"contrast":36.7,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":49,"all":181,"fixed":217,"first":217,"n":5,"observed":[123.75,305.5],"err":{"base":[4.39754,6.76094,2.00421,3.71834,0.49131,0.14819],"strike":[4.41861,5.92281,1.90099,3.719,0.40874,0.12875],"mic":[4.06917,4.26164,1.97317,3.74732,0.28403,0.15336],"first":[4.94892,3.70998,1.72732,3.47387,0.25448,0.11258],"fixed":[4.94892,3.70998,1.72732,3.47387,0.25448,0.11258],"all":[4.02028,4.16439,1.98159,3.74576,0.28411,0.1566]},"tracks":{"obs":[[0.0,1.89,2.16,0.64,-0.85],[0.0,-5.11,-15.69,-32.35,-43.62]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.18,-35.02]],"mic":[[0.0,-0.65,-0.18,-3.64,-3.95],[0.0,-7.26,-19.0,-27.33,-36.37]],"first":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"fixed":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"all":[[0.0,-0.64,-0.17,-3.63,-3.95],[0.0,-7.27,-19.01,-27.34,-36.38]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,304.5],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,304.5]}},{"id":232333,"j":6,"at":56.756,"rms":-7.4,"contrast":37.9,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":151,"fixed":151,"first":217,"n":4,"observed":[123.75,305.5],"err":{"base":[5.29753,6.40071,2.45363,3.01118,0.55295,0.24792],"strike":[4.97164,5.56258,2.22102,3.01171,0.4692,0.22007],"mic":[4.20904,3.32795,1.65951,2.62091,0.24089,0.1656],"first":[4.21625,3.20469,1.78404,2.62171,0.25353,0.149],"fixed":[4.26729,3.20488,1.67592,2.61862,0.23909,0.16843],"all":[4.26729,3.20488,1.67592,2.61862,0.23909,0.16843]},"tracks":{"obs":[[0.0,2.19,3.3,0.62],[0.0,-4.94,-14.81,-31.93]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"first":[[0.0,-0.65,-0.19,-3.64],[0.0,-5.7,-13.84,-28.51]],"fixed":[[0.0,-0.64,-0.18,-3.63],[0.0,-5.71,-13.85,-28.52]],"all":[[0.0,-0.64,-0.18,-3.63],[0.0,-5.71,-13.85,-28.52]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":232333,"j":7,"at":67.32,"rms":-7,"contrast":40.2,"lr":0,"lag":0,"c":1,"base":1,"strike":265,"mic":19,"all":217,"fixed":217,"first":217,"n":5,"observed":[123.75,305.5],"err":{"base":[4.81762,6.34824,1.61722,3.68029,0.49332,0.13919],"strike":[4.79414,5.51011,1.48333,3.68096,0.40951,0.11936],"mic":[4.30293,3.27094,1.59503,3.43498,0.21361,0.14474],"first":[4.32112,3.18509,1.44754,3.43583,0.20781,0.10585],"fixed":[4.32112,3.18509,1.44754,3.43583,0.20781,0.10585],"all":[4.32112,3.18509,1.44754,3.43583,0.20781,0.10585]},"tracks":{"obs":[[0.0,1.94,2.1,0.5,-1.06],[0.0,-5.0,-16.0,-31.93,-43.67]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.18,-35.02]],"mic":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"first":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"fixed":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]],"all":[[0.0,-0.65,-0.19,-3.64,-3.96],[0.0,-5.7,-13.84,-28.51,-34.38]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.5,305.25],"fixed":[123.5,305.25],"all":[123.5,305.25]}},{"id":257721,"j":2,"at":9.614,"rms":-25.9,"contrast":34.4,"lr":4.8,"lag":-26,"c":0.06,"base":1,"strike":199,"mic":2,"all":229,"fixed":229,"first":229,"n":3,"observed":[123.75,305.5],"err":{"base":[4.69818,4.42882,3.57535,2.75877,0.10021,0.09326],"strike":[4.31929,4.43342,3.22771,2.75908,0.07431,0.06441],"mic":[4.66495,4.32551,3.44548,2.71359,0.07745,0.07755],"first":[3.47199,4.29948,3.35788,1.82925,0.0785,0.05919],"fixed":[3.47199,4.29948,3.35788,1.82925,0.0785,0.05919],"all":[3.47199,4.29948,3.35788,1.82925,0.0785,0.05919]},"tracks":{"obs":[[0.0,-1.7,-4.06],[0.0,-9.1,-20.59]],"base":[[0.0,-0.85,-2.38],[0.0,-6.17,-15.0]],"strike":[[0.0,-0.85,-2.38],[0.0,-6.17,-15.0]],"mic":[[0.0,-0.84,-2.36],[0.0,-6.28,-15.11]],"first":[[0.0,-0.85,-2.38],[0.0,-7.01,-17.88]],"fixed":[[0.0,-0.85,-2.38],[0.0,-7.01,-17.88]],"all":[[0.0,-0.85,-2.38],[0.0,-7.01,-17.88]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.25],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,304.0]}},{"id":257721,"j":3,"at":18.053,"rms":-16.1,"contrast":39,"lr":4.4,"lag":-32,"c":0.14,"base":1,"strike":265,"mic":7,"all":308,"fixed":295,"first":229,"n":4,"observed":[123.75,305.5],"err":{"base":[4.78559,5.83049,2.36839,3.44242,0.22231,0.07987],"strike":[3.91996,5.19974,2.41795,3.44398,0.18204,0.08068],"mic":[3.11708,4.5597,2.76751,3.3193,0.2098,0.13277],"first":[4.06413,6.25924,2.37095,3.23855,0.2657,0.09812],"fixed":[4.4611,4.95748,2.61439,3.23955,0.18817,0.08538],"all":[4.37481,4.55522,2.91787,3.46018,0.19007,0.1347]},"tracks":{"obs":[[0.0,-1.71,-4.24,-6.95],[0.0,-5.97,-18.37,-39.15]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.83,-2.04,-3.55],[0.0,-7.22,-18.83,-27.42]],"first":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.01,-17.88,-27.37]],"fixed":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.03,-17.89,-27.37]],"all":[[0.0,-0.78,-1.66,-3.55],[0.0,-6.71,-16.47,-27.94]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.75],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,305.0]}},{"id":257721,"j":4,"at":27.608,"rms":-20.1,"contrast":33,"lr":4.5,"lag":-29,"c":0.15,"base":1,"strike":265,"mic":7,"all":139,"fixed":295,"first":229,"n":3,"observed":[123.75,305.5],"err":{"base":[4.92326,6.34708,4.32505,2.43468,0.22556,0.07421],"strike":[4.02024,5.65548,4.56329,2.43398,0.18836,0.09208],"mic":[2.98001,5.13694,4.77373,1.30794,0.19303,0.14354],"first":[3.77692,6.79199,4.4077,1.50516,0.2713,0.08708],"fixed":[4.75022,5.58073,4.78404,1.50077,0.20484,0.08958],"all":[2.95189,4.99208,4.79613,1.30556,0.19309,0.1466]},"tracks":{"obs":[[0.0,-1.74,-4.31],[0.0,-7.85,-20.25]],"base":[[0.0,-0.85,-2.38],[0.0,-6.17,-15.0]],"strike":[[0.0,-0.85,-2.38],[0.0,-6.18,-15.01]],"mic":[[0.0,-0.83,-2.04],[0.0,-7.22,-18.83]],"first":[[0.0,-0.85,-2.38],[0.0,-7.01,-17.88]],"fixed":[[0.0,-0.85,-2.38],[0.0,-7.03,-17.89]],"all":[[0.0,-0.82,-2.04],[0.0,-7.23,-18.84]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.75],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,304.75]}},{"id":257721,"j":5,"at":35.978,"rms":-14,"contrast":40.2,"lr":4.8,"lag":-26,"c":0.14,"base":1,"strike":133,"mic":8,"all":140,"fixed":163,"first":229,"n":4,"observed":[123.75,305.5],"err":{"base":[4.48001,3.81813,1.4896,3.67231,0.19545,0.05752],"strike":[4.4171,3.63015,1.49299,3.67374,0.19241,0.05814],"mic":[2.71184,2.95496,1.81318,3.57083,0.1979,0.11068],"first":[3.61756,4.19228,1.44977,3.46844,0.22162,0.06257],"fixed":[4.01718,3.55028,1.66983,3.46967,0.19958,0.06047],"all":[2.72292,2.90981,1.83584,3.58127,0.20009,0.11265]},"tracks":{"obs":[[0.0,-1.71,-4.15,-7.0],[0.0,-4.73,-18.23,-39.46]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.19]],"mic":[[0.0,-0.81,-2.03,-3.54],[0.0,-7.21,-18.77,-27.53]],"first":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.01,-17.88,-27.37]],"fixed":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.04,-17.9,-27.38]],"all":[[0.0,-0.8,-2.02,-3.53],[0.0,-7.24,-18.8,-27.56]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.75],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,304.75]}},{"id":257721,"j":6,"at":45.524,"rms":-14.4,"contrast":35.1,"lr":4.8,"lag":-27,"c":0.12,"base":1,"strike":265,"mic":21,"all":218,"fixed":295,"first":229,"n":4,"observed":[123.75,305.5],"err":{"base":[4.84634,7.62018,2.69162,3.8078,0.34861,0.0955],"strike":[4.13098,6.78205,2.68526,3.8077,0.28438,0.08299],"mic":[4.14144,5.21305,2.75364,4.50583,0.27775,0.16399],"first":[3.97146,8.04894,2.71344,3.32456,0.39864,0.12148],"fixed":[4.53941,6.42216,2.88532,3.32078,0.28647,0.09402],"all":[3.81964,5.00763,2.92705,4.38531,0.23704,0.15879]},"tracks":{"obs":[[0.0,-1.78,-4.44,-7.02],[0.0,-7.24,-19.35,-39.17]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.66,-0.21,-3.67],[0.0,-5.43,-13.47,-28.53]],"first":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.01,-17.88,-27.37]],"fixed":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.03,-17.89,-27.37]],"all":[[0.0,-0.64,-0.21,-3.64],[0.0,-5.81,-13.92,-28.46]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.5,305.25],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.5,305.25]}},{"id":257721,"j":7,"at":54.997,"rms":-15.3,"contrast":38.9,"lr":5.2,"lag":-28,"c":0.12,"base":1,"strike":265,"mic":43,"all":308,"fixed":295,"first":229,"n":4,"observed":[123.75,305.5],"err":{"base":[4.92997,6.33849,2.45901,3.33071,0.26989,0.09125],"strike":[4.30654,5.50335,2.51483,3.33227,0.20799,0.08399],"mic":[3.99282,4.95061,2.76649,3.35146,0.19615,0.11821],"first":[4.09312,6.76724,2.4946,3.12683,0.3216,0.11463],"fixed":[4.30816,5.2645,2.68186,3.12783,0.21568,0.09201],"all":[3.81094,4.61946,2.8889,3.34846,0.18215,0.1342]},"tracks":{"obs":[[0.0,-1.78,-4.25,-6.96],[0.0,-6.13,-19.32,-37.6]],"base":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.17,-15.0,-28.19]],"strike":[[0.0,-0.85,-2.38,-3.54],[0.0,-6.18,-15.01,-28.18]],"mic":[[0.0,-0.8,-1.67,-3.57],[0.0,-6.64,-16.41,-27.86]],"first":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.01,-17.88,-27.37]],"fixed":[[0.0,-0.85,-2.38,-3.54],[0.0,-7.03,-17.89,-27.37]],"all":[[0.0,-0.78,-1.66,-3.55],[0.0,-6.71,-16.47,-27.94]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,305.0],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,305.0]}},{"id":257721,"j":8,"at":65.26,"rms":-16,"contrast":37.2,"lr":3.8,"lag":-32,"c":0.21,"base":1,"strike":133,"mic":14,"all":205,"fixed":163,"first":229,"n":5,"observed":[123.75,305.5],"err":{"base":[5.08969,3.43664,1.57416,4.86418,0.15433,0.05536],"strike":[5.01931,3.28507,1.59462,4.86279,0.15241,0.05682],"mic":[4.15656,2.9857,1.78581,4.87055,0.13586,0.08104],"first":[4.44751,3.72651,1.42341,4.38585,0.1807,0.04488],"fixed":[4.51247,3.3292,1.69977,4.37971,0.16745,0.05435],"all":[4.45913,3.0701,1.70952,4.37014,0.134,0.0699]},"tracks":{"obs":[[0.0,-1.62,-3.96,-6.75,-8.73],[0.0,-8.07,-18.26,-38.56,-48.75]],"base":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.17,-15.0,-28.19,-35.03]],"strike":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-6.18,-15.01,-28.19,-35.03]],"mic":[[0.0,-0.78,-1.67,-3.56,-4.42],[0.0,-6.53,-15.95,-27.65,-35.19]],"first":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-7.01,-17.88,-27.37,-35.95]],"fixed":[[0.0,-0.85,-2.38,-3.54,-4.62],[0.0,-7.04,-17.9,-27.38,-35.97]],"all":[[0.0,-0.83,-2.04,-3.55,-4.53],[0.0,-7.22,-18.82,-27.43,-36.44]]},"predicted":{"base":[123.75,305.25],"strike":[123.75,305.25],"mic":[123.75,304.0],"first":[123.75,304.0],"fixed":[123.75,304.0],"all":[123.75,304.75]}}],"used":{"1":{"angle":24,"hit":24,"azimuth":162,"distance":1.5,"micHeight":1.2},"2":{"angle":24,"hit":24,"azimuth":162,"distance":2,"micHeight":1.7},"7":{"angle":24,"hit":24,"azimuth":0,"distance":1.5,"micHeight":1.2},"8":{"angle":24,"hit":24,"azimuth":0,"distance":2,"micHeight":1.7},"14":{"angle":24,"hit":24,"azimuth":18,"distance":2,"micHeight":1.7},"19":{"angle":24,"hit":24,"azimuth":36,"distance":1.5,"micHeight":1.2},"21":{"angle":24,"hit":24,"azimuth":36,"distance":4,"micHeight":1.05},"31":{"angle":24,"hit":24,"azimuth":72,"distance":1.5,"micHeight":1.2},"43":{"angle":24,"hit":24,"azimuth":108,"distance":1.5,"micHeight":1.2},"49":{"angle":24,"hit":24,"azimuth":126,"distance":1.5,"micHeight":1.2},"85":{"angle":12,"hit":24,"azimuth":36,"distance":1.5,"micHeight":1.2},"133":{"angle":38,"hit":24,"azimuth":162,"distance":1.5,"micHeight":1.2},"139":{"angle":38,"hit":24,"azimuth":0,"distance":1.5,"micHeight":1.2},"140":{"angle":38,"hit":24,"azimuth":0,"distance":2,"micHeight":1.7},"151":{"angle":38,"hit":24,"azimuth":36,"distance":1.5,"micHeight":1.2},"163":{"angle":38,"hit":24,"azimuth":72,"distance":1.5,"micHeight":1.2},"181":{"angle":38,"hit":24,"azimuth":126,"distance":1.5,"micHeight":1.2},"199":{"angle":18,"hit":20,"azimuth":162,"distance":1.5,"micHeight":1.2},"205":{"angle":18,"hit":20,"azimuth":0,"distance":1.5,"micHeight":1.2},"217":{"angle":18,"hit":20,"azimuth":36,"distance":1.5,"micHeight":1.2},"218":{"angle":18,"hit":20,"azimuth":36,"distance":2,"micHeight":1.7},"229":{"angle":18,"hit":20,"azimuth":72,"distance":1.5,"micHeight":1.2},"265":{"angle":32,"hit":28,"azimuth":162,"distance":1.5,"micHeight":1.2},"295":{"angle":32,"hit":28,"azimuth":72,"distance":1.5,"micHeight":1.2},"307":{"angle":32,"hit":28,"azimuth":108,"distance":1.5,"micHeight":1.2},"308":{"angle":32,"hit":28,"azimuth":108,"distance":2,"micHeight":1.7}}};
 temples.push({name:'ハワイ平等院',city:'オアフ島',D:118,H:131.064,h:36.576,T:120,upperWall:null,partials:[123.75,305,354.75,440.625,629.75],f:123.75,t60:null,beat:null});
 partialLevels.push([40,37,21.5,18,13.5]);
-const fieldVideos=['3aMcrTGyrcQ','CYviPZKDQWQ','TCyzfx7Jcso'];
 
 // The blind profile for this case starts from published dimensions alone.
 temples.push({name:'總持寺',city:'横浜・鶴見',D:190,H:245,h:54,T:200,upperWall:null,
@@ -5059,7 +5056,6 @@ reliefs.push({cap:19,total:322,src:'https://teishoin.net/soji/jihou.html',
   note:'総高322 cm。笠は推定値。資料の重量と断面の推定に大きな差があります。'});
 recordMass[15]=sectionTonnes[15]=18.75;
 partialLevels.push([38,40,39,37,39]);
-fieldVideos[15]='CyA0fBZ_OzM';
 const previousReliefs=reliefs.map(form=>({...form}));
 const profileReport='https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/PHOTO-PROFILES.md';
 for(const key of Object.keys(photoFits)){
@@ -5267,14 +5263,28 @@ const labMode=new URLSearchParams(location.search).get('lab')==='1';
 document.body.classList.toggle('labMode',labMode);
 $('switchMode').href=labMode?'?':'?lab=1';
 $('switchMode').textContent=labMode?'試奏画面に戻る':'詳しい検証画面を開く';
-const videoSources={15:fieldVideos[15],0:'3aMcrTGyrcQ',1:'CYviPZKDQWQ',2:'TCyzfx7Jcso',3:'fxmvtMn72Qs',4:'9i2TBpWzlhk',5:'UfSV2UD1-UQ',8:'Mderbdh7P8U'};
+// Approximate contact times in seconds. Related footage may show a different bell.
+const videoSources={
+ 0:{id:'3aMcrTGyrcQ',strike:7260,study:true},
+ 1:{id:'CYviPZKDQWQ',strike:3620,study:true},
+ 2:{id:'TCyzfx7Jcso',strike:23,study:true},
+ 3:{id:'fxmvtMn72Qs',related:true},
+ 4:{id:'9i2TBpWzlhk',strike:980},
+ 5:{id:'UfSV2UD1-UQ',related:true},
+ 8:{id:'Mderbdh7P8U',related:true},
+ 15:{id:'CyA0fBZ_OzM',strike:29,study:true}
+};
+function videoHref(video){
+ const url='https://www.youtube.com/watch?v='+video.id;
+ return video.strike==null?url:url+'&t='+Math.max(0,video.strike-1)+'s';
+}
 const originals={
  12:['https://cdn.freesound.org/previews/843/843521_275155-hq.mp3','https://freesound.org/people/Echograin/sounds/843521/',0],
  13:['https://www.eikando.or.jp/media/Bonsho.mp3','https://www.eikando.or.jp/keidaizu.html',0],
  14:['https://cdn.freesound.org/previews/516/516051_843915-hq.mp3','https://freesound.org/people/Filmscore/sounds/516051/',9.8]
 };
-const refButton=$('refButton'),refLink=$('refLink'),refFile=$('refFile');
-let reference=null,customURL='',failedSource=false;
+const refButton=$('refButton'),refLink=$('refLink'),fieldVideo=$('fieldVideo');
+let reference=null,failedSource=false;
 // Attenuate audition only. Approximate RMS match over the first three
 // seconds of each unedited preset. Never feed this back into the model.
 function setReferenceVolume(a){
@@ -5285,26 +5295,26 @@ function setReferenceVolume(a){
    newStrike:{12:.312,13:.077,14:.130}
  };
  const levels=auditions[comparison];
- const trim=customURL ? .35 : (levels[templeIndex]??.35);
+ const trim=levels[templeIndex]??.35;
  a.volume=Math.min(1,trim*MAX_LIFT)*Number(volume.value)/100;a.muted=!Number(volume.value);
 }
 function refreshReference(){
  const original=originals[templeIndex],video=videoSources[templeIndex];
- const relatedVideo=[3,5,8].includes(templeIndex);
- const canPlay=!!customURL||!!original&&!failedSource;
- const linked=!canPlay&&(video||original);
+ const canPlay=!!original&&!failedSource;
  refButton.hidden=!canPlay;
- refLink.hidden=!linked;
- $('chooseRef').hidden=!original&&(!video||relatedVideo);
- $('forgetRef').hidden=!customURL;
- refButton.textContent=reference?'■ 録音を停止':customURL?'▶ 手元の録音':'▶ 実録音';
+ refButton.textContent=reference?'■ 録音を停止':'▶ 実録音';
  refButton.setAttribute('aria-pressed',!!reference);
- refButton.title=reference?'録音を停止':customURL?'選んだ音声ファイルを再生':'現地の録音を再生';
- if(linked){
-   refLink.href=original?original[1]:'https://www.youtube.com/watch?v='+video;
-   refLink.textContent=video?(relatedVideo?'参考映像 ↗':'実録映像 ↗'):'録音元 ↗';
+ refButton.title=reference?'録音を停止':'現地の録音を再生';
+ const url=video?videoHref(video):failedSource&&original?.[1];
+ refLink.hidden=!url;
+ if(url){
+   refLink.href=url;
+   refLink.textContent=video?(video.related?'参考映像 ↗':'実録映像 ↗'):'録音元 ↗';
    refLink.title=video?'YouTubeで開く':'録音元で聴く';
- }
+ }else refLink.removeAttribute('href');
+ fieldVideo.hidden=!video?.study;
+ if(video?.study)fieldVideo.href=url;
+ else fieldVideo.removeAttribute('href');
 }
 function endReference(){
  if(!reference)return;
@@ -5314,42 +5324,33 @@ function endReference(){
  a.removeAttribute('src');a.load();
  refreshReference();state();
 }
-function forgetReference(){
+function resetReference(){
  endReference();
- if(customURL)URL.revokeObjectURL(customURL);
- customURL='';refFile.value='';failedSource=false;
- refreshReference();
+ failedSource=false;
 }
 function audition(){
  if(reference){endReference();message('');return}
  const original=originals[templeIndex];
- if(!customURL&&(!original||failedSource))return;
+ if(!original||failedSource)return;
  handOffAudio();
  const a=reference=new Audio();
  const failed=()=>{
    if(reference!==a)return;
-   failedSource=!customURL;
+   failedSource=true;
    endReference();
-   message(customURL?'この録音は再生できません':'録音元のリンクからお聴きください',3500);
+   message('録音元のリンクからお聴きください',3500);
  };
  a.onended=()=>{if(reference===a){endReference();message('')}};
  a.onerror=failed;
  a.onplaying=()=>{if(reference===a)message('実録音を再生中')};
- a.src=customURL||original[0];
- if(!customURL&&original[2])a.currentTime=original[2];
+ a.src=original[0];
+ if(original[2])a.currentTime=original[2];
  setReferenceVolume(a);
  message('録音を読み込み中…');refreshReference();state();
  a.play().catch(failed);
 }
 refButton.onclick=audition;
-refLink.onclick=$('fieldVideo').onclick=handOffAudio;
-$('chooseRef').onclick=()=>refFile.click();
-$('forgetRef').onclick=()=>{forgetReference();message('')};
-refFile.onchange=()=>{
- const file=refFile.files?.[0];if(!file)return;
- forgetReference();customURL=URL.createObjectURL(file);
- refreshReference();audition();
-};
+refLink.onclick=fieldVideo.onclick=handOffAudio;
 refreshReference();
 
 
@@ -5942,7 +5943,7 @@ for(const id of compareButtons)$(id).onclick=()=>selectStrike(id);
 function clearTemple(){
  comparison='newStrike';$('strikeCompare').hidden=true;
  endCase();
- forgetReference();message("");
+ resetReference();message("");
  clearFit();
  stopPathAudio();cancelScan();activePosition=null;
  templeIndex=-1;templeOriginal=null;templePicker.value='';refreshReference();
@@ -5951,7 +5952,7 @@ function clearTemple(){
 function chooseTemple(){
  endCase();
  if(!templePicker.value){clearTemple();return}
- if(templeIndex!==Number(templePicker.value))forgetReference();
+ if(templeIndex!==Number(templePicker.value))resetReference();
  templeIndex=Number(templePicker.value);refreshReference();
  const r=temples[templeIndex];
  $('strikeCompare').hidden=!compareStrike;
@@ -5962,8 +5963,6 @@ function chooseTemple(){
  if(comparison==='oldStrike')templeOriginal.legacyField=true;
  current={...templeOriginal};if(labMode){resetPath();initSurvey(templeIndex);studyVisibility(templeIndex)}
  $('templeCard').hidden=false;
- $('fieldVideo').hidden=!fieldVideos[templeIndex];
- if(fieldVideos[templeIndex])$('fieldVideo').href='https://www.youtube.com/watch?v='+fieldVideos[templeIndex];
  stop();update();
 }
 templePicker.onchange=chooseTemple;
