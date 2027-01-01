@@ -67,8 +67,6 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 .sectionView strong{font-size:14px}
 #mixBar{display:flex;height:10px;border-radius:4px;overflow:hidden;margin:11px 0 18px;background:#263339}
 #mixBar i{height:100%}
-#material #alloyNote{margin:4px 0 13px}
-#alloyLink{color:var(--gold);white-space:nowrap;text-underline-offset:3px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}
 .pane .note{margin:12px 0 0;line-height:1.65;font-size:13px;color:#aabcc4}
 #recipeParams .tune+.tune{margin-top:clamp(4px,1.25vh,12px)}
@@ -288,7 +286,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #fieldFile::file-selector-button,#forgetFile{font-size:13px;border:1px solid #e9c38a77;background:none;padding:6px 9px;cursor:pointer;color:var(--gold);border-radius:7px;margin-right:8px}
 #forgetFile{margin:0 0 12px}
 #renderStatus{color:#91d4d0}
-#recordStatus,#massNote{color:var(--gold)}
+#recordStatus{color:var(--gold)}
 #study details+details{margin-top:0;border-top:0}
 #studyTitle{font-size:18px;color:var(--bright)}
 #study h3{margin:14px 0 8px;font-size:15px}
@@ -324,8 +322,8 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #templeCard .lab{border-top:1px solid #ffffff20;margin-top:8px}
 .lab summary{cursor:pointer;padding:9px 0;min-height:37px;color:var(--bright);font-size:14px}
 .lab details summary{font-size:13px;color:var(--gold)}
-#templeCard .lab .note,#recordCheck,#overview,#azNote{font-size:12px;line-height:1.65;margin:5px 0 10px}
-#overview,#recordCheck,#fitMsg,#templeCard a{color:var(--gold)}
+#templeCard .lab .note,#recordCheck,#azNote{font-size:12px;line-height:1.65;margin:5px 0 10px}
+#recordCheck,#fitMsg,#templeCard a{color:var(--gold)}
 #recordCheck{white-space:pre-line}
 #templeCard .lab h4{margin:12px 0 6px;font:500 13px sans-serif;color:var(--bright)}
 .fitGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -419,7 +417,8 @@ body:not(.labMode) #about{max-width:min(460px,93vw)}
 #azNote{display:flex;align-items:center;gap:12px;padding:12px;background:#09171f95;border-radius:10px;color:#c2d5d9;font-size:13px}
 #viewAngle{flex-shrink:0;width:76px}
 .tabs button{letter-spacing:.04em;white-space:nowrap}
-#bodyParams,#metalParams,#woodParams{margin-bottom:12px}
+#metalParams,#woodParams{margin-bottom:12px}
+#shape{padding-bottom:12px}
 .expand{border-top:1px solid var(--line);padding:0;margin:0}
 .expand summary{display:flex;align-items:center;justify-content:space-between;color:#c0d0d3;font-size:14px;cursor:pointer;list-style:none;padding:15px 0;line-height:1.5}
 .expand summary::-webkit-details-marker{display:none}
@@ -429,7 +428,6 @@ body:not(.labMode) #about{max-width:min(460px,93vw)}
 .expand[open]{padding-bottom:12px}
 .pane>.note:last-of-type{margin-bottom:13px}
 .controls .woodHead{margin-top:15px}
-#shapeExtra{padding-bottom:4px}
 #striker #replaceWood{margin:7px 0 14px}
 #guide,#extraGuide{pointer-events:none}
 #sources a,#about a{color:var(--gold);text-underline-offset:3px}
@@ -469,8 +467,8 @@ body.labMode #switchMode{color:var(--gold)}
 #sectionPath>path:nth-child(2){fill:#d1a66a;stroke:#ffdf98;stroke-width:1.6}
 #viewAngle{transform:scaleX(-1)}
 #inset svg[viewBox="0 0 48 48"]{transform:scaleX(-1)}
-#shapeExtra .value,#woodParams .value{flex-wrap:wrap;gap:2px 5px}
-#shapeExtra output,#woodParams output{margin-left:auto}
+#bodyParams .value,#woodParams .value{flex-wrap:wrap;gap:2px 5px}
+#bodyParams output,#woodParams output{margin-left:auto}
 @media(max-width:480px){.tune .value output{font-size:13px}.controls .groupHead h2{font-size:16px}.controls .groupHead{gap:4px}}
 </style></head>
 <body>
@@ -624,7 +622,6 @@ body.labMode #switchMode{color:var(--gold)}
 
 <section id="templeCard" hidden aria-label="実測値と計算値の比較">
  <div class="cmpTop"><strong id="templeName"></strong><button id="restoreTemple">設定を戻す</button></div>
- <p class="note" id="overview"></p>
  <table class="cmp" aria-label="鐘の測定と現在の設定の比較">
   <thead><tr><th scope="col">比較項目</th><th scope="col">資料</th><th scope="col">計算</th><th scope="col">差</th></tr></thead>
   <tbody id="cmpValues" aria-live="polite"></tbody>
@@ -690,8 +687,7 @@ body.labMode #switchMode{color:var(--gold)}
  <p class="note">この幅は感度を見る仮定です。資料の測定精度や統計的な信頼区間は示していません。現在の編集内容には連動しません。</p></details>
 
  <div id="chionMass" hidden>
-  <p class="note"><a href="https://www.chion-in.or.jp/special/joya/" target="_blank" rel="noopener noreferrer">知恩院の案内 ↗</a> は約70 t。<a href="https://www.at-takaoka.co.jp/casting/history1-5.html" target="_blank" rel="noopener noreferrer">石野亨氏の解説 ↗</a> は知恩院を含む大鐘3口を約25〜36 tとしています。資料間で差があり、知恩院の秤量記録は確認できていません。</p>
-  <p class="note">別資料の概算範囲の両端も試せます。70 tの試算では下胴が縁より厚くなります。</p>
+  <p class="note">70 tの試算では下胴が縁より厚くなります。</p>
   <div class="ab"><button id="test25">約25 t</button><button id="test36">約36 t</button></div>
 
  </div>
@@ -728,18 +724,15 @@ body.labMode #switchMode{color:var(--gold)}
  <div class="caption">形状プリセット<span class="tag" id="shapeTag"></span></div>
  <div class="options" role="group" aria-label="鐘の形状" id="forms"></div>
  <div id="bodyParams"></div>
- <details class="expand"><summary>笠・肩・裾・厚みの調整</summary><p id="shapeSource" class="note" hidden><span id="shapeBasis"></span> <a id="shapeLink" target="_blank" rel="noopener noreferrer">形状の資料 ↗</a></p>
- <div id="shapeExtra"></div>
  <div class="insight sectionView unevenBox"><svg id="unevenView" viewBox="0 0 76 76" aria-label="縁を下から見た厚さの分布"></svg><div><strong>縁の厚みの分布（右の点が打点）</strong><div id="variationInfo"></div></div></div>
  <div class="insight sectionView">
   <svg id="edgeView" viewBox="0 0 146 91" aria-label="下部の縁の断面寸法"></svg>
   <div><strong>縁の断面</strong><div id="rimVal"></div><div id="innerVal"></div></div>
- </div></details>
+ </div>
 </div>
 <div id="material" class="pane" hidden>
  <div class="caption">材質プリセット<span class="tag" id="metalTag"></span></div>
  <div class="options metals" role="group" aria-label="鐘の材質" id="metals"></div>
- <p id="alloyNote" class="note" hidden><span id="alloyDetail"></span> <a id="alloyLink" target="_blank" rel="noopener noreferrer">参考資料 ↗</a></p>
  <div class="value"><span class="caption">元素の配合率</span><small id="sum">合計 100%</small></div>
  <div id="mixBar" aria-hidden="true"></div><div id="recipeParams"></div>
  <p class="note">質量の割合です。動かした成分を優先し、残りを自動調整します。</p>
@@ -819,9 +812,6 @@ body.labMode #switchMode{color:var(--gold)}
   <button id="usePeaks" disabled>微調整にピークを転記</button>
   <button id="forgetFile">録音をクリア</button>
  </details>
- <h3>プリセットに使った寸法</h3>
- <p id="measuredInputs"></p><p id="massNote"></p>
- <p class="note" id="assumptions"></p>
  <details>
   <summary>計算と検証の方法</summary>
   <p>基音、60 dB減衰時間とうなりは大熊（1997）、第2〜5部分音と寸法は栗原（1981）を参照しています。永観堂は寺の資料と公開音声です。音色比較では同じ時点の周波数と音圧を対にしています。</p>
@@ -831,7 +821,6 @@ body.labMode #switchMode{color:var(--gold)}
   <p>縁厚が資料にある鐘では、胴の傾きから縁が厚い部分の高さを推定します。質量の目安があり胴厚が不明な場合、胴の張り出しと肩幅を見直し、半径と縁厚の積の平方根を裾の垂直部分の長さの目安にします。肩と下胴の厚さは共通の仮定から出発し、内側が滑らかに縁につながるようにします。胴の張り出しを直した程度に応じて元の推定質量を更新し、質量の目安と照らして胴厚を推定します。両者の比が1.3倍を超えると目安の重みを下げ、1.6倍以上では実測6口の胴厚と口径の比の中央値を使います。その後、乳や帯、撞座、竜頭を加えた総質量を使い、笠・肩・縁の高さ・内側の曲線を制限内で見直します。食い違いが大きいときは文献の薄い胴を参考にし、推定中部径を直線に近づけます。しきい値と推定する断面には仮定があります。手動での変更には再適用しません。</p>
   <p>胴厚の実測値がある場合は固定し、質量の目安があれば下胴で調整します。胴厚と質量の記録がないときは、縁厚と口径の比に応じて実測図8口の傾向を使い、胴厚、笠厚と縁の高さの推定を見直します。寸法や質量だけでは一意に形を決められません。</p>
   <p>断面推定の検証では、画面の共通補正を外し、ほかの鐘の縁厚・口径・身高と振動数から別の共通式を求めました。13口から1口ずつ外した場合、基音〜第5部分音の平均絶対誤差率は断面推定前の11.315%から7.688%に、知恩院・新薬師寺・宇治の平等院・増上寺をまとめて外した場合は15.077%から9.095%になりました。推定方法を検討した際に4口の誤差を参照しています。実録音の一番強い成分が、予測した部分音と一致するとは限りません。</p>
-  <p>配合率は質量比です。東大寺は原料の記録から推定し、ほかの鐘は類例または一般的な配合を仮定しています。鋳造時の損失、偏析や微量元素を含む実物の分析値は未確認です。材質タブから根拠を確認できます。</p>
   <p>配合から密度、ポアソン比、強度、靱性などを求めます。各寺のプリセットでは配合を固定し、断面と実効ヤング率、内部損失を再推定しました。配合スライダーではヤング率と内部損失の推定値に合金モデルの相対変化を反映します。材質ボタンを押すと選んだ材料の標準値に切り替わります。</p>
   <p>部分音のずれを抑えるため、内部損失や厚みのむらも推定しています。増上寺と永観堂では各1打のピーク、減衰、打撃直後の音量、音色の推移から、内部粘性や聴く方向を含む候補を比較しました。東大寺は公表された撞木を使い、文献の測定値と比較しました。個別調整後の一致は未知の鐘に対する予測精度を表しません。</p>
   <p>「実測値から微調整」は現在の鐘を起点に最大4回の反復で、測定値との残差と変更量を同時に抑えます。数値を入れた金属の質量や周波数に強制的に合わせる処理はありません。60 dB減衰を空にすると内部損失は固定します。候補を反映した後も各スライダーを調整できます。</p>
@@ -843,14 +832,9 @@ body.labMode #switchMode{color:var(--gold)}
   <p>選択した鐘と同じ個体でも、吊り方や撞木、気象条件、録音位置によって結果が変わります。現地の建物や収録機器は再現していません。試聴は1回の測定時点の音色を比べるための近似です。</p>
  </details>
  <h3>測定資料</h3>
- <div class="studyLinks"><a href="https://byodo-in.com/explore/" target="_blank" rel="noopener noreferrer">ハワイ平等院　Sacred Bell ↗</a>
+ <div class="studyLinks">
   <a href="https://www.eikando.or.jp/keidaizu.html" target="_blank" rel="noopener noreferrer">永観堂　公式録音 ↗</a>
-  <a href="https://www.eikando.or.jp/pdf/Bonsho.pdf" target="_blank" rel="noopener noreferrer">結城浩徳『永観堂の梵鐘』寸法と推定質量 ↗</a>
-  <a href="https://www.zojoji.or.jp/mame/" target="_blank" rel="noopener noreferrer">増上寺　大梵鐘の公表質量 ↗</a>
   <a href="https://freesound.org/people/Echograin/sounds/843521/" target="_blank" rel="noopener noreferrer">増上寺　Gerhard Funabiki-Senz / Echograin（CC BY 4.0、解析に使用）↗</a>
-  <a href="https://www.mlit.go.jp/tagengo-db/R1-00384.html" target="_blank" rel="noopener noreferrer">平等院　観光庁の解説 ↗</a>
-  <a href="https://www.mlit.go.jp/kankocho/jirei_shien/content/001475654.pdf#page=64" target="_blank" rel="noopener noreferrer">建長寺　観光庁の解説 ↗</a>
-  <a href="https://kyotofukoh.jp/report284.html" target="_blank" rel="noopener noreferrer">方広寺　参考資料の質量 ↗</a>
   <a href="https://commons.wikimedia.org/wiki/File:Bonsyou5599.ogg" target="_blank" rel="noopener noreferrer">長命寺　Jnn（Wikimedia Commons）↗</a>
   <a href="https://commons.wikimedia.org/wiki/File:Konkaikomyoji_05.ogv" target="_blank" rel="noopener noreferrer">金戒光明寺　除夜の鐘（Wikimedia Commons）↗</a>
 
@@ -860,12 +844,7 @@ body.labMode #switchMode{color:var(--gold)}
   <a href="https://www.jstage.jst.go.jp/article/jasj/54/2/54_KJ00001451001/_pdf#page=7" target="_blank" rel="noopener noreferrer">大熊恒靖（1998）部分音の周波数比　付表 ↗</a>
   <a href="https://www.jstage.jst.go.jp/article/jinstmet1950a/14/12/14_12_22/_pdf/-char/ja#page=2" target="_blank" rel="noopener noreferrer">森永・養田（1950）梵鐘の解説　縦断面と各部の厚さ ↗</a>
   <a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/PROFILE-CHECK.md" target="_blank" rel="noopener noreferrer">断面・質量と実録音の比較結果 ↗</a>
-  <a href="https://www.ishichou.co.jp/campaign/sojiji-dl/index.php" target="_blank" rel="noopener noreferrer">總持寺　大梵鐘の重量の参考資料 ↗</a>
-  <a href="https://www.at-takaoka.co.jp/casting/history1-5.html" target="_blank" rel="noopener noreferrer">石野亨『鋳物の歴史』大鐘の重量 ↗</a>
-  <a id="chionStudy" href="https://www.chion-in.or.jp/special/joya/" target="_blank" rel="noopener noreferrer">知恩院　大鐘の寸法・重さ ↗</a>
   <a href="https://www.eng-book.com/pdfs/cc204d064dad453cd627e8781b67f851.pdf#page=1" target="_blank" rel="noopener noreferrer">ケヤキの強度と曲げヤング係数の参考値 ↗</a>
-  <a id="profileStudy" target="_blank" rel="noopener noreferrer" hidden>鐘の形状に関する資料 ↗</a>
-  <a id="logStudy" href="https://www.todaiji.or.jp/information/shoro/" target="_blank" rel="noopener noreferrer">東大寺　鐘楼と撞木の寸法 ↗</a>
  </div>
 </dialog>
 <dialog id="wavDialog" aria-labelledby="wavHeading" aria-describedby="wavSummary">
@@ -889,13 +868,12 @@ body.labMode #switchMode{color:var(--gold)}
 <p>「鐘を撞く」か鐘の絵を押すと、撞木が振り下ろされます。鐘や撞木の設定は次の一打から反映されます。再生中でも続けて撞けます。</p>
 <p>録音や映像がある寺院では「鐘を撞く」の隣に比較ボタンが現れます。「実録音」で現地の音を再生し、「鐘を撞く」で試奏に切り替えます。「実録映像」は鐘を撞く直前を目安に、別タブで開きます。参考映像は同じ寺の別の鐘や復元鐘の場合があります。</p>
 <p>サイコロで一つずつ設定を変えられます。鐘の金色の点を上下に、人の姿を左右にドラッグできます。厚みを調整すると断面が現れます。</p>
-<p>寺院の設定は公開資料と推定によるものです。録音の再生と映像の閲覧にはインターネット接続が必要です。</p>
+<p>録音の再生と映像の閲覧にはインターネット接続が必要です。</p>
 <details class="expand"><summary>録音の出典</summary>
 <p>増上寺　<a href="https://freesound.org/people/Echograin/sounds/843521/" target="_blank" rel="noreferrer">Gerhard Funabiki-Senz / Echograin #843521</a><br>
 ハワイ平等院　<a href="https://freesound.org/people/Filmscore/sounds/516051/" target="_blank" rel="noreferrer">Filmscore #516051</a><br>Freesound 試聴版（再生時に音量を調整） ・ <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
 <p>永観堂　<a href="https://www.eikando.or.jp/keidaizu.html" target="_blank" rel="noreferrer">永観堂公式サイト</a></p>
 </details>
-<p><a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/PHOTO-PROFILES.md" target="_blank" rel="noopener noreferrer">実物写真・外形・録音の比較 ↗</a></p>
 <p><a id="switchMode" href="?lab=1">詳しい検証画面を開く</a></p>
 <div class="labOnly"><p>録音との比較表にある過去の検証結果は、高次の振動と反射を更新する前のものです。現在の試奏と再計算には新しいモデルを使います。</p>
 <h3>形と振動</h3>
@@ -905,7 +883,7 @@ body.labMode #switchMode{color:var(--gold)}
 <p>衝突中は、めり込みの深さと速度から力を求め、広がる接触面と各振動の動きを互いに反映します。打撃後の振動エネルギーと、聴く位置に届く音圧は別に計算します。高域の粘性損失には緩和を仮定し、反射には全方向の放射の二乗平均平方根を使います。いずれも近似です。</p><h3>材質と打撃</h3>
 <p>配合は質量比です。配合を変えるとヤング率、内部損失係数、降伏強さ、破壊靱性を推定し直します。内部損失係数は振動エネルギーが金属内部で失われる度合いで、100 ppmは0.0001です。材質や木の数値は代表値をもとにした仮定です。鋳造、熱処理、木の含水率は個別に扱っていません。実在しない組み合わせも選べます。</p>
 <p>金色の点を上下にドラッグして打点を指定できます。木部の長さと重さ、密度から直径を求めます。金具の質量は慣性に加えます。木口と鐘の曲率、衝突時のエネルギーと両方の材質から接触面の広さを推定し、面内の圧力分布で各振動の励起を計算します。静止時の隙間は3.5 cmです。吊り紐の長さと角度から衝突速度を求め、撞木の縦振動と鐘の各モードが打点に及ぼす動きを計算します。鐘の振動には水平方向の力を使い、撞木の曲げには壁の傾きと木口の中心からのずれを考慮します。打点が欠けた場合は円形の木口を高さ方向に分割し、残った面積と縁の位置から力を求めます。穴より細い木口は縁をかすめる近似です。</p>
-<p>寺院を選ぶと、寸法や実録音、文献をもとにしたプリセットを読み込みます。各項目は手動で変更できます。「元に戻す」で選んだ寺院の設定に戻ります。聴く位置や撞木、鐘の内側の形には推定値が含まれます。</p>
+<p>寺院を選ぶとプリセットを読み込みます。各項目は手動で変更できます。「元に戻す」で選んだ寺院の設定に戻ります。</p>
 <p>縁の上の厚み補正は、胴の中央と縁の間の肉厚を滑らかに変えます。木口の丸みは撞木の半径と先端の曲率半径の比です。0%で平面、100%で半球となり、接触の広さと力の立ち上がりに影響します。平らな面の接触は近似です。</p>
 <h3>変形と破断</h3>
 <p>接触面の圧力と曲げ荷重に応じて、木のつぶれや鐘の永久変形を求めます。座屈は打点近くを浅いアーチとみなして、押し込むと荷重が下がり始める点から推定します。亀裂は応力拡大係数と破壊靱性、または引き伸ばされた割合で判定し、変形に使えるエネルギーから進展量を求めます。亀裂が局所的な破片を囲む長さに達すると、その部分が脱落します。</p>
@@ -932,7 +910,6 @@ body.labMode #switchMode{color:var(--gold)}
 <a href="https://pubmed.ncbi.nlm.nih.gov/22352524/" target="_blank" rel="noreferrer">韓国鐘の空洞共鳴と音響伝達</a>
 <a href="https://www.jstage.jst.go.jp/article/jasj/53/3/53_KJ00003053938/_article/-char/ja/" target="_blank" rel="noreferrer">大熊恒靖「梵鐘の音の減衰時間に関する時代的変遷」表1</a>
 <a href="https://www.kptc.jp/mtc/wp-content/uploads/2010_07-8_013-014.pdf" target="_blank" rel="noreferrer">梵鐘の音色と原料の配合</a>
-<a href="https://www.eikando.or.jp/pdf/Bonsho.pdf" target="_blank" rel="noreferrer">永観堂の梵鐘について</a>
 <a href="https://www.jstage.jst.go.jp/article/pscjspe/2024S/0/2024S_651/_article/-char/ja" target="_blank" rel="noreferrer">梵鐘の形状と音色との関係</a>
 <a href="https://www.soundscape-j.org/soudscape/soundscape_vol19.pdf#page=76" target="_blank" rel="noreferrer">真栄寺の梵鐘の振動解析</a>
 <a href="https://kotobank.jp/word/梵鐘-135086" target="_blank" rel="noreferrer">梵鐘の基音と寸法</a></div>
@@ -4934,21 +4911,19 @@ const uncertaintyTonnes={0:5.5,2:5.5};
 // A missing dome or hanger stays an estimate, never a measured dimension.
 // Rows/cols describe one of four stud panels and affect the engraving only.
 const reliefs=[
- {cap:30,rows:4,cols:9,aged:true,src:'https://www.chion-in.or.jp/special/joya/',note:'寺の高さ約330 cmを竜頭下と仮定。口径と口厚は音響調査の値。'},
- {cap:19.5,total:386,rows:4,cols:9,petals:8,seat:55,aged:true,src:'https://online.bunka.go.jp/index.php/heritages/detail/149901',note:'総高386 cm。口径は東大寺と音響調査の271 cmを採用。文化財資料は276.6 cm、口厚24.2 cm。写真と横帯以下の記述から断面を推定。'},
- {cap:21,total:404,rows:4,cols:9,src:'https://www2.memenet.or.jp/kinugawa/yume/20170101.pdf',note:'総高404 cm。肩から下の高さと口径は音響調査の値です。'},
- {cap:5.4,loop:27.6,rows:4,cols:7,src:'https://online.bunka.go.jp/db/heritages/detail/203629',note:'資料の総高151 cm・竜頭27.6 cm・身高118 cmの差から笠を推定。撞座以下は直線に近く、縁の段差は小さい。'},
- {cap:5.5,loop:35.4,aged:true,rows:4,cols:7,petals:12,seat:17,measured:true,src:'https://kunishitei.bunka.go.jp/heritage/detail/201/431',note:'文化財資料の低い笠と大きな竜頭を採用。口厚は資料の56〜65 mmの範囲内。'},
- {cap:11,total:187,src:'https://rekihaku.repo.nii.ac.jp/record/1834/files/kenkyuhokoku_158_07.pdf#page=104',note:'総高約187 cm。笠と竜頭の内訳は推定。'},
- {cap:9,rows:4,cols:8,aged:true,plain:true,seat:19,
-  src:'https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/SHIN-YAKUSHIJI.md',
-  profileNote:'肩と中部の幅は写真からの推定です。笠・竜頭の高さと内部の厚みは推定値です。'},
- {cap:16,rows:4,cols:6,total:147.6,petals:8,src:'https://online.bunka.go.jp/db/heritages/detail/192563',note:'総高147.6 cm。笠が大きく盛り上がる記載を参考に推定。'},
- {cap:19,rows:4,cols:7,petals:8,src:'https://online.bunka.go.jp/db/heritages/detail/125534',note:'やや高い笠と裾に向けて張りのある胴を想定。'},
+ {cap:30,rows:4,cols:9,aged:true},
+ {cap:19.5,total:386,rows:4,cols:9,petals:8,seat:55,aged:true},
+ {cap:21,total:404,rows:4,cols:9},
+ {cap:5.4,loop:27.6,rows:4,cols:7},
+ {cap:5.5,loop:35.4,aged:true,rows:4,cols:7,petals:12,seat:17},
+ {cap:11,total:187},
+ {cap:9,rows:4,cols:8,aged:true,plain:true,seat:19},
+ {cap:16,rows:4,cols:6,total:147.6,petals:8},
+ {cap:19,rows:4,cols:7,petals:8},
  {cap:12},
- {cap:10,loop:42.7,rows:5,cols:7,seat:24.2,measured:true,src:'https://kunishitei.bunka.go.jp/heritage/detail/201/417',note:'低い笠と緩やかに広がる裾。口径は音響調査125.5 cm、文化財資料124.5 cm。'},
- {cap:15.7,loop:54,rows:6,cols:6,seat:25.8,measured:true,src:'https://kunishitei.bunka.go.jp/heritage/detail/201/416',note:'肩の張りを考慮。肩以下は音響調査191.2 cm、文化財資料189.4 cm。'},
- {total:330,petals:8,src:'https://www.minato-rekishi.com/museum/2018/11/post-2.html',note:'総高約330 cm。口径は音響調査で175 cm、港区立郷土歴史館で176.6 cm。推定条件では後者を採用。'},
+ {cap:10,loop:42.7,rows:5,cols:7,seat:24.2},
+ {cap:15.7,loop:54,rows:6,cols:6,seat:25.8},
+ {total:330,petals:8},
  {},{}
 ];
 
@@ -5143,18 +5118,10 @@ partialLevels.push([40,37,21.5,18,13.5]);
 // The blind profile for this case starts from published dimensions alone.
 temples.push({name:'總持寺',city:'横浜・鶴見',D:190,H:245,h:54,T:200,upperWall:null,
   partials:[65,133,154,179,202],f:65,t60:null,beat:null,hasAlternateSurvey:true});
-reliefs.push({cap:19,total:322,src:'https://teishoin.net/soji/jihou.html',
-  note:'総高322 cm。笠は推定値。資料の重量と断面の推定に大きな差があります。'});
+reliefs.push({cap:19,total:322});
 recordMass[15]=sectionTonnes[15]=18.75;
 partialLevels.push([38,40,39,37,39]);
 const previousReliefs=reliefs.map(form=>({...form}));
-const profileReport='https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/PHOTO-PROFILES.md';
-for(const key of Object.keys(photoFits)){
- const form=reliefs[key];
- form.profileNote=(key==='5'?'柵の間から見える肩と胴を参考にした概算です。':'肩と胴の幅は写真を参考にした推定値です。')+
-   (form.note||'内側の厚みと笠の高さには推定を含みます。');
- form.src=profileReport+'#bell-'+key;
-}
 Object.assign(reliefs[13],{rows:5,cols:5});
 Object.assign(reliefs[14],{rows:4,cols:7});
 Object.assign(reliefs[5],{rows:4,aged:true});
@@ -5463,15 +5430,10 @@ function caseHint(){
  $('fieldOption').hidden=!option;
  if(option)$('tryField').textContent=(fieldInputs[key]?'':'9点と重量で復元し、')+'録音から推定した条件をセット';
  if(key.startsWith('prior-')||Number(key)>=surveys.length){
-   const i=key.startsWith('prior-')?Number(key.slice(6)):Number(key)-surveys.length;
-   $('sectionHint').textContent=(key.startsWith('prior-')?'9点の断面を伏せ、基本寸法だけで推定します。':'9点を入力した復元です。推定と切り替えて比較できます。')+
-    (i===validationSections.length-1?'床との隙間50 cm、くぼみの深さ32 cm、音筒と吊り部を含む近似です。18.9 tは重量照合時に使用します。':'袋井市報告書の図25から読み取った概算です。');
+   $('sectionHint').textContent=key.startsWith('prior-')?'基本寸法だけで推定します。':'9点の断面から復元します。基本寸法からの推定と切り替えて比較できます。';
    return;
  }
- $('sectionHint').textContent=fieldInputs[key]?
-   ({shinShape:'真如堂の直径171 cm、総高285 cmから推定。約3.1 tの条件と比較できます。',shin:'真如堂の寸法と公表重量から、未知の縁厚を推定。打点と総高の内訳も仮定です。',kawagoeShape:'口径76 cm、総高182 cmから推定。重量を指定した条件と切り替えて試奏できます。',kawagoe:'明治期の時鐘。口径76 cm、総高182 cm、参考重量750 kg。材質・撞き方・録音位置は推定です。',peace:'屋外の鐘の口径・総高・重量から推定。2006年と2014年の2録音で照合。',hondoji:'文化財の総高と口径を使用。市の録音と同じ個体かは未確認です。',senso:'2014年の収録と比較。',ueno:'録音と調査対象の同一性は未確認です。',kongou:'博物館にある先代の鐘の600 kgから口厚を推定。録音された個体は未確認です。',nikko:'収録寺院は不明で、輪王寺の寸法を仮定しました。'})[key]+'素材と撞木は推定です。':
-   '実測図の内径・肉厚を9か所で読み、編集できる断面に近似します。材質や撞木は仮定です。';
- if(fieldPhotoFits[key])$('sectionHint').textContent+='録音との比較条件には写真から推定した外形を使います。';
+ $('sectionHint').textContent=fieldInputs[key]?'「条件をセット」で選んだ鐘を試奏できます。':'内径と肉厚を9か所で読み、編集できる断面に近似します。';
 }
 sectionPicker.onchange=caseHint;
 caseHint();
@@ -5883,7 +5845,6 @@ $('hearPath').onclick=async()=>{
 
 
 const goalIds=['gFirst','gNext','gMass','gLife'];
-const outside=[1,7,12,13];
 function compareField(i){
  const data=benchmarks[i];
  $('evidence').hidden=!data;
@@ -5891,7 +5852,7 @@ function compareField(i){
  const {raw,rows,env,drops}=data;
  $('fieldAbout').textContent='旧版での比較記録です。現在の試奏とは条件が異なります。'+(i===12?'増上寺の現地録音（Echograin）。':'永観堂の公式録音。')+'この鐘の音は旧版の共通式の推定には使っていません。調整後は同じ録音を使った当てはめです。各1打。';
  const a=(url,s)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+s+' ↗</a>';
- $('fieldLinks').innerHTML=i===12?a('https://freesound.org/people/Echograin/sounds/843521/','Gerhard Funabiki-Senz / Echograin, Freesound 843521')+' · '+a('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')+'（公開試聴版をモノラル化して解析）<br>'+a('https://www.zojoji.or.jp/mame/','増上寺の重量と寸法'):a('https://www.eikando.or.jp/keidaizu.html','永観堂の梵鐘の音')+'　'+a('https://www.eikando.or.jp/pdf/Bonsho.pdf','永観堂の調査資料');
+ $('fieldLinks').innerHTML=i===12?a('https://freesound.org/people/Echograin/sounds/843521/','Gerhard Funabiki-Senz / Echograin, Freesound 843521')+' · '+a('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')+'（公開試聴版をモノラル化して解析）':a('https://www.eikando.or.jp/keidaizu.html','永観堂の梵鐘の音');
  const names=['資料','旧版','予測','調整後'];
  const row=(k,v,n=2)=>'<tr><th>'+k+'</th>'+v.map(t=>'<td>'+t.toFixed(n)+'</td>').join('')+'</tr>';
  $('blindTable').innerHTML=[raw,...rows.map(q=>q.slice(0,3))].map((r,j)=>row(names[j],r)).join('');
@@ -5931,11 +5892,6 @@ function clearFit(){
 function initSurvey(i){
  const r=temples[i];
  const data=benchmarks[i];
- $('overview').textContent=(i===1?'共通の回帰係数の推定から除外。裾の補正の検討には使用。':i===14?'同じ鐘の4録音で検証。共通式の調整対象外。':outside.includes(i)?'共通式の調整対象外。':'共通式の調整に使用。')+
-   (i===1?'東大寺公表のケヤキ4.48 m、金具込み約200 kgを使用。照合先は文献です。':
-    data?'録音での検証あり。撞木は推定です。':'')+
-   ' 各寺の音響資料も参考にしています。';
- if(r.hasAlternateSurvey)$('overview').textContent='文献の測定値を使った推定です。上胴厚は未測定で、資料の質量と計算値の差が残ります。';
  compareField(i);
  clearFit();
  const targets=[data?.raw[0]||r.f,data?.raw[1]||r.partials[1],recordMass[i]??'',r.t60??''];
@@ -6166,22 +6122,6 @@ $('openStudy').onclick=()=>{
  renderTones();
  $('studyTitle').textContent=r.name+' ・ 音色の比較';
  $('studyState').textContent=i===13?'永観堂の公式録音から抽出した5成分を比較します。':'基音は大熊の調査で '+r.f.toFixed(1)+' Hz、栗原の調査で '+r.partials[0]+' Hz。'+(!+volume.value?'現在は消音中です。':!compareSets[1].length?'現在の設定では発音しません。':'');
- $('measuredInputs').textContent=i===13?'永観堂の資料では口径98 cm、竜頭下の高さは推定約150 cm。肩以下129 cm、打点43 cm、縁厚88 mmを初期仮定としました。':'口径 '+r.D+' cm、肩から下の高さ '+r.H+' cm、下端から撞座まで '+r.h+' cm、縁厚 '+r.T+' mm'+(r.upperWall?'、胴厚 '+r.upperWall+' mm':'')+'。';
- const form=(comparison==='newStrike'?reliefs:previousReliefs)[i],base=templeOriginal;
- $('profileStudy').hidden=!form.src;
- if(form.src)$('profileStudy').href=form.src;
- const crownNote='笠の高さ '+(crownPart(base)*base.height).toFixed(1)+' cm'+(form.measured?'（資料）':'（推定）')+'。竜頭 '+(suspension(base)*100/.6).toFixed(1)+' cm'+(form.loop?'（資料）':'（推定）')+'。';
- const cast=(photoProfiles[i]&&(i===6||comparison==='newStrike')?'肩の厚み、下胴の増減、':'肩・中部の幅と肩の厚み、裾の垂直部分、縁の高さ、下胴の増減、')+(r.upperWall?'':'胴厚、')+'ヤング率と内部損失係数';
- $('assumptions').textContent=(form.profileNote||form.note||'')+crownNote+'鐘身は肩から下の高さに笠を加え、竜頭を除きます。乳・帯・撞座は寸法から概算した質量を周方向に分配し、竜頭は剛体として加えます。'+
- cast+'などは音響・構造の両方から推定した一例です。'+
- 'プリセットの配合については、'+materialSource(r).detail+'打ち方と聴く位置は仮定です。'+
- (i===6?'栗原の測定位置は撞座から90°、距離3 m、鐘の下端と同じ高さです。':i>0&&i!==12&&i!==13&&i!==14?'打撃0.8秒後の相対音圧に合わせて厚みのむらの向きと聴く方角も推定しています。':'')+
- (i===1?'撞木は東大寺公表のケヤキ、長さ448 cm、木部180 kg、直径30 cm、金具込み約200 kgです。密度は寸法から換算し、ヤング率・圧縮・曲げ強さはケヤキの代表値、繊維に直交する引張強さは仮定です。':'撞木はヒノキと仮定し、寸法や質量、木口の丸みは推定値です。');
- $('logStudy').hidden=i!==1;
- $('chionStudy').hidden=i!==0;
- const tonnes=(latest.result.before.bellMass/1000).toFixed(1);
- $('massNote').textContent='計算質量 約'+tonnes+' t。'+(recordMass[i]?'資料には約'+recordMass[i]+' tとあります。':'')+([0,2].includes(i)?'石野亨氏の3口の概算と差があり、個別の秤量記録は未確認です。':'');
- $('massNote').hidden=false;
  // Okuma 1998 appendix. Frequency ratios omitted from the inversion.
  const survey=r.hasAlternateSurvey?[2.02,2.30,2.62,2.81]:[[2.63,3.94,4.10,5.50],[2.76,3.51,3.99,4.78],[2.69,3.09,3.71,4.66]][i];
  $('otherStudy').hidden=!survey;
@@ -6194,8 +6134,6 @@ $('openStudy').onclick=()=>{
  }
  if(i===14){
    $('studyState').textContent='通常の推定条件は録音Aから求めました。過去の比較実験の基準値は別に保存しています。';
-   $('measuredInputs').textContent='寺院資料は高さ5フィート（約152 cm）・重量3 tons。高さは鐘身と仮定。米ショートトン換算で約2.72 tを緩い目標にしています。';
-   $('assumptions').textContent='口径・断面・組成・吊り方・撞木の寸法や樹種は未測定。寺院資料に合金の表記が混在するため銅85%・スズ15%と仮定。通常の推定は録音Aに合わせた例です。ほかの録音との比較でも同じ物性と寸法を使いました。';
  }
  if(r.hasAlternateSurvey)$('studyState').textContent='栗原の測定値と比較します。大熊の別調査では基音は66.6 Hzです。';
  resetSample(i);
@@ -6421,7 +6359,6 @@ function fillControls(){
     el.onchange=el.onpointercancel=el.onpointerup=()=>{origin=null};
   });
  }
- for(const [k] of ranges.bodyParams.slice(5))$('shapeExtra').append($(k).closest('.tune'));
  $('randomize').onclick=()=>{clearTemple();current=randomized(current);update('all')};
  for(const button of document.querySelectorAll('[data-random]')){
    const key=button.dataset.random;
@@ -6674,7 +6611,7 @@ function pieceArt(q,i){
 }
 function makeActors(layer,bodies){
  const cord=`<path stroke="#201812" stroke-width="5.2"/><path stroke="#d3ad78" stroke-width="2.5"/><path stroke="#56341d" stroke-width="1.6" stroke-dasharray="2 4"/>`;
- layer.innerHTML=bodies.map((q,i)=>`<g>${q.cord?`<g>${cord}</g>`:''}<g>${pieceArt(q,i)}</g></g>`).join('')+'<g fill="none" stroke="#ffdc8c"></g>';
+ layer.innerHTML=bodies.map((q,i)=>`<g>${q.cord?`<g fill="none">${cord}</g>`:''}<g>${pieceArt(q,i)}</g></g>`).join('')+'<g fill="none" stroke="#ffdc8c"></g>';
  const actors=Array.from(layer.children),pulse=actors.pop();
  function draw(time,hits=[]){
    const frame=Math.min(time,PIECE_END)*PIECE_RATE;
@@ -6956,22 +6893,8 @@ function update(key){
  const selected={form:shapeName(current),metal:materialName(current),wood:woodName(current)};
  for(const k of ['form','metal','wood'])document.querySelectorAll('[data-'+k+']').forEach(el=>el.setAttribute('aria-pressed',el.dataset[k]===selected[k]));
  $('shapeTag').textContent=selected.form==='custom'?'カスタム':'';
- const src=templeOriginal&&materialSource(temples[templeIndex]);
- const form=reliefs[templeIndex];
- $('shapeSource').hidden=!form;
- if(form){
-   $('shapeBasis').textContent=photoFits[templeIndex]&&comparison!=='newStrike'?'比較用に旧版の推定形状を表示しています。':form.profileNote||(form.measured?'笠と竜頭は文化財資料を参考に設定。':'笠と竜頭の高さは推定。')+'肩・中部の幅、肩の厚み、裾の垂直部分は推定値です。';
-   $('shapeLink').hidden=!form.src;
-   if(form.src)$('shapeLink').href=form.src;
- }
- const originalMix=src&&ids.every(k=>Math.abs(current[k]-templeOriginal[k])<1e-7);
- $('metalTag').textContent=originalMix?src.kind:src?'配合を変更中':selected.metal==='custom'?'自由配合':'';
- $('alloyNote').hidden=!src;
- if(src){
-   $('alloyDetail').textContent=originalMix?src.detail:'「元に戻す」で寺院の設定に戻ります。';
-   $('alloyLink').hidden=!originalMix;
-   $('alloyLink').href=src.link;
- }
+ const mixChanged=templeOriginal&&ids.some(k=>Math.abs(current[k]-templeOriginal[k])>=1e-7);
+ $('metalTag').textContent=mixChanged?'配合を変更中':!templeOriginal&&selected.metal==='custom'?'自由配合':'';
  for(const [k,name,lo,hi,step,unit] of fields){
    const el=$(k); el.value=current[k];track(el);
    const val=valueText(k,+current[k].toFixed(3),unit);
