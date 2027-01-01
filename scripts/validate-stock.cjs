@@ -8,7 +8,7 @@ const html = fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const dsp = html.match(/<script id="dsp">([\s\S]*?)<\/script>/)[1];
 const presets = html.slice(html.indexOf('const temples=['),html.indexOf('const benchmarks='));
 const app = new Function(dsp + presets +
-  'return {temples,templeParams,recordMass,stockLimit,trialProfile,basics,measureCast,' +
+  'return {temples,templeParams,priorParams,recordMass,stockLimit,trialProfile,basics,measureCast,' +
   'thicknessAt,sideLength,bellyPosition,rise,crownPart,section,quadrature,render,SR}')();
 const dir = process.argv.slice(2).find(x=>x!=='--scan');
 if (dir) fs.mkdirSync(dir,{recursive:true});
@@ -73,7 +73,12 @@ for(const [i,r] of app.temples.entries()){
   const base = check(p,r);
   console.log(r.name,JSON.stringify(base));
   const kg = app.recordMass[i]*1000;
-  if([1,8,10,12].includes(i))assert(Math.abs(base.kg[0]-kg)<.05);
+  // Only the original mass-constrained section solves for recordMass.
+  // Keep checking the photo profile above, including its own mass balance.
+  if([1,8,10,12].includes(i)){
+    const surveyed = app.priorParams(r,false);
+    assert(Math.abs(app.basics(surveyed).bellMass-kg)<.05);
+  }
   if(i!==0 && i!==15)continue;
   const q = app.trialProfile(p,kg);
   const forced = check(q,r);

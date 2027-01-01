@@ -2708,7 +2708,10 @@ function flexure(p,b,requested){
  const cost=PI*r*r*Math.max(40,sq(strength)/(2*E)*Math.min(.5*r,.06*L));
  const alpha=(.016+.09*damage)*omega;
  const freq=omega/TAU;
- const transfer=1.2*omega*(2*r*L)*drive/(4*PI*modalMass)*Math.min(.25,sq(omega*L/C0)/70);
+ // The lobes of the bending beam do not radiate as a single piston
+ // when the beam is longer than an acoustic wavelength.
+ const kL=omega*L/C0,aperture=Math.min(.25,sq(kL)/70)/Math.hypot(1,.8*kL);
+ const transfer=1.2*omega*(2*r*L)*drive/(4*PI*modalMass)*aperture;
  return {normal,offset,drive,omega,modalMass,stressScale,cost,strength,
     mode:{freq,alpha,life:Math.log(1000)/alpha,wood:true,flex:true,invMass,transfer,phase:0}};
 }
@@ -2757,6 +2760,16 @@ function calibration(p){
  // use the shell solution. The transition is a heuristic, not a survey.
  const bow=(2*p.middle-p.upper-p.diameter)/(.4*p.wall);
  const supportShape=rollOff(bow,.75,1);
+ // Shared, dimensionless end correction. Use the actual section (m),
+ // including any measured contour. A deep lip facing a thin cap lets
+ // more of the side participate in axial bending. The cubic ratio is
+ // a bending-stiffness proxy, the bounded weights are empirical.
+ const lip=lipHeight(p),cap=capThickness(p),gauge=thicknessAt(p,.5)*.001;
+ const compliance=Math.max(0,(lip-cap)/(lip+cap))/(1+(cap/gauge)**3);
+ const flex=compliance*limit(lip/gauge-1,0,1);
+ const extension=limit(flex*lip/sideLength(p),0,.06);
+ // A quadratic weight keeps small gauge variations near neutral.
+ const taper=Math.min(.6,2*sq(Math.max(0,1-thicknessAt(p,.75)*.001/gauge)));
  const scale=coefficients.map(([a,b],order)=>{
    const shift=a+b*u;
    const aspect=lipHeight(p)/(.001*p.wall);
@@ -2764,10 +2777,34 @@ function calibration(p){
    // The old fit assumes a full-depth foot, a poor extrapolation
    // when the axial height is only a fraction of the radial gauge.
    const support=order<4?1:1-Math.max(0,1-aspect)**4;
-   return Math.exp(supportShape*coverage*(shift*(shift>0?flare:support)*(order===2?1-.5*thick:order===3?1-thick:1)
+   const relax=order===4||order===5?1/(1+.6*order*extension):1;
+   return relax*Math.exp(supportShape*coverage*(shift*(shift>0?flare:support)*(order===2?1-.5*thick:order===3?1-thick:1)
       +(order>=4?highBias*support*(1-thick):0)));
  });
- return {scale,receiver};
+ // Continue the last log slope with a fractional step, then return
+ // smoothly to the shell solution. Previously the correction jumped
+ // to unity immediately after the sixth circumferential order.
+ const edge=scale[6]*(scale[6]/scale[5])**.45;
+ for(let n=7;n<=maxOrder;n++)scale[n]=edge**rollOff(n,7,12);
+ // For a thin lower wall, blend the last fitted order back toward
+ // the slope of the preceding two. Do not propagate this local
+ // uncertainty through the entire extrapolated series.
+ scale[6]*=(sq(scale[5])/(scale[4]*scale[6]))**(1.5*taper);
+ receiver[7]=receiver[6]/edge**.75;
+ return {scale,receiver,flex,taper,axial:(1+extension)**-1.2};
+}
+
+// Receiver corrections affect only the direct field, never the energy
+// radiated by the bell or the mechanical impulse returned to the beam.
+function receiverGain(fit,n,kR){
+ if(n<2||n>7)return 1;
+ const below=rollOff(kR/n,.65,1);
+ if(n===7)return fit.receiver[n]**below;
+ let gain=fit.receiver[n]**rollOff(kR,PI/2,PI);
+ if(n===2)gain*=1+.3*(fit.flex+fit.taper);
+ if(n===4||n===5)gain*=(1-.45*fit.flex)*(1-fit.taper*below);
+ if(n===6)gain*=1+3*fit.flex+fit.taper;
+ return gain;
 }
 // Near-resonant exchange in the mass-normalised, perfectly round
 // shell basis. First-order perturbation of K - w² M by angular gauge
@@ -2858,7 +2895,7 @@ function exchange(list,p){
 // Reduced loss budget. E, density and heat capacity use SI here.
 // One thermal diffusion pole across a structural grain plus a broader
 // population of pores. These are priors, not metallographic observations.
-function dissipation(p,m,q,w,drag){
+function dissipation(p,m,q,w,drag,fit){
  const f=w/TAU,upper=1-rollOff(f,300,620);
  const rate=f/490*Math.sqrt(p.viscNS/220);
  const viscous=w*p.viscNS*1e-9*(1-.96*upper*sq(rate)/(1+sq(rate)));
@@ -2867,7 +2904,15 @@ function dissipation(p,m,q,w,drag){
  const thermal=m.E*1e9*sq((17-5*iron)*1e-6)*293/(m.rho*cp);
  const x=w*m.rho*cp*sq((p.grain??.45)*.001/PI)/k;
  const debye=u=>u/(1+u*u);
- const matrix=m.loss+viscous+thermal*.04*debye(x);
+ // Account for the uncorrected curvature of the higher orders when
+ // estimating loss. A compliant end separates slowly decaying low
+ // modes from the shorter-lived waist modes. Keep all loss positive.
+ let strain=1;
+ if(q.branch===0&&q.n>=7)strain=fit.scale[q.n]**-1.35;
+ if(q.branch===0&&(q.n===4||q.n===5))strain=1+fit.flex;
+ if(q.branch===1)strain=1-.35*fit.flex;
+ const low=rollOff(w*p.diameter*.005/C0,1.25,4.5);
+ const matrix=m.loss*strain*(1-Math.min(.7,1.2*fit.flex)*low)+viscous+thermal*.04*debye(x);
  const flaws=thermal*Math.min(.6,8*m.voids)*(debye(.25*x)+2*debye(x)+debye(4*x))*.25+.045*q.affected;
  // Outgoing longitudinal waves in two steel suspension legs. Head
  // velocities are normalised to unit modal mass. Suppress a coherent
@@ -2925,13 +2970,18 @@ function describe(p){
  let main;
  for(const q of modes){
    const lowest=q.branch===0;
-   const corrected=q.freq*(lowest?(fit.scale[q.n]||1):1);
+   const corrected=q.freq*(lowest?fit.scale[q.n]:q.branch>0?fit.axial:1);
+   // Measure the first axial branch's participation at the mouth
+   // independently of the sign or normalisation of the eigenvector.
+   const rim=q.branch===1&&q.n>=2?Math.abs(q.radial.at(-1))/Math.max(1e-16,...q.radial.map(Math.abs)):0;
+   const participation=1+3*fit.flex*rim**6;
    const confidence=rollOff(q.residual,.0001,.001)*rollOff(q.freq/SR,.40,.435);
    const projection=drive.reduce((v,{at,arc,weight})=>{
      const x=arc*q.n,face=x<1e-5?1:2*ringFactor(1,x)/x;
      return v+weight*face*atHeight(q,at);
    },0);
    const damage=Math.min(.95,q.affected);
+   const split=q.branch>0?(1-fit.flex*(1-damage))**3:1;
    const coupling=air.modes.length&&q.n<=2?rollOff(corrected/air.modes.at(-1).freq,1.6,2):0;
    const g=coupling?airFlux(q,skin,air,p):null;
    const group=[];
@@ -2939,7 +2989,8 @@ function describe(p){
    const field=grid?modalStock(grid,q,skin,p):null;
    const moment=reliefMoment(p,q,skin,b)*(1-rollOff(p.uneven,0,1));
    for(const {ratio,weight,view=1,axis=0} of pairs(p,q.n,damage,field,moment)){
-     const freq=corrected*ratio;if(freq>=SR*.43||freq<.1||weight<=1e-12)continue;
+     const freq=corrected*(1+(ratio-1)*split);
+     if(freq>=SR*.43||freq<.1||weight<=1e-12)continue;
      const taper=confidence*rollOff(freq/SR,.4,.43);
      const at=projection*taper*(q.n>10?1-rollOff(freq,300,510):1);
      const rad=radiation(q,skin,freq,p,b),drag=rad.drag;
@@ -2955,12 +3006,20 @@ function describe(p){
      // growth and unloading of the patch during the force solve.
      const pt=radius?atHeight(q,center)*taper*
        (q.n>10?1-rollOff(freq,300,510):1):at;
-     const w=TAU*freq,budget=dissipation(p,m,q,w,drag),alpha=budget.alpha;
+     const w=TAU*freq,budget=dissipation(p,m,q,w,drag,fit),alpha=budget.alpha;
      if(overtones[rowKey]&&!overtones[rowKey].budget)overtones[rowKey].budget=budget;
-     const root=Math.sqrt(weight),drive=at*root,point=pt*root;
+     // The first fitted orders already include the excitation response.
+     // Estimate the coherent part of the higher-mode pressure from the
+     // transit time along the timber. Apply it to every listening path,
+     // without removing mechanical admittance or changing air coupling.
+     const transit=.8*w*wood.span/wood.wave;
+     const coherence=lowest&&q.n<=6?1:.1+.9/(1+sq(sq(transit)));
+     const mechanical=Math.sqrt(weight),impact=mechanical*participation;
+     const root=mechanical*coherence;
+     const drive=at*impact,point=pt*impact;
      const parity=q.n%2?-1:1;
      const kR=w*p.diameter*.005/C0;
-     const gain=lowest?(fit.receiver[q.n]??1)**rollOff(kR,PI/2,PI):1;
+     const gain=lowest?receiverGain(fit,q.n,kR):1;
      const re=parity*view*root*rad.re*gain,im=parity*view*root*rad.im*gain;
      // Late returns use a diffuse angular average, even at a directional
      // null. The worklet adds scatter to direct, hence the complex difference.
@@ -2989,7 +3048,7 @@ function describe(p){
        transfer:Math.hypot(re,im),phase:Math.atan2(im,re),
        scatter:Math.hypot(dr,di),scatterPhase:Math.atan2(di,dr)};
      if(g&&g.some(x=>Math.abs(x)>1e-10)){
-       mode.g=g.map(x=>x*root*coupling*taper);
+       mode.g=g.map(x=>x*mechanical*coupling*taper);
      }
      if(trace){mode.trace=trace;mode.axis=axis;mode.field=field}
      list.push(mode);group.push(mode);
