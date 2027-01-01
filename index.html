@@ -2758,6 +2758,13 @@ function calibration(p){
  // One common log offset: median residual for orders 4-6, nine
  // reference profiles. Taper at the limits of the known gauge range.
  const highBias=.034464*rollOff(body,.35,.5)*rollOff(x,.105,.12);
+ // The separate width ranges also admit a shoulder that opens out
+ // almost entirely in the top half. Measure the radial bow above the
+ // straight shoulder-to-mouth chord in units of rim thickness. Beyond
+ // the old calibration sample, fade out the frequency regression and
+ // use the shell solution. The transition is a heuristic, not a survey.
+ const bow=(2*p.middle-p.upper-p.diameter)/(.4*p.wall);
+ const supportShape=rollOff(bow,.75,1);
  const scale=coefficients.map(([a,b],order)=>{
    const shift=a+b*u;
    const aspect=lipHeight(p)/(.001*p.wall);
@@ -2765,7 +2772,7 @@ function calibration(p){
    // The old fit assumes a full-depth foot, a poor extrapolation
    // when the axial height is only a fraction of the radial gauge.
    const support=order<4?1:1-Math.max(0,1-aspect)**4;
-   return Math.exp(coverage*(shift*(shift>0?flare:support)*(order===2?1-.5*thick:order===3?1-thick:1)
+   return Math.exp(supportShape*coverage*(shift*(shift>0?flare:support)*(order===2?1-.5*thick:order===3?1-thick:1)
       +(order>=4?highBias*support*(1-thick):0)));
  });
  return {scale,receiver};
@@ -3931,16 +3938,23 @@ function refineStrike(job,progress){
  const {p,goal,knownWall,knownBody,margin}=job;
  if(p.dents.length||p.wear.crush||p.wear.snapped||p.wear.chips||p.wear.split)
    throw Error('損傷をリセットしてからお試しください。');
+ const fixed=job.keepExterior?['upper','middle','skirt','lipScale']:[];
  const vars=[['upper',.035*p.diameter,12,350],['middle',.03*p.diameter,12,350],
    ['shoulder',12,-65,85],['skirt',4,0,40],
    ['roofRatio',12,10,125],['lipScale',22,20,220],['belly',12,-75,150],
    ['elastic',.075*p.elastic,1,400],['bodyRatio',knownBody?margin*p.bodyRatio/200:4,5,95],
    ['wall',knownWall?margin*p.wall/200:.09*p.wall,1,300],
-   ['lossPPM',.40*p.lossPPM,10,5000]].filter(v=>v[1]>0&&(v[0]!=='lossPPM'||goal[3]));
+   ['lossPPM',.40*p.lossPPM,10,5000]].filter(v=>!fixed.includes(v[0])&&v[1]>0&&(v[0]!=='lossPPM'||goal[3]));
  let best,base;
  const score=x=>{
    const params={...p};
    vars.forEach(([k,step,lo,hi],j)=>params[k]=limit(p[k]+x[j]*step,lo,hi));
+   // The optional gauge tolerance may move the inside of the rim.
+   // Keep the external run in millimetres, not a fraction of the gauge.
+   if(job.keepExterior&&params.wall!==p.wall){
+     params.lipScale=p.lipScale*p.wall/params.wall;
+     if(params.lipScale<20||params.lipScale>220)return null;
+   }
    // Bound physical upper thickness independently of the rim.
    if(knownBody){
      params.bodyRatio*=p.wall/params.wall;
@@ -4403,31 +4417,39 @@ function castRelief(g,pattern,col,seatFraction){
     const y=start+(end-start)*k/24;
     return `${k?'L':'M'}${u*at(y)} ${y}`;
  }),.77);
- const panelBottom=Math.min(sy(.34),faceY-disk-span*.08);
+ const panelBottom=Math.min(sy(pattern.plain ? .26 : .34),faceY-disk-span*.08);
  const panelTop=sy(.047);
  const pitch=(panelBottom-panelTop)/(rows+1);
  const studRadius=Math.min(.365*pitch,.48*radius(0)/cols);
- const clusters=[-1,1].map(side=>cycle(rows,row=>cycle(cols,j=>{
-   const y=panelTop+(row+1)*pitch,angle=.283+1.205*j/(cols-1);
-   const x=side*at(y)*Math.sin(angle);
+ // A panel seen obliquely has one nearly complete grid and a
+ // foreshortened grid on the far side of each vertical band.
+ const oblique=!!pattern.plain,offset=-.23;
+ const clusters=(oblique?[-1,0,1]:[-1,1]).map(side=>cycle(rows,row=>cycle(cols,j=>{
+   const y=panelTop+(row+1)*pitch;
+   const angle=oblique?offset+side*PI/2+1.04*(j/(cols-1)-.5):side*(.283+1.205*j/(cols-1));
+   if(Math.abs(angle)>=PI/2)return '';
+   const x=at(y)*Math.sin(angle);
    return `<g transform="translate(${x} ${y}) scale(${Math.max(.42,Math.cos(angle))} 1)">
     <circle cy="${.24*studRadius}" r="${1.08*studRadius}" fill="#061111" opacity=".8"/>
     <circle r="${studRadius}" fill="url(#stud)" stroke="${dim}" stroke-width="${w*.26}"/></g>`;
  }))).join('');
  const base=at(faceY),arc=disk/base;
- const vertical=[-1,1].map(side=>[.22,.87,1].map(u=>stripe(side*u*arc,sy(.024),sy(.87))).join('')).join('');
- const tracks=[-.89,-.66,-.28,-.14,0,.14,.28,.66,.89].map(u=>ring(faceY+disk*u,Math.abs(u)>.5?1:.8)).join('');
+ const vertical=oblique?[-1,1].map(side=>[-.15,0,.15].map(delta=>
+   stripe(Math.sin(offset+side*PI/4+delta),sy(.024),sy(.89))).join('')).join(''):
+   [-1,1].map(side=>[.22,.87,1].map(u=>stripe(side*u*arc,sy(.024),sy(.87))).join('')).join('');
+ const tracks=(oblique?[-1.1,-.1,.1,1.1]:[-.89,-.66,-.28,-.14,0,.14,.28,.66,.89]).map(u=>ring(faceY+disk*u,Math.abs(u)>.5?1:.8)).join('');
  const engraving=cycle(petals,i=>`<g transform="rotate(${360*i/petals})">
    <path d="M0-26Q-16-36 -6-38Q-3-39 0-35Q3-39 6-38Q16-36 0-26Z" fill="url(#petal)" stroke="${dark}" stroke-width="1.2"/>
    <path d="M0-27V-35" stroke="${dim}" stroke-width="1.35"/></g>`);
  const under=Math.min(R-.01,p.wall*px);
- return `<g opacity=".88">
+ const seatAngle=oblique?offset-PI/4:0;
+ return `<g opacity="${oblique ? .63 : .88}">
   ${vertical}${ring(sy(.017),1.15)}${ring(panelTop,.77)}
-  ${clusters}${ring(panelBottom,.86)}${ring(panelBottom+1.62*w,1.13)}${ring(panelBottom+3.4*w,.7)}
+  ${clusters}${ring(panelBottom,.86)}${ring(panelBottom+1.62*w,1.13)}${oblique?'':ring(panelBottom+3.4*w,.7)}
   ${tracks}
   ${ring(sy(.87))}${ring(sy(.87)+1.7*w,.85)}${ring(sy(.976),.82)}${ring(sy(1)-w)}
   </g>
-  <g transform="translate(0 ${faceY-w*.64}) scale(${disk/40})">
+  <g transform="translate(${base*Math.sin(seatAngle)} ${faceY-w*.64}) scale(${disk*Math.cos(seatAngle)/40} ${disk/40})">
     <circle r="41" fill="${dim}" stroke="${dark}" stroke-width="2"/>
     <circle r="40" fill="none" stroke="${light}" stroke-width="1.15"/>
     ${engraving}
@@ -4834,7 +4856,9 @@ const reliefs=[
  {cap:5.4,loop:27.6,rows:4,cols:7,src:'https://online.bunka.go.jp/db/heritages/detail/203629',note:'資料の総高151 cm・竜頭27.6 cm・身高118 cmの差から笠を推定。撞座以下は直線に近く、縁の段差は小さい。'},
  {cap:5.5,loop:35.4,aged:true,rows:4,cols:7,petals:12,seat:17,measured:true,src:'https://kunishitei.bunka.go.jp/heritage/detail/201/431',note:'文化財資料の低い笠と大きな竜頭を採用。口厚は資料の56〜65 mmの範囲内。'},
  {cap:11,total:187,src:'https://rekihaku.repo.nii.ac.jp/record/1834/files/kenkyuhokoku_158_07.pdf#page=104',note:'総高約187 cm。笠と竜頭の内訳は推定。'},
- {cap:9},
+ {cap:9,rows:4,cols:8,aged:true,plain:true,seat:19,
+  src:'https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/SHIN-YAKUSHIJI.md',
+  profileNote:'肩と中部の幅は写真からの推定です。外形は文献推定のオン・オフで共通です。笠・竜頭の高さと内部の厚みは推定値です。'},
  {cap:16,rows:4,cols:6,total:147.6,petals:8,src:'https://online.bunka.go.jp/db/heritages/detail/192563',note:'総高147.6 cm。笠が大きく盛り上がる記載を参考に推定。'},
  {cap:19,rows:4,cols:7,petals:8,src:'https://online.bunka.go.jp/db/heritages/detail/125534',note:'やや高い笠と裾に向けて張りのある胴を想定。'},
  {cap:12},
@@ -4853,7 +4877,7 @@ const physicalProfiles=[
  {"upper":68.628,"middle":82.99,"skirt":32,"lipScale":80,"roofRatio":34,"shoulder":-10,"belly":0,"bodyRatio":49.056604,"wall":53},
  {"upper":68.788,"middle":83.183,"skirt":32,"lipScale":80,"roofRatio":34,"shoulder":-10,"belly":0,"bodyRatio":34.0,"wall":60},
  {"upper":100.47,"middle":107.562,"skirt":6,"lipScale":94,"roofRatio":40,"shoulder":0,"belly":0,"bodyRatio":29.92126,"wall":127},
- {"upper":89.176,"middle":92.827,"skirt":0,"lipScale":110,"roofRatio":43,"shoulder":0,"belly":0,"bodyRatio":34.0,"wall":64},
+ {"roofRatio":43,"shoulder":0,"belly":0,"bodyRatio":34,"wall":64},
  {"upper":63.116,"middle":77.088,"skirt":18,"lipScale":85,"roofRatio":43,"shoulder":0,"belly":0,"bodyRatio":34.0,"wall":91},
  {"upper":91.236,"middle":118.209,"skirt":17,"lipScale":80.71246,"belly":-17.09288,"shoulder":-8.33502,"roofRatio":31.63674,"bodyRatio":34.71074,"wall":121},
  {"upper":74.592,"middle":82.584,"skirt":0,"lipScale":92,"roofRatio":42,"shoulder":0,"belly":0,"bodyRatio":34.0,"wall":100},
@@ -4902,6 +4926,12 @@ function castingStock(r){
  return estimates({...defaults,cu,sn,zn});
 }
 
+// One exterior for both predictions and inferred conditions. Dimensions
+// in cm except for the straight skirt and rim-height percentages.
+// See SHIN-YAKUSHIJI.md. No photo or bell ID is passed into the solver.
+const photoProfiles={
+ 6:{upper:79,middle:103.5,skirt:0,lipScale:28.5}
+};
 const sectionCache=new WeakMap();
 // Inferred physical inputs only. See COMPARISON.md for constraints and
 // validation. Keep the 1079859 inputs intact for listening comparisons.
@@ -4912,7 +4942,7 @@ const refinements=[
  {"waistGauge":7.6169,"bowGauge":-3.4556,"lipScale":142.1306,"belly":-3.5855,"shoulder":-40.5767,"skirt":25.4737,"returnPct":132.5661,"roofRatio":24.0379,"elastic":115.0116,"azimuth":99},
  {"waistGauge":-2.6391,"bowGauge":-1.5367,"lipScale":74.8028,"belly":-3.047,"shoulder":1.503,"skirt":30.728,"returnPct":99.0963,"roofRatio":39.0327,"elastic":110.1587,"micHeight":1.07},
  {"waistGauge":-3.2353,"bowGauge":0.9604,"lipScale":63.5783,"belly":2.8864,"shoulder":6.3511,"skirt":0.0,"returnPct":98.5744,"roofRatio":43.7436,"elastic":106.5947,"azimuth":71,"endCurve":18},
- {"waistGauge":1.0777,"bowGauge":-2.0254,"lipScale":30.9678,"belly":-7.184,"shoulder":-3.5663,"skirt":13.8841,"returnPct":81.6706,"roofRatio":44.1263,"elastic":106.6352,"azimuth":125,"micHeight":2.27},
+ {"bodyRatio":25.33,"waistGauge":-40,"bowGauge":55,"belly":47.3,"shoulder":70,"returnPct":30,"roofRatio":34.2,"elastic":118,"uneven":7,"lossPPM":373,"endCurve":82,"azimuth":124},
  {"waistGauge":-5.2004,"bowGauge":3.0782,"lipScale":28.7542,"belly":-43.0876,"shoulder":-17.7611,"skirt":27.4175,"returnPct":51.4022,"roofRatio":30.7639,"elastic":99.5298,"azimuth":6},
  {"waistGauge":-6.8162,"bowGauge":1.8719,"lipScale":26.0069,"belly":-6.5048,"shoulder":-8.8662,"skirt":5.7596,"returnPct":98.2784,"roofRatio":25.4295,"elastic":109.9014,"azimuth":73},
  {"waistGauge":13.3538,"bowGauge":-2.6646,"lipScale":52.8702,"belly":-40.3866,"shoulder":16.7327,"returnPct":92.81,"roofRatio":36.596,"elastic":104.0335},
@@ -4924,12 +4954,16 @@ const refinements=[
  {"waistGauge":25.8424,"bowGauge":-6.5004,"lipScale":40.155,"belly":-57.0817,"shoulder":73.0562,"skirt":14.5532,"returnPct":60.112,"elastic":87.0,"azimuth":149}
 ];
 function templeParams(r,useEstimate=true,previous=false){
- const index=temples.indexOf(r);
+ const index=temples.indexOf(r),exterior=photoProfiles[index];
  if(useEstimate&&listeningInputs[index]){
    // Preserve measured gauges, alloy and the reconstructed profile.
    // Its original mass-solver status no longer describes a fitted section.
    const {stockCheck,...base}=templeParams(r,false);
-   return {...base,...listeningInputs[index],...(previous?{}:refinements[index])};
+   // Only the historical comparison should replay the superseded
+   // acoustic inversion of a photographed exterior.
+   if(previous)return {...base,...listeningInputs[index]};
+   if(exterior)return {...base,...refinements[index],...exterior};
+   return {...base,...listeningInputs[index],...refinements[index]};
  }
  const stock=castingStock(r);
  if(r===temples[14])return {...stock,diameter:118,height:152.4,wall:120,bodyRatio:35,middle:106,upper:101,angle:24,mass:34,hit:24,length:165,span:150};
@@ -4944,7 +4978,7 @@ function templeParams(r,useEstimate=true,previous=false){
  const striker=r.name==='東大寺'?{...woods.zelkova,mass:180,hardware:20,span:448}:{mass,span};
  const p={...stock,...shapeOf('classic',diameter),upper:D*.855,middle:D*.89,height,crownPct,loopPct,hit:form.cap?100*h/height:+(100*h/height).toFixed(2),
     wall:T,uneven:9,bodyRatio:upperWall?Math.round(2000*upperWall/T)/20:34,
-    ...striker,angle:32-14*limit((D-160)/80,0,1),length:Math.round(D*1.4),distance:3,...design};
+    ...striker,angle:32-14*limit((D-160)/80,0,1),length:Math.round(D*1.4),distance:3,...design,...exterior};
  // Only solve when there is a surveyed mouth thickness. Eikando and
  // Oahu lack that measurement. Never constrain subsequent manual edits.
  if(r.hasAlternateSurvey){
@@ -4956,7 +4990,7 @@ function templeParams(r,useEstimate=true,previous=false){
    const {upper,middle,skirt,shoulder,lipScale,bodyRatio,belly,roofRatio,returnPct}=q;
    sectionCache.set(r,{contour:q.contour,stockCheck:q.stockCheck,upper,middle,skirt,shoulder,lipScale,bodyRatio,belly,roofRatio,returnPct});
  }
- return {...p,...sectionCache.get(r)};
+ return {...p,...sectionCache.get(r),...exterior};
 }
 // Kurihara 1981 (last row: Eikando clip) sound pressure levels at 0.8 s. Only differences are used.
 const partialLevels=[
@@ -5743,6 +5777,7 @@ function initSurvey(i){
  $('fitHint').textContent=(data?'最初の2項目は録音のピークです。':'初期値は測定資料から入力しています。')+
   (i===0||i===2?'質量には異説があります。入力した目標は優先しますが、強制しません。':'')+
   (r.hasAlternateSurvey?'上胴厚は未測定です。':i>=13?'縁厚・胴厚とも未測定です。':'');
+ if(photoProfiles[i])$('fitHint').textContent+='現在の外形を保って推定します。縁の厚さを変える場合も縁の高さは一定です。';
  if(i===14)$('fitHint').textContent='調整用の公開録音2本から得たピークです。縁厚・胴厚は未測定です。';
 }
 for(const id of goalIds.concat('margin'))$(id).oninput=clearFit;
@@ -5761,7 +5796,7 @@ $('findFit').onclick=()=>{
  }
  goal[2]*=1000;
  const id=requestId,p=current,r=temples[templeIndex],margin=+$('margin').value;
- const job={p,goal,knownWall:templeIndex<13||r.hasAlternateSurvey===true,knownBody:!!r.upperWall,margin};
+ const job={p,goal,keepExterior:!!photoProfiles[templeIndex],knownWall:templeIndex<13||r.hasAlternateSurvey===true,knownBody:!!r.upperWall,margin};
  const fail=message=>{if(id!==requestId)return;clearFit();msg(message||'この設定では計算できません。')};
  function accept(data){
    if(id!==requestId)return;
@@ -5856,6 +5891,9 @@ function chooseTemple(){
  $('strikeCompare').hidden=!compare;
  for(const id of compareButtons)$(id).setAttribute('aria-pressed',String(comparison===id));
  $('presetMode').hidden=compare;
+ const tip=photoProfiles[templeIndex]?'写真で推定した外形は共通です。肉厚・物性・撞木・聴く位置などの推定値を切り替えます。':'オフにすると寸法と材質をもとに予測します。';
+ $('presetMode').title=tip;
+ $('modeHelp').textContent=tip+'切り替えると手動の変更をリセットします。';
  $('modeCaption').textContent=[0,12,13,14].includes(templeIndex)
    ?'実録音から推定した条件を使う':'文献から推定した条件を使う';
  templeOriginal=templeParams(r,$('inferInputs').checked,comparison!=='newStrike');
@@ -5985,10 +6023,11 @@ $('openStudy').onclick=()=>{
  $('profileStudy').hidden=!form.src;
  if(form.src)$('profileStudy').href=form.src;
  const crownNote='笠の高さ '+(crownPart(base)*base.height).toFixed(1)+' cm'+(form.measured?'（資料）':'（推定）')+'。竜頭 '+(suspension(base)*100/.6).toFixed(1)+' cm'+(form.loop?'（資料）':'（推定）')+'。';
- const cast='肩・中部の幅と肩の厚み、裾の垂直部分、縁の高さ、下胴の増減、'+(r.upperWall?'':'胴厚、')+'ヤング率と内部損失係数';
- $('assumptions').textContent=(form.note||'')+crownNote+'鐘身は肩から下の高さに笠を加え、竜頭を除きます。乳・帯・撞座は寸法から概算した質量を周方向に分配し、竜頭は剛体として加えます。'+
+ const cast=(photoProfiles[i]?'肩の厚み、下胴の増減、':'肩・中部の幅と肩の厚み、裾の垂直部分、縁の高さ、下胴の増減、')+(r.upperWall?'':'胴厚、')+'ヤング率と内部損失係数';
+ $('assumptions').textContent=(form.profileNote||form.note||'')+crownNote+'鐘身は肩から下の高さに笠を加え、竜頭を除きます。乳・帯・撞座は寸法から概算した質量を周方向に分配し、竜頭は剛体として加えます。'+
  ($('inferInputs').checked?cast+'などは音響・構造の両方から推定した一例です。':cast+'などは、個別の音合わせをせず、寸法や質量と一般的な物性から推定しています。')+
- 'プリセットの配合については、'+materialSource(r).detail+'打ち方と聴く位置は仮定です。'+(i>0&&i!==12&&i!==13&&i!==14&&$('inferInputs').checked?'打撃0.8秒後の相対音圧に合わせて厚みのむらの向きと聴く方角も推定しています。':'')+
+ 'プリセットの配合については、'+materialSource(r).detail+'打ち方と聴く位置は仮定です。'+
+ (photoProfiles[i]?'栗原の測定位置は撞座から90°、距離3 m、鐘の下端と同じ高さです。':i>0&&i!==12&&i!==13&&i!==14&&$('inferInputs').checked?'打撃0.8秒後の相対音圧に合わせて厚みのむらの向きと聴く方角も推定しています。':'')+
  (i===1?'撞木は東大寺公表のケヤキ、長さ448 cm、木部180 kg、直径30 cm、金具込み約200 kgです。密度は寸法から換算し、ヤング率・圧縮・曲げ強さはケヤキの代表値、繊維に直交する引張強さは仮定です。':'撞木はヒノキと仮定し、寸法や質量、木口の丸みは推定値です。');
  $('logStudy').hidden=i!==1;
  $('chionStudy').hidden=i!==0;
@@ -6773,7 +6812,7 @@ function update(key){
  const form=reliefs[templeIndex];
  $('shapeSource').hidden=!form;
  if(form){
-   $('shapeBasis').textContent=(form.measured?'笠と竜頭は文化財資料を参考に設定。':'笠と竜頭の高さは推定。')+'肩・中部の幅、肩の厚み、裾の垂直部分は推定値です。';
+   $('shapeBasis').textContent=photoProfiles[templeIndex]&&comparison!=='newStrike'?'比較用に旧版の推定形状を表示しています。':form.profileNote||(form.measured?'笠と竜頭は文化財資料を参考に設定。':'笠と竜頭の高さは推定。')+'肩・中部の幅、肩の厚み、裾の垂直部分は推定値です。';
    $('shapeLink').hidden=!form.src;
    if(form.src)$('shapeLink').href=form.src;
  }

@@ -4,7 +4,7 @@
 
 **録音がある13口**　17録音43打。前回版の音色誤差 H は録音を等しく平均して 0.36122、反射の変更だけで 0.35955、物理条件の再推定を含めて 0.23098。各鐘を等しく平均すると 0.37819 → 0.22041。H は小さいほど周波数帯ごとのエネルギー分布が似ている。数値の低下率を聴感の一致率には換算できない。
 
-**文献で照合した12口**　5部分音の平均周波数誤差は 1.89% → 1.42%、相対音圧誤差は 2.56 → 2.08 dB。各口で両指標が下がった。波形からの音色や減衰の検証はできていない。
+**文献で照合した12口**　5部分音の平均周波数誤差は 1.89% → 1.34%、相対音圧誤差は 2.56 → 2.07 dB。各口で両指標が下がった。波形からの音色や減衰の検証はできていない。
 
 ## どこを変えたか
 
@@ -58,7 +58,7 @@
 | [妙心寺](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=妙心寺&compare=1) | 4.674 → 3.744 | 1.385 → 0.637 | 0.8497 → 0.8497 |
 | [観世音寺](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=観世音寺&compare=1) | 0.479 → 0.433 | 1.131 → 1.027 | 0.7350 → 0.7350 |
 | [法隆寺西院](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=法隆寺西院&compare=1) | 0.926 → 0.695 | 1.295 → 1.247 | 2.4485 → 2.4485 |
-| [新薬師寺](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=新薬師寺&compare=1) | 1.985 → 1.560 | 2.410 → 2.345 | 1.0705 → 1.0705 |
+| [新薬師寺](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=新薬師寺&compare=1) | 1.985 → 0.637 | 2.410 → 2.213 | 1.0705 → 1.0704 |
 | [神護寺](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=神護寺&compare=1) | 2.186 → 1.713 | 2.699 → 2.588 | 0.8250 → 0.8250 |
 | [平等院](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=平等院&compare=1) | 0.679 → 0.426 | 2.606 → 2.047 | 2.5001 → 2.5001 |
 | [石山寺](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=石山寺&compare=1) | 1.789 → 1.305 | 1.189 → 0.700 | 1.1641 → 1.1641 |
@@ -69,6 +69,8 @@
 | [増上寺](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=増上寺&compare=1) | 1.832 → 1.832 | 9.155 → 7.714 | 14.9835 → 14.9835 |
 | [永観堂](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=永観堂&compare=1) | 2.385 → 2.385 | 4.516 → 5.184 | 1.2256 → 1.2256 |
 | [ハワイ平等院](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=ハワイ平等院&compare=1) | 1.940 → 1.983 | 2.426 → 2.503 | 2.4733 → 2.4733 |
+
+[新薬師寺の外形と音の検証](SHIN-YAKUSHIJI.md)に、直前の公開版からの変化と、文献ごとに異なる基音・部分音を扱った結果を掲載。上表の「前」は比較画面で再生できる 1079859。
 
 ## 再計算
 
