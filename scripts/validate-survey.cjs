@@ -12,7 +12,7 @@ function load(file,extra){
     'shellAt,crownPart,estimate:measureCast,alloy,geometry,describe,'+extra+'}')();
 }
 const app=load(path.join(__dirname,'..','index.html'),
-  'stations,surveys,drawingInputs,fromDrawing,radialSection,stockRatio,upperRatio,fieldInputs,solveShape,ringFactor,radiation,C0,AIR,basics');
+  'stations,surveys,drawingInputs,fromDrawing,radialSection,stockRatio,upperRatio,fieldInputs,solveShape,ringFactor,radiation,mouthSource,C0,AIR,basics');
 const old=process.argv[2]?load(process.argv[2],''):null;
 const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
 const fmt=a=>a.map(x=>x.toFixed(4)).join(' ');
@@ -56,22 +56,29 @@ if(old){
 
 // A dense trapezoidal integral evaluates the same directional power
 // independently of the production Gauss-Legendre weights and blending.
-function power(q,skin,w,N){
+function power(q,skin,p,w,N){
   const rings=skin.map(({r,z,dr,dz,weight},i)=>({
     r,z,dV:2*Math.PI*r*weight*(q.U[i]*dz-q.W[i]*dr)
   })).concat(q.edge);
   let sum=0;
   const k=w/app.C0;
-  for(let j=0;j<=N;j++){
+  const mouth=app.mouthSource(q,skin,k,p);
+  for(let j=-N;j<=N;j++){
     const mu=j/N,kr=k*Math.sqrt(1-mu*mu);
     let re=0,im=0;
     for(const {r,z,dV} of rings){
       const v=dV*app.ringFactor(q.n,kr*r);
       re+=v*Math.cos(k*z*mu);im+=v*Math.sin(k*z*mu);
     }
-    sum+=(re*re+im*im)*(j===0||j===N?.5:1);
+    if(mouth)for(const {z,r,scale} of mouth.rings){
+      const phase=k*z*mu,u=Math.cos(phase),v=Math.sin(phase);
+      const a=scale*app.ringFactor(q.n,kr*r);
+      re+=a*(u*mouth.re-v*mouth.im);
+      im+=a*(u*mouth.im+v*mouth.re);
+    }
+    sum+=(re*re+im*im)*(Math.abs(j)===N?.5:1);
   }
-  return app.AIR*w*w*sum/N/(8*Math.PI*app.C0);
+  return app.AIR*w*w*sum/N/(16*Math.PI*app.C0);
 }
 const results=[];
 for(const p of [app.templeParams(app.temples[0],false),app.templeParams(app.temples[15],false),
@@ -83,7 +90,7 @@ for(const p of [app.templeParams(app.temples[0],false),app.templeParams(app.temp
     const rad=app.radiation(q,skin,q.freq,p,b);
     const far=app.radiation(q,skin,q.freq,{...p,distance:42,micHeight:.8},b);
     // An eigenvector can change sign without changing the physics.
-    const flip={...q,U:q.U.map(x=>-x),W:q.W.map(x=>-x),
+    const flip={...q,U:q.U.map(x=>-x),W:q.W.map(x=>-x),inner:q.inner.map(x=>-x),
       edge:q.edge.map(a=>({...a,dV:-a.dV,vz:-a.vz}))};
     const reversed=app.radiation(flip,skin,q.freq,p,b);
     for(const k of ['phRe','phIm','re','im'])assert(Math.abs(rad[k]+reversed[k])<1e-12);
@@ -91,12 +98,12 @@ for(const p of [app.templeParams(app.temples[0],false),app.templeParams(app.temp
     assert.equal(rad.drag,far.drag);
     assert.equal(rad.efficiency,far.efficiency);
     assert(rad.efficiency>0 && Number.isFinite(rad.efficiency));
-    const w=2*Math.PI*q.freq,ref=power(q,skin,w,512);
-    results.push([power(q,skin,w,8),rad.drag].map(x=>100*Math.abs(x/ref-1)));
+    const w=2*Math.PI*q.freq,ref=power(q,skin,p,w,512);
+    results.push([power(q,skin,p,w,8),rad.drag].map(x=>100*Math.abs(x/ref-1)));
   }
 }
 const avg=[0,1].map(i=>mean(results.map(t=>t[i])));
-console.log('30 raw modes / mean relative power error % old rule and current',fmt(avg));
+console.log(results.length+' raw modes / mean relative power error % old rule and current',fmt(avg));
 console.log('max %',fmt([0,1].map(i=>Math.max(...results.map(t=>t[i])))));
 assert(avg[1]<avg[0]);
 
