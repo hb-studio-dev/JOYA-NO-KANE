@@ -274,7 +274,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #study{padding:clamp(14px,4vw,25px);max-width:min(505px,94vw)}
 .infer{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;margin:9px 0 7px}
 #strikeCompare{margin-bottom:14px;gap:6px}
-#strikeCompare #fieldStrike{flex:1.4}
+#strikeCompare:not([hidden]){display:grid;grid-template-columns:1fr 1fr}
 #strikeCompare button[aria-pressed="true"]{background:var(--gold);color:#10202a;font-weight:700}
 .infer input{accent-color:var(--gold);width:16px;height:16px;margin:0}
 #woods{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -525,8 +525,9 @@ body.labMode #switchMode{color:var(--gold)}
  <input type="file" accept="audio/*" id="refFile" hidden>
 </div>
 <div id="strikeCompare" class="ab" role="group" aria-label="以前の版と今回のモデルを聴き比べる" hidden>
- <button type="button" id="oldStrike" aria-pressed="false">前回版</button>
- <button type="button" id="fieldStrike" aria-pressed="false" title="前回と同じ物理条件で反射の計算だけを変更">反射のみ変更</button>
+ <button type="button" id="oldStrike" aria-pressed="false">初期比較版</button>
+ <button type="button" id="fieldStrike" aria-pressed="false" title="初期比較版と同じ物理条件で反射の計算だけを変更">反射のみ変更</button>
+ <button type="button" id="priorStrike" aria-pressed="false">修正前</button>
  <button type="button" id="newStrike" aria-pressed="true">今回版</button>
 </div>
 <details id="sectionLab" class="lab labOnly">
@@ -896,7 +897,7 @@ body.labMode #switchMode{color:var(--gold)}
 ハワイ平等院　<a href="https://freesound.org/people/Filmscore/sounds/516051/" target="_blank" rel="noreferrer">Filmscore #516051</a><br>Freesound 試聴版（再生時に音量を調整） ・ <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
 <p>永観堂　<a href="https://www.eikando.or.jp/keidaizu.html" target="_blank" rel="noreferrer">永観堂公式サイト</a></p>
 </details>
-<p><a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/COMPARISON.md" target="_blank" rel="noopener noreferrer">実録音との比較結果と推定条件 ↗</a></p>
+<p><a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/PHOTO-PROFILES.md" target="_blank" rel="noopener noreferrer">実物写真・外形・録音の比較 ↗</a></p>
 <p><a id="switchMode" href="?lab=1">詳しい検証画面を開く</a></p>
 <div class="labOnly"><p>録音との比較表にある過去の検証結果は、高次の振動と反射を更新する前のものです。現在の試奏と再計算には新しいモデルを使います。</p>
 <h3>形と振動</h3>
@@ -4461,7 +4462,8 @@ function castRelief(g,pattern,col,seatFraction){
 
 function drawBell(p){
  clearTracks();
- const pattern=reliefs[templeIndex],oxide=pattern?.aged ? .9*p.cu/1000 : 0;
+ const pattern=(comparison==='newStrike'?reliefs:previousReliefs)[templeIndex];
+ const oxide=pattern?.aged ? .9*p.cu/1000 : 0;
  const patina=['#162429','#314644','#59716b','#889b8e','#bec7b0'];
  const col=alloy(p).color.map((v,i)=>blendColor([[v,1-oxide],[patina[i],oxide]]));
  const [dark,dim,mid,light,shine]=col;
@@ -4845,7 +4847,7 @@ const uncertaintyTonnes={0:5.5,2:5.5};
 const reliefs=[
  {cap:30,rows:4,cols:9,aged:true,src:'https://www.chion-in.or.jp/special/joya/',note:'寺の高さ約330 cmを竜頭下と仮定。口径と口厚は音響調査の値。'},
  {cap:19.5,total:386,rows:4,cols:9,petals:8,seat:55,aged:true,src:'https://online.bunka.go.jp/index.php/heritages/detail/149901',note:'総高386 cm。口径は東大寺と音響調査の271 cmを採用。文化財資料は276.6 cm、口厚24.2 cm。写真と横帯以下の記述から断面を推定。'},
- {cap:21,total:404,rows:4,cols:9,src:'https://www2.memenet.or.jp/kinugawa/yume/20170101.pdf',note:'総高404 cm。東大寺を参考にしたとされ、肩から裾への広がりを類似形として推定。'},
+ {cap:21,total:404,rows:4,cols:9,src:'https://www2.memenet.or.jp/kinugawa/yume/20170101.pdf',note:'総高404 cm。肩から下の高さと口径は音響調査の値です。'},
  {cap:5.4,loop:27.6,rows:4,cols:7,src:'https://online.bunka.go.jp/db/heritages/detail/203629',note:'資料の総高151 cm・竜頭27.6 cm・身高118 cmの差から笠を推定。撞座以下は直線に近く、縁の段差は小さい。'},
  {cap:5.5,loop:35.4,aged:true,rows:4,cols:7,petals:12,seat:17,measured:true,src:'https://kunishitei.bunka.go.jp/heritage/detail/201/431',note:'文化財資料の低い笠と大きな竜頭を採用。口厚は資料の56〜65 mmの範囲内。'},
  {cap:11,total:187,src:'https://rekihaku.repo.nii.ac.jp/record/1834/files/kenkyuhokoku_158_07.pdf#page=104',note:'総高約187 cm。笠と竜頭の内訳は推定。'},
@@ -4921,9 +4923,42 @@ function castingStock(r){
 
 // One exterior for both predictions and inferred conditions. Dimensions
 // in cm except for the straight skirt and rim-height percentages.
-// See SHIN-YAKUSHIJI.md. No photo or bell ID is passed into the solver.
+// See PHOTO-PROFILES.md and SHIN-YAKUSHIJI.md. The optional arrays
+// use the same log residuals and mouth-up stations as sectionScale.
 const photoProfiles={
- 6:{upper:79,middle:103.5,skirt:0,lipScale:28.5}
+ 0:{"upper":226.316,"middle":257.246,"skirt":17.0,"lipScale":20.0},
+ 1:{"upper":209.4064347,"middle":253.8000085,"skirt":6.7899129,"lipScale":44.8514015},
+ 2:{"upper":201.4606781,"middle":250.4782545,"skirt":11.6044609,"lipScale":74.1294376},
+ 3:{"upper":69.924,"middle":83.1670942,"skirt":26.0,"lipScale":33.0},
+ 4:{"upper":56.9,"middle":81,"skirt":4,"lipScale":55},
+ 5:{"upper":95,"middle":114,"skirt":12,"lipScale":46},
+ 6:{"upper":79,"middle":103.5,"skirt":0,"lipScale":28.5},
+ 7:{"upper":59,"middle":77.7,"skirt":15,"lipScale":28},
+ 8:{"upper":85.8,"middle":118.5,"skirt":7,"lipScale":28},
+ 10:{"upper":88.733,"middle":113.7561881,"skirt":12.061675,"lipScale":128.69296},
+ 11:{"upper":111.8416,"middle":135.910485,"skirt":16.0,"lipScale":53.0258696},
+ 12:{"upper":139.0044,"middle":171.7086,"skirt":11.036916,"lipScale":37.95,"diameter":176.6},
+ 13:{"upper":72.8,"middle":93.2,"skirt":10,"lipScale":88},
+ 14:{"upper":86.1,"middle":113,"skirt":6,"lipScale":31},
+ 15:{"upper":144.46,"middle":171.01,"skirt":8.9750538,"lipScale":48.4935728,"radii":[0,0.0036053,0.0100978,-0.0087,0,0.0076978,0,0.0060274,0.011]}
+};
+// Inferred physical inputs. Keep the section data out of the acoustic
+// solver until it is combined with the public dimensions in templeParams.
+const photoFits={
+ 0:{"elastic":81.0,"waistGauge":-35.2,"bowGauge":-29.1921846,"belly":42.362004,"shoulder":-65.0,"returnPct":25.0,"roofRatio":67.1592379,"bodyRatio":40.8474822,"lossPPM":441.8861058,"castAngle":25.3050178,"micHeight":1.449263,"courtWidth":19.2934425,"azimuth":46.8906136,"angle":15.513767,"uneven":2.2558108,"viscNS":151.5309618,"gauges":[-0.3960767,0.0881586,-0.0239012,-0.080427,0,0.2038932,0,-0.0958261,-0.49]},
+ 1:{"elastic":98.5729744,"waistGauge":9.4768803,"bowGauge":-5.458041,"belly":20.5646643,"shoulder":-65.0,"returnPct":91.0060083,"roofRatio":23.6075997,"angle":15,"lossPPM":178.338,"castAngle":177,"azimuth":115.5,"gauges":[0.0874799,0.0755566,0.0442946,-0.0180057,0,0.0113478,0,-0.1569038,-0.0449611]},
+ 2:{"elastic":89.1911711,"waistGauge":-8.5647248,"bowGauge":7.203065,"belly":36.7173804,"shoulder":8.8359564,"returnPct":140.6865866,"roofRatio":77.30372,"lossPPM":343.852,"castAngle":22,"endCurve":7,"angle":10,"azimuth":126.0,"gauges":[0.0334051,0.271585,0.1235443,-0.008559,0,0.1350845,0,0.0246707,-0.0347329]},
+ 3:{"elastic":102.0460492,"waistGauge":-28.7589067,"bowGauge":-38.0416,"belly":46.7949066,"shoulder":-44.7336857,"returnPct":117.5315902,"roofRatio":65.8940214,"lossPPM":298.513,"azimuth":20.75,"gauges":[0.3450692,0.2601684,0.0976931,-0.2039622,0,-0.0417893,0,-0.014792,-0.0005327]},
+ 4:{"elastic":109.23499,"waistGauge":-24.47068,"bowGauge":-31.27104,"belly":-47.00001,"shoulder":70.92255,"returnPct":61.58452,"roofRatio":60.7776,"bodyRatio":49.53725,"lossPPM":389.276,"azimuth":19.0,"castAngle":120,"endCurve":30,"angle":10},
+ 5:{"elastic":109.33043,"waistGauge":-1.13283,"bowGauge":-11.48679,"belly":11.49446,"shoulder":-35.46762,"returnPct":80.73729,"roofRatio":73.79472,"lossPPM":288.738,"azimuth":71.75},
+ 7:{"elastic":85.0,"waistGauge":48.68373,"bowGauge":-3.79332,"belly":-47.30887,"shoulder":-65.0,"returnPct":82.533,"roofRatio":34.48758,"bodyRatio":38.96459,"lossPPM":364.074,"azimuth":19.0,"castAngle":38},
+ 8:{"elastic":109.54621,"waistGauge":-8.10722,"bowGauge":-15.46856,"belly":-4.01258,"shoulder":41.07398,"returnPct":48.1956,"roofRatio":42.60125,"lossPPM":170.215,"azimuth":131.25},
+ 10:{"elastic":89.1782785,"waistGauge":4.7815264,"bowGauge":3.9671471,"belly":38.3949546,"shoulder":-32.4232275,"returnPct":142.4748376,"roofRatio":95.5301314,"lossPPM":730.935,"azimuth":91.0,"castAngle":161,"endCurve":63,"angle":19,"gauges":[0.1306918,0.1828898,-0.1712006,0.0729791,0,0.3497152,0,-0.2346517,-0.306985]},
+ 11:{"elastic":84.9557753,"waistGauge":-17.3887235,"bowGauge":8.6377249,"belly":48.3514076,"shoulder":-14.3567012,"returnPct":92.179724,"roofRatio":49.5154855,"bodyRatio":31.1731164,"lossPPM":455.71,"azimuth":81.5,"castAngle":79,"endCurve":7,"angle":19,"gauges":[0.1880456,-0.0507562,-0.1678263,0.0729695,0,0.0791803,0,0.0438155,0.0583132]},
+ 12:{"elastic":82.0,"waistGauge":-40.0,"bowGauge":-23.9517279,"belly":-46.9861681,"shoulder":63.721513,"returnPct":94.0734173,"roofRatio":125.0,"bodyRatio":79.1343825,"angle":17.3482434,"lossPPM":137,"azimuth":84.134004,"distance":12.3459415,"micHeight":2.6850967,"endCurve":16.2401422,"courtWidth":30.8804675,"viscNS":262.9883455,"mass":103.0754783,"uneven":2.6797061,"castAngle":122.2887979,"gauges":[-0.2002521,-0.2368564,0.1534348,-0.0012702,0,-0.3644988,0,0.0942572,0.2735663]},
+ 13:{"wall":84.1914761,"bodyRatio":32.1766607,"elastic":120.3018967,"waistGauge":0.1713418,"belly":10.2016632,"returnPct":95.4490473,"distance":3.7378675,"angle":10.106567,"micHeight":2.1278732},
+ 14:{"elastic":87.60628,"waistGauge":3.09071,"bowGauge":8.02336,"belly":5.4523,"shoulder":-26.54998,"returnPct":51.52856,"roofRatio":101.0551,"bodyRatio":28.02843,"wall":141.46487,"lossPPM":647.2019373,"azimuth":159.3830858,"endCurve":45.9778529,"angle":24.8952413,"castAngle":43.0246276,"distance":1.0,"courtWidth":17.7760018,"uneven":0.7547228,"micHeight":1.6499688},
+ 15:{"elastic":76.0,"waistGauge":-20.2496898,"bowGauge":-40.0,"belly":-19.3489078,"shoulder":85.0,"returnPct":25.0,"roofRatio":125.0,"bodyRatio":40.8498912,"lossPPM":397.542,"castAngle":158,"azimuth":148.0,"endCurve":7,"angle":10,"gauges":[0.1533724,0.49,-0.4568845,-0.3023854,0,-0.49,0,0.1356111,0.49]}
 };
 const sectionCache=new WeakMap();
 // Inferred physical inputs only. See COMPARISON.md for constraints and
@@ -4946,12 +4981,14 @@ const refinements=[
  {"azimuth":171.748,"castAngle":50.2793,"uneven":0.8988,"micHeight":1.5817,"elastic":104.233,"lossPPM":600.8757,"angle":19.448,"endCurve":67.0056,"mass":39.4459},
  {"waistGauge":25.8424,"bowGauge":-6.5004,"lipScale":40.155,"belly":-57.0817,"shoulder":73.0562,"skirt":14.5532,"returnPct":60.112,"elastic":87.0,"azimuth":149}
 ];
-function templeParams(r,useEstimate=true,previous=false){
- const index=temples.indexOf(r),exterior=photoProfiles[index];
+// Historical comparisons must reconstruct the input before any new
+// exterior is applied, including the cached thickness and weight solution.
+function priorParams(r,useEstimate=true,previous=false){
+ const index=temples.indexOf(r),exterior=index===6?photoProfiles[6]:null;
  if(useEstimate&&listeningInputs[index]){
    // Preserve measured gauges, alloy and the reconstructed profile.
    // Its original mass-solver status no longer describes a fitted section.
-   const {stockCheck,...base}=templeParams(r,false);
+   const {stockCheck,...base}=priorParams(r,false);
    // Only the historical comparison should replay the superseded
    // acoustic inversion of a photographed exterior.
    if(previous)return {...base,...listeningInputs[index]};
@@ -4985,6 +5022,22 @@ function templeParams(r,useEstimate=true,previous=false){
  }
  return {...p,...sectionCache.get(r),...exterior};
 }
+function templeParams(r,useEstimate=true,previous=false){
+ const index=temples.indexOf(r),fit=photoFits[index];
+ const original=priorParams(r,useEstimate,previous);
+ if(previous||!fit)return original;
+ // Start both views on the same exterior. Keep the axial rim height
+ // fixed even when the unmeasured wall has a different initial gauge.
+ const {stockCheck,...base}=original;
+ const {radii,...outer}=photoProfiles[index];
+ const {gauges,...inside}=fit;
+ const p={...base,...outer,...(useEstimate?inside:{})};
+ if(!useEstimate&&fit.wall)p.lipScale*=fit.wall/p.wall;
+ if(radii||gauges)p.contour=stations.map((_,j)=>[
+   radii?.[j]??0,(useEstimate?gauges?.[j]:undefined)??base.contour?.[j]?.[1]??0
+ ]);
+ return p;
+}
 // Kurihara 1981 (last row: Eikando clip) sound pressure levels at 0.8 s. Only differences are used.
 const partialLevels=[
  [20,40,37,35,38],[20,40,25,29,40],[20,40,37,28,39],
@@ -5003,10 +5056,23 @@ const fieldVideos=['3aMcrTGyrcQ','CYviPZKDQWQ','TCyzfx7Jcso'];
 temples.push({name:'總持寺',city:'横浜・鶴見',D:190,H:245,h:54,T:200,upperWall:null,
   partials:[65,133,154,179,202],f:65,t60:null,beat:null,hasAlternateSurvey:true});
 reliefs.push({cap:19,total:322,src:'https://teishoin.net/soji/jihou.html',
-  note:'総高322 cm。上部径・中部径・笠は推定値。資料の重量と断面の推定に大きな差があります。'});
+  note:'総高322 cm。笠は推定値。資料の重量と断面の推定に大きな差があります。'});
 recordMass[15]=sectionTonnes[15]=18.75;
 partialLevels.push([38,40,39,37,39]);
 fieldVideos[15]='CyA0fBZ_OzM';
+const previousReliefs=reliefs.map(form=>({...form}));
+const profileReport='https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/PHOTO-PROFILES.md';
+for(const key of Object.keys(photoFits)){
+ const form=reliefs[key];
+ form.profileNote=(key==='5'?'柵の間から見える肩と胴を参考にした概算です。':'肩と胴の幅は写真を参考にした推定値です。')+
+   (form.note||'内側の厚みと笠の高さには推定を含みます。');
+ form.src=profileReport+'#bell-'+key;
+}
+Object.assign(reliefs[13],{rows:5,cols:5});
+Object.assign(reliefs[14],{rows:4,cols:7});
+Object.assign(reliefs[5],{rows:4,aged:true});
+Object.assign(reliefs[12],{rows:4,aged:true});
+
 // Only dimensions, bulk mass and material assumptions enter these cases.
 // D,H,h,cap in cm, T in mm. Keep this in sync with field-predictions.cjs.
 const fieldInputs={
@@ -5180,6 +5246,19 @@ const fieldOptions={
  hondoji:{"courtWidth":17.2,"angle":11,"micHeight":1.1,"endCurve":24,"wall":96,"skirt":19,"elastic":107,"bodyRatio":23,"waistGauge":1,"roofRatio":32,"distance":4.0,"azimuth":1},
  [surveys.length+4]:{"azimuth":150,"micHeight":1.31,"angle":22,"endCurve":62,"courtWidth":19}
 };
+// Keep the dimensions-only measurements and drawing reconstructions
+// independent of the photographed listening trials.
+const fieldPhotoFits={
+ senso:{"upper":90,"middle":111,"skirt":10,"lipScale":38,"elastic":101.8392,"waistGauge":9.80842,"bowGauge":-3.38562,"belly":-10.3192,"shoulder":-56.17368,"returnPct":90.88852,"roofRatio":14.3466,"bodyRatio":34.2366,"micHeight":1.3838543,"lossPPM":270.111064,"endCurve":1.0,"angle":8.4396627,"castAngle":3.2275971,"azimuth":122.373051},
+ kongou:{"upper":59.2,"middle":79.3,"skirt":18,"lipScale":43,"elastic":86.94423,"waistGauge":54.64033,"bowGauge":-11.10078,"belly":49.27502,"shoulder":-31.14573,"returnPct":26.18238,"roofRatio":90.3996,"bodyRatio":17.00697,"wall":77.61844,"angle":24.3792967,"courtWidth":10.3288736,"endCurve":90.0,"distance":1.0,"micHeight":1.381254,"lossPPM":428.9829312},
+ shin:{"upper":124,"middle":165,"skirt":8,"lipScale":95,"elastic":77.7405558,"waistGauge":5.35636,"bowGauge":-4.02003,"belly":69.09714,"shoulder":3.79163,"returnPct":28.14672,"roofRatio":97.78452,"bodyRatio":17.00271,"wall":86.52935,"azimuth":147.4469984,"distance":1.895476,"micHeight":3.0,"angle":27.5330508,"endCurve":12.7730526,"lossPPM":117.9447179,"courtWidth":22.3038546,"uneven":6.0,"castAngle":4.2907562,"mass":63.338633},
+ kawagoe:{"upper":56.2,"middle":73,"skirt":14,"lipScale":55,"elastic":99.44003,"waistGauge":0.7751,"bowGauge":-4.50959,"belly":-5.48153,"shoulder":-63.49099,"returnPct":112.85838,"roofRatio":49.05275,"bodyRatio":30.36814,"wall":74.57201,"angle":12.9028337,"distance":2.3136998,"courtWidth":27.2256096,"lossPPM":441.2821352,"endCurve":12.8216223,"micHeight":2.3325224},
+ peace:{"upper":71,"middle":94,"skirt":5,"lipScale":68,"elastic":80.0484525,"waistGauge":26.11763,"bowGauge":17.07059,"belly":21.53909,"shoulder":-64.9543,"returnPct":115.38492,"roofRatio":100.14881,"bodyRatio":19.0209766,"wall":95.3813203,"micHeight":2.4580121,"angle":17.8440919,"distance":18.0,"lossPPM":218.0930546,"castAngle":0.0,"azimuth":22.1942641},
+ hondoji:{"upper":53.9,"middle":68.5,"skirt":16,"lipScale":30,"elastic":97.66801,"waistGauge":20.90034,"bowGauge":-13.03002,"belly":8.07424,"shoulder":-46.2564,"returnPct":75.72377,"roofRatio":14.91815,"bodyRatio":23.77934,"wall":99.99319,"azimuth":11.7253173,"angle":6.0,"endCurve":31.8247683,"lossPPM":455.6616816,"micHeight":1.0900888,"viscNS":116.0061076,"courtWidth":13.4315863}
+};
+for(const [key,patch] of Object.entries(fieldPhotoFits)){
+ fieldOptions[key]={...fieldOptions[key],...patch};
+}
 const benchmarks={"12":{"raw":[87.5,213.5,15],"env":[[-13.5,-8.8,-7.1,-3.9,-2.0,-6.2,-11.1,-11.3,-2.6,-2.5,-8.3,-10.5,-3.8,-5.9,-17.0,-13.7,-3.1,-2.9,-9.3,-5.6,-3.4,-1.5,-7.2,-13.5,-9.3,-3.6,-5.7,-2.1,-4.3,-3.0,-5.7,-7.1,-7.5,-9.0,-8.5,-9.5,-1.6,-9.6,-12.1,-2.7,-5.5,-3.4,-11.1,-3.3,-3.8,-8.6,-6.6,-3.4,0.0,-3.2,-4.1,-6.1,-7.0,-2.9,-5.3,-6.6,-5.3,-3.8,-11.8,-3.1],[-21.4,-8.9,-1.6,-3.8,-2.4,-5.5,-18.5,-4.6,-2.1,-2.5,-1.3,-3.4,-5.5,-3.3,-13.1,-9.5,-4.1,-3.4,0.0,-3.8,-2.6,-6.9,-11.8,-16.8,-4.4,-6.8,-0.2,-2.5,-5.9,-6.1,-4.2,-8.4,-9.2,-2.5,-10.0,-1.7,-3.1,-11.9,-12.1,-1.1,-7.3,-6.4,-1.4,-7.6,-5.7,-5.4,-14.0,-21.7,-0.8,-3.5,-9.3,-4.0,-9.4,-4.9,-11.7,-7.2,-12.2,-2.3,-2.4,-10.5],[-24.2,-8.2,-12.8,-11.4,-0.8,-4.9,-13.3,-2.7,-3.5,-8.5,-8.0,-6.8,-6.6,-0.3,-11.4,-11.9,-2.9,-12.2,-8.8,-9.1,-8.2,-3.2,-8.2,-14.0,-3.0,-10.9,-11.5,-3.5,-12.8,-18.2,-3.7,-12.4,-5.5,-5.7,-6.3,-4.0,-1.7,-14.5,-7.2,-3.4,-8.1,-4.8,-10.1,-6.8,0.0,-12.4,-16.5,-1.9,-6.9,-6.9,-3.5,-3.8,-2.2,-2.8,-12.7,-3.8,-2.8,-12.2,-2.7,-6.8]],"rows":[[80.5,198.0,9.458,4.77,9.11,6.59],[85.75,247.25,11.349339625466026,3.69,5.41,5.35],[87.5,213.75,12.46278019220803,4.02,3.19,5.52]],"drops":[[[0.0,-7.8,-10.0,-8.6,-6.5],[0.0,-14.1,-27.2,-37.2,-41.9]],[[0.0,-4.2,-4.8,-9.7,-11.8],[0.0,-7.0,-17.4,-29.8,-38.1]],[[0.0,-3.0,-10.6,-6.6,-5.4],[0.0,-8.0,-21.1,-32.9,-42.4]]]},"13":{"raw":[134.75,313.25,1.2],"env":[[-22.0,-10.1,-6.9,-4.4,-12.3,-3.8,-5.1,-4.7,-8.2,-2.9,-6.6,-12.6,-6.3,-1.3,-2.9,-12.2,-3.8,-1.2,-6.7,-10.5,-2.6,-3.4,-5.4,-5.9,0.0,-3.7,-7.9,-5.0,-0.6,-7.2,-6.5,-1.2,-1.3,-8.4,-7.9,-3.1,-5.1,-6.5,-2.5,-0.5,-6.6,-9.8,-5.2,-4.8,-10.1,-2.2,-1.7,-3.3,-12.7,-4.3,-5.2,-8.7,-3.8,-1.5,-3.9,-13.9,-6.4,-2.1,-5.6,-10.7],[-19.8,-2.3,-2.2,-3.7,-4.3,-8.1,-5.0,0.0,-5.4,-2.3,-4.6,-10.3,-1.5,-2.3,-5.0,-2.5,-5.5,-14.5,-0.6,-4.5,-4.2,-2.0,-9.1,-3.9,-0.1,-10.8,-2.4,-5.5,-12.2,-2.3,-4.8,-5.6,-1.4,-11.5,-8.4,-1.5,-7.6,-3.1,-9.6,-7.7,-5.3,-4.3,-7.6,-1.6,-12.7,-19.3,-8.3,-8.1,-3.6,-6.4,-19.3,-10.7,-8.9,-8.3,-4.4,-8.8,-11.9,-13.2,-7.5,-5.3],[-23.7,-2.7,-6.6,-3.0,-2.2,-9.1,-5.3,0.0,-5.1,-6.2,-2.9,-7.0,-2.6,-3.6,-1.7,-9.0,-5.6,-3.1,-3.5,-4.7,-1.1,-7.3,-5.4,-1.4,-7.7,-7.1,-1.6,-8.2,-5.6,-0.5,-10.5,-3.8,-4.7,-7.4,-5.5,-2.0,-5.6,-6.2,-5.2,-4.5,-3.8,-6.2,-4.5,-4.5,-5.2,-2.2,-4.5,-7.5,-3.6,-2.4,-3.8,-1.5,-9.3,-5.8,-5.2,-2.6,-6.2,-0.1,-8.6,-3.8]],"rows":[[122.75,316.5,1.38,3.96,4.56,4.4],[117.75,297.25,1.2610857283299697,4.45,5.8,4.79],[134.5,313.5,1.3413234309119402,3.46,1.22,1.94]],"drops":[[[0.0,-0.9,-3.9,-6.4,-9.0],[0.0,-6.4,-24.3,-37.5,-47.6]],[[0.0,-2.9,-5.7,-9.5,-12.4],[0.0,-6.0,-15.0,-25.8,-32.9]],[[0.0,-1.1,-4.9,-6.7,-9.0],[0.0,-9.0,-23.5,-39.8,-50.2]]]}},limitsByTemple={"0":[18368.539467293354,44407.20325639433,47.96216646541367,61.959125697772706,91],"1":[21326.913498016616,35452.21410327208,42.71881684410113,53.35114315524119,88],"2":[19688.74646455456,35059.61181081793,43.93167117285595,57.40015334886559,88],"8":[2081.0051482718272,3691.1200068895973,97.09590699726544,121.80494935745742,90],"10":[1678.924845283586,3094.112004119409,83.53152847269135,108.94010525727387,87],"12":[5675.295169057024,13643.295530873589,71.94337952333446,94.87625836922574,88],"13":[599.7230540420849,2537.159032125209,98.96582716068598,155.66140079147328,87]};
 let templeIndex=-1,templeOriginal=null;
 
@@ -5202,7 +5281,8 @@ function setReferenceVolume(a){
  const auditions={
    oldStrike:{12:.478,13:.181,14:.091},
    fieldStrike:{12:.494,13:.184,14:.093},
-   newStrike:{12:.547,13:.111,14:.111}
+   priorStrike:{12:.547,13:.111,14:.111},
+   newStrike:{12:.312,13:.077,14:.130}
  };
  const levels=auditions[comparison];
  const trim=customURL ? .35 : (levels[templeIndex]??.35);
@@ -5299,6 +5379,7 @@ function caseHint(){
  $('sectionHint').textContent=fieldInputs[key]?
    ({shinShape:'真如堂の直径171 cm、総高285 cmから推定。約3.1 tの条件と比較できます。',shin:'真如堂の寸法と公表重量から、未知の縁厚を推定。打点と総高の内訳も仮定です。',kawagoeShape:'口径76 cm、総高182 cmから推定。重量を指定した条件と切り替えて試奏できます。',kawagoe:'明治期の時鐘。口径76 cm、総高182 cm、参考重量750 kg。材質・撞き方・録音位置は推定です。',peace:'屋外の鐘の口径・総高・重量から推定。2006年と2014年の2録音で照合。',hondoji:'文化財の総高と口径を使用。市の録音と同じ個体かは未確認です。',senso:'2014年の収録と比較。',ueno:'録音と調査対象の同一性は未確認です。',kongou:'博物館にある先代の鐘の600 kgから口厚を推定。録音された個体は未確認です。',nikko:'収録寺院は不明で、輪王寺の寸法を仮定しました。'})[key]+'素材と撞木は推定です。':
    '実測図の内径・肉厚を9か所で読み、編集できる断面に近似します。材質や撞木は仮定です。';
+ if(fieldPhotoFits[key])$('sectionHint').textContent+='録音との比較条件には写真から推定した外形を使います。';
 }
 sectionPicker.onchange=caseHint;
 caseHint();
@@ -5770,8 +5851,8 @@ function initSurvey(i){
  $('fitHint').textContent=(data?'最初の2項目は録音のピークです。':'初期値は測定資料から入力しています。')+
   (i===0||i===2?'質量には異説があります。入力した目標は優先しますが、強制しません。':'')+
   (r.hasAlternateSurvey?'上胴厚は未測定です。':i>=13?'縁厚・胴厚とも未測定です。':'');
- if(photoProfiles[i])$('fitHint').textContent+='現在の外形を保って推定します。縁の厚さを変える場合も縁の高さは一定です。';
- if(i===14)$('fitHint').textContent='調整用の公開録音2本から得たピークです。縁厚・胴厚は未測定です。';
+ if(photoProfiles[i]&&i!==14)$('fitHint').textContent+='現在の外形を保って推定します。縁の厚さを変える場合も縁の高さは一定です。';
+ if(i===14)$('fitHint').textContent='調整用の公開録音2本から得たピークです。縁厚・胴厚は未測定です。現在の外形を保って推定します。';
 }
 for(const id of goalIds.concat('margin'))$(id).oninput=clearFit;
 $('findFit').onclick=()=>{
@@ -5848,8 +5929,7 @@ $('saveBench').onclick=()=>{
 };
 
 
-// Optional comparison: original, new reflections at identical inputs,
-// or new reflections with the revised physical estimates.
+// Optional comparisons include the last release before the photo survey.
 const compareStrike=!labMode&&new URLSearchParams(location.search).get('compare')==='1';
 let comparison='newStrike';
 function selectStrike(which){
@@ -5857,7 +5937,7 @@ function selectStrike(which){
  endReference();comparison=which;
  chooseTemple();
 }
-const compareButtons=['oldStrike','fieldStrike','newStrike'];
+const compareButtons=['oldStrike','fieldStrike','priorStrike','newStrike'];
 for(const id of compareButtons)$(id).onclick=()=>selectStrike(id);
 function clearTemple(){
  comparison='newStrike';$('strikeCompare').hidden=true;
@@ -5876,7 +5956,9 @@ function chooseTemple(){
  const r=temples[templeIndex];
  $('strikeCompare').hidden=!compareStrike;
  for(const id of compareButtons)$(id).setAttribute('aria-pressed',String(comparison===id));
- templeOriginal=templeParams(r,true,comparison!=='newStrike');
+ templeOriginal=comparison==='priorStrike'
+   ?priorParams(r)
+   :templeParams(r,true,comparison!=='newStrike');
  if(comparison==='oldStrike')templeOriginal.legacyField=true;
  current={...templeOriginal};if(labMode){resetPath();initSurvey(templeIndex);studyVisibility(templeIndex)}
  $('templeCard').hidden=false;
@@ -5995,15 +6077,15 @@ $('openStudy').onclick=()=>{
  $('studyTitle').textContent=r.name+' ・ 音色の比較';
  $('studyState').textContent=i===13?'永観堂の公式録音から抽出した5成分を比較します。':'基音は大熊の調査で '+r.f.toFixed(1)+' Hz、栗原の調査で '+r.partials[0]+' Hz。'+(!+volume.value?'現在は消音中です。':!compareSets[1].length?'現在の設定では発音しません。':'');
  $('measuredInputs').textContent=i===13?'永観堂の資料では口径98 cm、竜頭下の高さは推定約150 cm。肩以下129 cm、打点43 cm、縁厚88 mmを初期仮定としました。':'口径 '+r.D+' cm、肩から下の高さ '+r.H+' cm、下端から撞座まで '+r.h+' cm、縁厚 '+r.T+' mm'+(r.upperWall?'、胴厚 '+r.upperWall+' mm':'')+'。';
- const form=reliefs[i],base=templeOriginal;
+ const form=(comparison==='newStrike'?reliefs:previousReliefs)[i],base=templeOriginal;
  $('profileStudy').hidden=!form.src;
  if(form.src)$('profileStudy').href=form.src;
  const crownNote='笠の高さ '+(crownPart(base)*base.height).toFixed(1)+' cm'+(form.measured?'（資料）':'（推定）')+'。竜頭 '+(suspension(base)*100/.6).toFixed(1)+' cm'+(form.loop?'（資料）':'（推定）')+'。';
- const cast=(photoProfiles[i]?'肩の厚み、下胴の増減、':'肩・中部の幅と肩の厚み、裾の垂直部分、縁の高さ、下胴の増減、')+(r.upperWall?'':'胴厚、')+'ヤング率と内部損失係数';
+ const cast=(photoProfiles[i]&&(i===6||comparison==='newStrike')?'肩の厚み、下胴の増減、':'肩・中部の幅と肩の厚み、裾の垂直部分、縁の高さ、下胴の増減、')+(r.upperWall?'':'胴厚、')+'ヤング率と内部損失係数';
  $('assumptions').textContent=(form.profileNote||form.note||'')+crownNote+'鐘身は肩から下の高さに笠を加え、竜頭を除きます。乳・帯・撞座は寸法から概算した質量を周方向に分配し、竜頭は剛体として加えます。'+
  cast+'などは音響・構造の両方から推定した一例です。'+
  'プリセットの配合については、'+materialSource(r).detail+'打ち方と聴く位置は仮定です。'+
- (photoProfiles[i]?'栗原の測定位置は撞座から90°、距離3 m、鐘の下端と同じ高さです。':i>0&&i!==12&&i!==13&&i!==14?'打撃0.8秒後の相対音圧に合わせて厚みのむらの向きと聴く方角も推定しています。':'')+
+ (i===6?'栗原の測定位置は撞座から90°、距離3 m、鐘の下端と同じ高さです。':i>0&&i!==12&&i!==13&&i!==14?'打撃0.8秒後の相対音圧に合わせて厚みのむらの向きと聴く方角も推定しています。':'')+
  (i===1?'撞木は東大寺公表のケヤキ、長さ448 cm、木部180 kg、直径30 cm、金具込み約200 kgです。密度は寸法から換算し、ヤング率・圧縮・曲げ強さはケヤキの代表値、繊維に直交する引張強さは仮定です。':'撞木はヒノキと仮定し、寸法や質量、木口の丸みは推定値です。');
  $('logStudy').hidden=i!==1;
  $('chionStudy').hidden=i!==0;
@@ -6788,7 +6870,7 @@ function update(key){
  const form=reliefs[templeIndex];
  $('shapeSource').hidden=!form;
  if(form){
-   $('shapeBasis').textContent=photoProfiles[templeIndex]&&comparison!=='newStrike'?'比較用に旧版の推定形状を表示しています。':form.profileNote||(form.measured?'笠と竜頭は文化財資料を参考に設定。':'笠と竜頭の高さは推定。')+'肩・中部の幅、肩の厚み、裾の垂直部分は推定値です。';
+   $('shapeBasis').textContent=photoFits[templeIndex]&&comparison!=='newStrike'?'比較用に旧版の推定形状を表示しています。':form.profileNote||(form.measured?'笠と竜頭は文化財資料を参考に設定。':'笠と竜頭の高さは推定。')+'肩・中部の幅、肩の厚み、裾の垂直部分は推定値です。';
    $('shapeLink').hidden=!form.src;
    if(form.src)$('shapeLink').href=form.src;
  }

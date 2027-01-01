@@ -56,9 +56,11 @@ def field_decay(x, onset, center, stop):
     return -60/np.polyfit(t, level, 1)[0]
 
 
-def compare(clips, directory):
+def compare(clips, directory, models=None):
     report = {}
     for key, model, file, times in sources():
+        if models is not None and model not in models:
+            continue
         x = decode(clips/file)
         ends = times[1:]+[len(x)/fs]
         observed = []
@@ -98,5 +100,13 @@ def compare(clips, directory):
 
 
 if __name__ == '__main__':
-    compare(*map(Path, sys.argv[1:]))
+    models = None
+    if '--photos' in sys.argv[3:]:
+        models = {'chion', 'zojoji', 'eikan', 'hawaii', 'senso', 'kongou',
+                  'shin', 'kawagoe', 'peace', 'hondoji'}
+        for model in models:
+            for stage in ('before', 'fixed', 'after'):
+                if not (Path(sys.argv[2]) / f'{model}-{stage}.f32').is_file():
+                    raise FileNotFoundError(f'{model}-{stage}.f32')
+    compare(Path(sys.argv[1]), Path(sys.argv[2]), models)
 
