@@ -751,8 +751,9 @@ body.labMode #switchMode{color:var(--gold)}
   <p>円周方向2〜6次の最低振動を第1〜5部分音の候補としています。対に分かれた振動は周波数と減衰時間を平均し、周波数差の逆数をうなりの周期とします。実録音では別の振動が強くなるため、特に高次の対応は不確かです。</p>
   <p>共通式は知恩院・方広寺・妙心寺・観世音寺・法隆寺西院・新薬師寺・平等院・石山寺・建長寺・円覚寺の10口から推定しました。周波数には縁厚と口径の比、音圧には口径を使って計算と資料のずれを回帰し、外れ値の影響を抑えています。極端な形状ではこの補正を弱めます。縁が厚く裾がほぼ垂直な場合は周波数を引き上げる補正も弱めます。これは東大寺などの形状を参考にした経験則です。録音や寺名を発音計算には渡しません。</p>
   <p>「予測」では個別の周波数合わせを省き、寸法や写真、質量の記載から断面を推定します。共通式の調整に用いた鐘も含むため、未知の鐘による独立検証ではありません。測定誤差が不明なため重みは仮定です。知恩院・方広寺は3口の概算範囲（25〜36 t）の中点を共通の目安とし、70 t・82.7 tは比較用に表示します。断面の端の組合せから外れても誤記とは断定できません。</p>
-  <p>縁厚が資料にある13口の予測では、胴の傾きの変化から縁の厚い部分の高さを推定します。質量の目安がある場合は胴の張り出しも見直し、元の推定質量と目安の中間を目標にします。質量と胴厚がともに不明な場合は裾が広がる形で金属の体積を保ち、胴厚だけ判明している場合は元の断面を維持します。胴厚の記録がある場合はその値を固定し、下胴で調整します。断面の推定則は近似で、手動での変更には適用しません。</p>
-  <p>断面推定の検証では、画面の共通補正を外し、残りの鐘の縁厚・口径・身高と振動数から別の共通式を求めました。13口から1口ずつ外した場合、基音〜第5部分音の平均絶対誤差率は11.17%から8.33%に、知恩院・新薬師寺・宇治の平等院・増上寺をまとめて外した場合は14.84%から10.78%になりました。4口の誤差を見て推定方法を検討しています。未知の鐘での精度は未確認です。<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/scripts/validate-sections.cjs" target="_blank" rel="noopener noreferrer">検証コード ↗</a></p>
+  <p>縁厚が資料にある13口では、胴の傾きから縁が厚い部分の高さを推定します。質量の目安があり胴厚が不明な場合、胴の張り出しと肩幅を見直し、半径と縁厚の積の平方根を裾の垂直部分の長さの目安にします。肩と下胴の厚み調整は共通の仮定（−30%、−15%）です。胴の張り出しを直した程度に応じて元の推定質量を更新し、資料の目安との中間に近づくよう胴厚を求めます。手動での変更には再適用しません。</p>
+  <p>胴厚の実測値がある場合は固定し、質量の目安があれば下胴で調整します。胴厚も質量も不明な場合は、裾が広がる断面で元の金属体積を保ちます。寸法や質量だけでは一意に形を決められません。</p>
+  <p>断面推定の検証では、画面の共通補正を外し、ほかの鐘の縁厚・口径・身高と振動数から別の共通式を求めました。13口から1口ずつ外した場合、基音〜第5部分音の平均絶対誤差率は断面推定前の11.17%から7.64%に、知恩院・新薬師寺・宇治の平等院・増上寺をまとめて外した場合は14.84%から8.80%になりました。推定方法を検討した際に4口の誤差を参照しています。実録音の一番強い成分が、予測した部分音と一致するとは限りません。</p>
   <p>配合率は質量比です。東大寺は原料の記録から推定し、ほかの鐘は類例または一般的な配合を仮定しています。鋳造時の損失、偏析や微量元素を含む実物の分析値は未確認です。材質タブから根拠を確認できます。</p>
   <p>配合から密度、ポアソン比、強度、靱性などを求めます。「個別調整」では配合を固定し、断面と実効ヤング率、内部損失を再推定しました。配合スライダーではヤング率と内部損失の推定値に合金モデルの相対変化を反映します。材質ボタンを押すと選んだ材料の標準値に切り替わります。</p>
   <p>「個別調整」は寸法・質量の差と部分音のずれを同時に抑えた断面の候補です。損失や厚みのむらも推定します。増上寺と永観堂では各1打のピーク、減衰、打撃直後の音量、音色の推移から、内部粘性や聴く方向を含む候補を比較しました。東大寺は公表された撞木を使い、文献の測定値と比較しました。個別調整後の一致は未知の鐘に対する予測精度を表しません。</p>
@@ -1151,10 +1152,35 @@ function estimateSection(p,upperWallMm,massKg){
  // The roof, suspension details and ornament are incompletely known.
  // Give the mass estimate and section prior equal weight. If mass is
  // unknown conserve the original metal volume, including the crown.
- const target=hasMass ? .5*(before+massKg) : before;
+ let target=hasMass ? .5*(before+massKg) : before;
  const q={...p,middle,lipScale,bodyRatio,roofRatio:limit(p.roofRatio*target/before,10,125)};
- // Fix the upper gauge wherever it is documented. Otherwise adjust
- // the wall as a whole. Bracket the bounded monotone mass equation.
+ // When the gauge is unknown, matching the bulk mass by thickening
+ // every section equally over-stiffens the waist. First reconstruct a
+ // tapered shell. Only use this additional degree of freedom when there
+ // is a second observation (mass) to constrain the wall solve.
+ if(hasMass&&!upperWallMm){
+   const h=.1*p.wall,span=100*sideLength(p); // cm
+   const bend=Math.sqrt(.5*p.diameter*h);
+   const bow=Math.max(0,p.middle-.5*(p.upper+p.diameter));
+   // An outward bow and a full-depth rectangular foot both count the
+   // same transition. Limit the barrel to the chord, allow the shoulder
+   // to expand by up to one upper gauge in radius, and reserve a short
+   // nearly cylindrical run for the sound bow.
+   const bendWeight=Math.min(1,sq(taper/.06));
+   const gauge=h*bodyRatio*.01;
+   q.middle=p.middle-bow*bendWeight;
+   q.upper=Math.max(p.upper,Math.min(q.middle-.25*gauge,p.upper+2*gauge));
+   q.skirt=limit(Math.max(p.skirt,100*bend/span),0,40);
+   q.lipScale=limit(Math.min(100,p.lipScale)/(1+sq(taper/.06)),20,220);
+   // Priors for the relief between reinforcing bands. Neither the
+   // tapers nor the axial length of the full-gauge lip are surveyed.
+   q.shoulder=-30;
+   q.belly=-15;
+   // Re-evaluate the volume prior as the old barrel is removed.
+   // A nearly straight profile keeps its original volume estimate.
+   target+=.5*bendWeight*(mass(q)-before);
+ }
+ // Fix a surveyed upper gauge. Bracket the bounded mass equation.
  const key=upperWallMm?'belly':'bodyRatio';
  let lo=upperWallMm?-75:5,hi=upperWallMm?150:95;
  for(let i=0;i<20;i++){
@@ -3643,8 +3669,8 @@ function templeParams(r,useEstimate=true){
  if(useEstimate||index>=13)return p;
  if(!sectionCache.has(r)){
    const q=estimateSection(p,upperWall,1000*(sectionTonnes[index]||0));
-   const {middle,lipScale,bodyRatio,belly,roofRatio}=q;
-   sectionCache.set(r,{middle,lipScale,bodyRatio,belly,roofRatio});
+   const {upper,middle,skirt,shoulder,lipScale,bodyRatio,belly,roofRatio}=q;
+   sectionCache.set(r,{upper,middle,skirt,shoulder,lipScale,bodyRatio,belly,roofRatio});
  }
  return {...p,...sectionCache.get(r)};
 }
