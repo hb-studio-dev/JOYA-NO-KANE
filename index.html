@@ -172,7 +172,7 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 
 @media(min-width:881px){.instrument{position:sticky;top:12px;max-height:calc(100svh - 24px)}}
 #listenerParams .tune{grid-template-columns:max-content 1fr 63px}
-#metalParams,.woodHead{margin-top:17px;border-top:1px solid var(--line);padding-top:15px}
+.propertyHead,.woodHead{margin-top:17px;border-top:1px solid var(--line);padding-top:15px}
 #woodTag{color:var(--sub)}
 #wear{position:absolute;left:16px;top:17px;color:#ffe3b3;z-index:3;gap:8px;display:flex;background:#0c1820e8;border-radius:7px;padding:6px 9px;font-size:13px;align-items:center}
 #repair{color:#e8eef1;padding:2px 5px;border-color:#96a8ad66;font-size:12px}
@@ -243,6 +243,15 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #moment{flex:1;min-width:30px}
 #momentVal{min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
 #strike[data-exchange]{font-size:clamp(13px,1.8vw,17px)}
+#videoDialog{padding:0;max-width:94vw;width:min(864px,calc(160svh - 172px));max-height:96svh;overscroll-behavior:contain}
+#videoDialog .dialogTop{padding:7px 10px 7px 18px;gap:8px}
+#videoTitle{font-size:16px;line-height:1.45;letter-spacing:.04em}
+#videoClose{width:42px;height:42px;flex-shrink:0}
+#videoClose:hover{background:#ffffff12}
+#videoFrame{background:#000}
+#videoFrame iframe{border:0;display:block;width:100%;aspect-ratio:16/9;min-height:200px}
+#videoDialog footer{padding:7px 16px;text-align:right}
+#videoDialog a{font-size:13px;margin:0;line-height:2}
 #wavDialog{max-width:min(448px,92vw);padding:clamp(16px,5vw,26px)}
 #wavDialog .note{margin:16px 0 0;line-height:1.75}
 #wavSummary{margin:7px 0 18px;font-size:14px}
@@ -405,8 +414,8 @@ body:not(.labMode) #about{max-width:min(460px,93vw)}
 #inset svg{display:block;width:clamp(64px,9vw,106px)}
 #notice:not(:empty){border-radius:8px;background:#07141cea;padding:7px 14px}
 .templePicker{gap:7px;margin-bottom:13px}
-#refLink,#refButton{border:1px solid #b3976c;text-decoration:none;color:#f3cf94;padding:0 19px;font-size:15px;display:flex;align-items:center;justify-content:center;border-radius:9px;white-space:nowrap;height:56px;gap:6px}
-:is(#refLink,#refButton):hover,#refButton[aria-pressed=true]{background:#f8d48618}
+.transport .referenceControl{border:1px solid #b3976c;text-decoration:none;color:#f3cf94;padding:0 19px;font-size:15px;display:flex;align-items:center;justify-content:center;border-radius:9px;white-space:nowrap;height:56px;gap:6px}
+.transport .referenceControl:hover,#refButton[aria-pressed=true]{background:#f8d48618}
 .transport{padding:18px clamp(14px,3vw,38px) 27px}
 .transport .strike{flex:1;max-width:320px;width:auto;min-width:0}
 .transport .stop{width:100px}
@@ -417,6 +426,7 @@ body:not(.labMode) #about{max-width:min(460px,93vw)}
 #azNote{display:flex;align-items:center;gap:12px;padding:12px;background:#09171f95;border-radius:10px;color:#c2d5d9;font-size:13px}
 #viewAngle{flex-shrink:0;width:76px}
 .tabs button{letter-spacing:.04em;white-space:nowrap}
+.propertyHead{margin-bottom:13px}
 #metalParams,#woodParams{margin-bottom:12px}
 #shape{padding-bottom:12px}
 .expand{border-top:1px solid var(--line);padding:0;margin:0}
@@ -441,14 +451,14 @@ body.labMode #switchMode{color:var(--gold)}
 @media(max-width:880px){
  .transport{padding:10px 14px 14px}
  #editHint{font-size:12px;letter-spacing:0;margin:2px 0}
- .transport :is(#refButton,#refLink,.stop,.strike){height:45px}
+ .transport :is(.referenceControl,.stop,.strike){height:45px}
  .templePicker{margin-bottom:8px}
 }
 @media(max-width:600px),(min-width:881px) and (max-width:1010px){
  .transport{gap:7px;padding:8px 10px 12px}
  .transport .stop{width:65px;font-size:13px;gap:4px;letter-spacing:0}
  .transport .strike{font-size:15px;letter-spacing:.03em;gap:5px;padding:0 5px;white-space:normal;line-height:1.15}
- .transport :is(#refButton,#refLink){font-size:13px;padding:0 9px}
+ .transport .referenceControl{font-size:13px;padding:0 9px}
  .transport .strike .ico{width:21px}
  .transport .stop .ico{width:15px}
  #editHint{font-size:11px}
@@ -467,8 +477,8 @@ body.labMode #switchMode{color:var(--gold)}
 #sectionPath>path:nth-child(2){fill:#d1a66a;stroke:#ffdf98;stroke-width:1.6}
 #viewAngle{transform:scaleX(-1)}
 #inset svg[viewBox="0 0 48 48"]{transform:scaleX(-1)}
-#bodyParams .value,#woodParams .value{flex-wrap:wrap;gap:2px 5px}
-#bodyParams output,#woodParams output{margin-left:auto}
+:is(#bodyParams,#metalParams,#woodParams) .value{flex-wrap:wrap;gap:2px 5px}
+:is(#bodyParams,#metalParams,#woodParams) output{margin-left:auto}
 @media(max-width:480px){.tune .value output{font-size:13px}.controls .groupHead h2{font-size:16px}.controls .groupHead{gap:4px}}
 </style></head>
 <body>
@@ -506,8 +516,9 @@ body.labMode #switchMode{color:var(--gold)}
 </div>
 <div id="editHint"></div>
 <div id="transportSpace"><div class="transport"><button id="strike" class="strike" aria-keyshortcuts="Space"><svg class="ico"><use href="#hitIcon"/></svg><span>鐘を撞く</span></button>
-<button type="button" id="refButton" hidden>▶ 実録音</button>
-<a id="refLink" target="_blank" rel="noopener noreferrer" hidden>実録映像 ↗</a>
+<button type="button" class="referenceControl" id="refButton" hidden>▶ 実録音</button>
+<button type="button" class="referenceControl" id="refLink" aria-haspopup="dialog" aria-controls="videoDialog" hidden>▶ 実録映像</button>
+<a id="sourceLink" class="referenceControl" target="_blank" rel="noopener noreferrer" hidden>録音元 ↗</a>
 <button id="stop" class="stop" disabled><svg class="ico" viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" rx="1" fill="currentColor"/></svg>停止</button></div></div>
 </section>
 <section class="controls" aria-label="鐘と撞木の設定">
@@ -630,7 +641,7 @@ body.labMode #switchMode{color:var(--gold)}
  <p id="cmpStatus"></p>
  <div class="cmpTools">
    <button id="openStudy" aria-haspopup="dialog">音色を比較・資料</button>
-   <a id="fieldVideo" target="_blank" rel="noopener noreferrer">実際の映像 ↗</a>
+   <button type="button" id="fieldVideo" aria-haspopup="dialog" aria-controls="videoDialog" hidden>▶ 実録映像</button>
  </div>
 <details id="evidence" class="lab">
  <summary>旧版の実録音との比較</summary>
@@ -736,16 +747,19 @@ body.labMode #switchMode{color:var(--gold)}
  <div class="value"><span class="caption">元素の配合率</span><small id="sum">合計 100%</small></div>
  <div id="mixBar" aria-hidden="true"></div><div id="recipeParams"></div>
  <p class="note">質量の割合です。動かした成分を優先し、残りを自動調整します。</p>
- <details class="expand"><summary>金属の物性・吊り金具</summary><div id="metalParams"></div>
+ <div class="caption propertyHead" id="metalHeading">金属の物性・吊り金具</div>
+ <div id="metalParams" role="group" aria-labelledby="metalHeading"></div>
  <p class="note">空隙率は鋳物中の空洞の体積割合です。結晶粒の代表径は熱が伝わる長さ、吊り金具は鋼製の脚2本分を各1本の直径で表します。初期値は共通の仮定です。</p>
- <p class="note" id="mixInfo"></p></details>
+ <p class="note" id="mixInfo"></p>
 </div>
 <div id="striker" class="pane" hidden>
  <div class="caption">撞木の設定 <small>しゅもく</small></div>
  <svg class="aux" id="logView" viewBox="0 0 320 128" aria-label="振り上げ角度と衝突までの軌道"></svg>
  <div id="logParams"></div><p class="note">木口の丸みは撞木の半径を先端の曲率半径で割った値です。0% は平面、100% は半球です。金具は木部の太さを変えず、撞木全体に重さが分散すると仮定します。</p>
  <div class="caption woodHead">木の種類<span class="tag" id="woodTag"></span></div>
- <div class="options" role="group" aria-label="木の種類" id="woods"></div><details class="expand"><summary>木の密度・強度</summary><div id="woodParams"></div></details>
+ <div class="options" role="group" aria-label="木の種類" id="woods"></div>
+ <div class="caption propertyHead" id="woodHeading">木の密度・強度</div>
+ <div id="woodParams" role="group" aria-labelledby="woodHeading"></div>
  <div class="insight" id="hitInfo"></div>
  <button id="replaceWood" hidden>撞木だけ交換する</button>
 </div>
@@ -847,6 +861,14 @@ body.labMode #switchMode{color:var(--gold)}
   <a href="https://www.eng-book.com/pdfs/cc204d064dad453cd627e8781b67f851.pdf#page=1" target="_blank" rel="noopener noreferrer">ケヤキの強度と曲げヤング係数の参考値 ↗</a>
  </div>
 </dialog>
+<dialog id="videoDialog" aria-labelledby="videoTitle">
+ <div class="dialogTop">
+  <h2 id="videoTitle"></h2>
+  <button type="button" id="videoClose" aria-label="映像を閉じる" autofocus><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+ </div>
+ <div id="videoFrame"></div>
+ <footer><a id="videoExternal" target="_blank" rel="noopener noreferrer">YouTubeで開く ↗</a></footer>
+</dialog>
 <dialog id="wavDialog" aria-labelledby="wavHeading" aria-describedby="wavSummary">
  <div class="dialogTop">
    <h2 id="wavHeading">WAV保存</h2>
@@ -866,7 +888,7 @@ body.labMode #switchMode{color:var(--gold)}
 <dialog id="about" aria-labelledby="aboutHeading">
 <div class="dialogTop"><h2 id="aboutHeading">使い方</h2><button id="close" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
 <p>「鐘を撞く」か鐘の絵を押すと、撞木が振り下ろされます。鐘や撞木の設定は次の一打から反映されます。再生中でも続けて撞けます。</p>
-<p>録音や映像がある寺院では「鐘を撞く」の隣に比較ボタンが現れます。「実録音」で現地の音を再生し、「鐘を撞く」で試奏に切り替えます。「実録映像」は鐘を撞く直前を目安に、別タブで開きます。参考映像は同じ寺の別の鐘や復元鐘の場合があります。</p>
+<p>録音や映像がある寺院では「鐘を撞く」の隣に比較ボタンが現れます。「実録音」で現地の音を再生し、「鐘を撞く」で試奏に切り替えます。「実録映像」「参考映像」はこの画面で再生できます。映像を閉じると試奏に戻ります。参考映像は同じ寺の別の鐘や復元鐘の場合があります。</p>
 <p>サイコロで一つずつ設定を変えられます。鐘の金色の点を上下に、人の姿を左右にドラッグできます。厚みを調整すると断面が現れます。</p>
 <p>録音の再生と映像の閲覧にはインターネット接続が必要です。</p>
 <details class="expand"><summary>録音の出典</summary>
@@ -5321,27 +5343,45 @@ const labMode=new URLSearchParams(location.search).get('lab')==='1';
 document.body.classList.toggle('labMode',labMode);
 $('switchMode').href=labMode?'?':'?lab=1';
 $('switchMode').textContent=labMode?'試奏画面に戻る':'詳しい検証画面を開く';
-// Approximate contact times in seconds. Related footage may show a different bell.
+// Start positions in seconds, including the requested cues for the three short links.
 const videoSources={
- 0:{id:'3aMcrTGyrcQ',strike:7260,study:true},
- 1:{id:'CYviPZKDQWQ',strike:3620,study:true},
- 2:{url:'https://youtu.be/TCyzfx7Jcso?t=19',study:true},
- 3:{id:'fxmvtMn72Qs',related:true},
- 4:{url:'https://youtu.be/9i2TBpWzlhk?t=367'},
- 5:{url:'https://youtu.be/UfSV2UD1-UQ?t=27',related:true},
- 15:{id:'CyA0fBZ_OzM',strike:29,study:true}
+ 0:{id:'3aMcrTGyrcQ',start:7259,study:true},
+ 1:{id:'CYviPZKDQWQ',start:3619,study:true},
+ 2:{id:'TCyzfx7Jcso',start:19,study:true},
+ 3:{id:'fxmvtMn72Qs',start:0,related:true},
+ 4:{id:'9i2TBpWzlhk',start:367},
+ 5:{id:'UfSV2UD1-UQ',start:27,related:true},
+ 15:{id:'CyA0fBZ_OzM',start:28,study:true}
 };
-function videoHref(video){
- if(video.url)return video.url;
- const url='https://www.youtube.com/watch?v='+video.id;
- return video.strike==null?url:url+'&t='+Math.max(0,video.strike-1)+'s';
+const videoDialog=$('videoDialog'),videoFrame=$('videoFrame');
+function openVideo(){
+ const video=videoSources[templeIndex];
+ if(!video||videoDialog.open)return;
+ handOffAudio();
+ const {id,start,related}=video;
+ const title=temples[templeIndex].name+'の'+(related?'参考映像':'実録映像');
+ $('videoTitle').textContent=title;
+ $('videoExternal').href='https://www.youtube.com/watch?v='+id+(start?'&t='+start+'s':'');
+ // Create the player only on a user gesture. Closing it also stops its audio.
+ const player=document.createElement('iframe');
+ player.title=title+'（YouTube）';
+ player.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';
+ player.allowFullscreen=true;
+ player.referrerPolicy='strict-origin-when-cross-origin';
+ const query=new URLSearchParams({start,autoplay:1,playsinline:1,rel:0});
+ player.src='https://www.youtube-nocookie.com/embed/'+id+'?'+query;
+ videoDialog.showModal();
+ videoFrame.replaceChildren(player);
 }
+$('videoClose').onclick=$('videoExternal').onclick=()=>videoDialog.close();
+videoDialog.onclose=()=>{if(!videoDialog.open)videoFrame.replaceChildren()};
+window.addEventListener('pagehide',()=>{if(videoDialog.open)videoDialog.close()});
 const originals={
  12:['https://cdn.freesound.org/previews/843/843521_275155-hq.mp3','https://freesound.org/people/Echograin/sounds/843521/',0],
  13:['https://www.eikando.or.jp/media/Bonsho.mp3','https://www.eikando.or.jp/keidaizu.html',0],
  14:['https://cdn.freesound.org/previews/516/516051_843915-hq.mp3','https://freesound.org/people/Filmscore/sounds/516051/',9.8]
 };
-const refButton=$('refButton'),refLink=$('refLink'),fieldVideo=$('fieldVideo');
+const refButton=$('refButton'),refLink=$('refLink'),fieldVideo=$('fieldVideo'),sourceLink=$('sourceLink');
 let reference=null,failedSource=false;
 // Attenuate audition only. Approximate RMS match over the first three
 // seconds of each unedited preset. Never feed this back into the model.
@@ -5363,16 +5403,12 @@ function refreshReference(){
  refButton.textContent=reference?'■ 録音を停止':'▶ 実録音';
  refButton.setAttribute('aria-pressed',!!reference);
  refButton.title=reference?'録音を停止':'現地の録音を再生';
- const url=video?videoHref(video):failedSource&&original?.[1];
- refLink.hidden=!url;
- if(url){
-   refLink.href=url;
-   refLink.textContent=video?(video.related?'参考映像 ↗':'実録映像 ↗'):'録音元 ↗';
-   refLink.title=video?'YouTubeで開く':'録音元で聴く';
- }else refLink.removeAttribute('href');
+ refLink.hidden=!video;
  fieldVideo.hidden=!video?.study;
- if(video?.study)fieldVideo.href=url;
- else fieldVideo.removeAttribute('href');
+ if(video)refLink.textContent=video.related?'▶ 参考映像':'▶ 実録映像';
+ sourceLink.hidden=!(failedSource&&original);
+ if(sourceLink.hidden)sourceLink.removeAttribute('href');
+ else sourceLink.href=original[1];
 }
 function endReference(){
  if(!reference)return;
@@ -5408,7 +5444,8 @@ function audition(){
  a.play().catch(failed);
 }
 refButton.onclick=audition;
-refLink.onclick=fieldVideo.onclick=handOffAudio;
+refLink.onclick=fieldVideo.onclick=openVideo;
+sourceLink.onclick=handOffAudio;
 refreshReference();
 
 
@@ -7598,13 +7635,13 @@ $('scene').onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault(
 $('stop').onclick=stop;
 $('reset').onclick=()=>{if(templeIndex>=0){chooseTemple();return}if(studyCase){setCase(studyCase);return}clearTemple();current={...defaults};stop();update()};
 $('info').onclick=()=>$('about').showModal();$('close').onclick=()=>$('about').close();
-for(const dialog of [$('about'),$('wavDialog'),$('study')])dialog.addEventListener('click',e=>{
+for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('click',e=>{
  if(e.target!==dialog)return;
  const r=dialog.getBoundingClientRect();
  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
 });
 window.addEventListener('keydown',e=>{
- if($('about').open||$('wavDialog').open||$('study').open||e.defaultPrevented)return;
+ if(e.defaultPrevented||document.querySelector('dialog[open]'))return;
  if(e.key==='Escape')stop();
  if(e.code==='Space'&&!e.target.closest('input,select,button,summary,a,[role="button"]')){e.preventDefault();if(!e.repeat)play()}
 });
