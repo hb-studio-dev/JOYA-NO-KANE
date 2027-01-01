@@ -69,7 +69,7 @@ def main(clips, before, after):
                 errors.append(np.mean([np.linalg.norm(np.sqrt(bins)-np.sqrt(ref))/np.sqrt(2)
                                        for ref, _ in observed]))
                 peaks.append(peak)
-            print(name, start, width, len(observed), *(f'{v:.3f}' for v in errors),
+            print(name, start, width, len(observed), *(f'{v:.9f}' for v in errors),
                   *(f'{v:.1f}' for v in peaks))
 
 
