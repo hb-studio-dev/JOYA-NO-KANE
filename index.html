@@ -273,11 +273,9 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 .cmpTools button:hover,.ab button:hover,.ab button[aria-pressed=true]{background:#e9c38a21}
 #study{padding:clamp(14px,4vw,25px);max-width:min(505px,94vw)}
 .infer{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;margin:9px 0 7px}
-#presetMode[hidden]{display:none}
 #strikeCompare{margin-bottom:14px;gap:6px}
 #strikeCompare #fieldStrike{flex:1.4}
 #strikeCompare button[aria-pressed="true"]{background:var(--gold);color:#10202a;font-weight:700}
-#presetMode{margin:0 0 14px;color:var(--sub);width:fit-content}
 .infer input{accent-color:var(--gold);width:16px;height:16px;margin:0}
 #woods{grid-template-columns:repeat(4,minmax(0,1fr))}
 #fieldFile{display:block;width:100%;min-width:0;margin:9px 0 12px;font:13px sans-serif;color:var(--sub)}
@@ -531,10 +529,6 @@ body.labMode #switchMode{color:var(--gold)}
  <button type="button" id="fieldStrike" aria-pressed="false" title="前回と同じ物理条件で反射の計算だけを変更">反射のみ変更</button>
  <button type="button" id="newStrike" aria-pressed="true">今回版</button>
 </div>
-<label id="presetMode" class="infer" hidden title="オフにすると寸法と材質をもとに予測します">
- <input type="checkbox" id="inferInputs" aria-describedby="modeHelp"><span id="modeCaption"></span>
-</label>
-<span id="modeHelp" hidden>外すと従来の寸法予測に戻ります。切り替えると手動の変更をリセットします。</span>
 <details id="sectionLab" class="lab labOnly">
  <summary>高さごとの断面と振動</summary>
  <div class="sectionControls"><select id="sectionCase" aria-label="断面・録音の資料"></select>
@@ -651,13 +645,12 @@ body.labMode #switchMode{color:var(--gold)}
  <div class="legend"><span>● 録音</span><span>● 予測</span><span>● 調整後</span></div>
  <h4>録音との差（dB）</h4>
  <table class="cmp"><thead><tr><th>条件</th><th>打撃</th><th>減衰</th><th>音色</th></tr></thead><tbody id="errors"></tbody></table>
- <div class="ab"><button id="usePrediction">予測を試す</button><button id="useFit">調整後を試す</button></div>
- <p class="note">上のボタンで設定と損傷をリセットします。「鐘を撞く」で試聴できます。録音そのものは出典でお聴きください。</p>
+ <p class="note">「鐘を撞く」で現在の設定を試聴できます。録音そのものは出典でお聴きください。</p>
  <details><summary>部分音の減衰と比較条件</summary>
   <table class="cmp"><thead><tr><th>0.8秒比</th><th>2.5秒</th><th>5秒</th><th>8秒</th><th>10秒</th></tr></thead><tbody id="drops"></tbody></table>
   <p class="note" id="bands"></p>
   <p class="note">打撃の比較は40〜2,000 Hzの2 msごとの実効値を使い、各波形の先頭120 msの最大を0 dB、下限を−36 dBにしています。時刻合わせは約2 msの余裕を取った概算です。減衰は上記2ピークの前後2 Hzで、0.8秒後に対する増減を比べます。</p>
-  <p class="note">音色は50〜1,600 Hzを1/6オクターブ間隔で重み付けし、0.8秒時点の最大を基準に5時点で比較します。下限は−45 dB。各誤差は差の絶対値の平均で、小さいほど一致します。旧版は個別推定オフ、永観堂には同じ仮寸法を入力しました。</p>
+  <p class="note">音色は50〜1,600 Hzを1/6オクターブ間隔で重み付けし、0.8秒時点の最大を基準に5時点で比較します。下限は−45 dB。各誤差は差の絶対値の平均で、小さいほど一致します。旧版の比較には個別の音響資料で調整する前の値を使い、永観堂には同じ仮寸法を入力しました。</p>
  </details>
  <p id="fieldLinks" class="note"></p>
  <button id="saveBench">この比較表と設定を保存（JSON）</button>
@@ -834,13 +827,13 @@ body.labMode #switchMode{color:var(--gold)}
   <p>基音、60 dB減衰時間とうなりは大熊（1997）、第2〜5部分音と寸法は栗原（1981）を参照しています。永観堂は寺の資料と公開音声です。音色比較では同じ時点の周波数と音圧を対にしています。</p>
   <p>表と連続変化のグラフは円周方向2〜6次の最低振動を追います。音色の比較では、高さ方向にも振動する別の候補を含めて聴けます。対に分かれた振動は周波数と減衰時間を平均し、周波数差の逆数をうなりの周期とします。実録音では別の振動が強くなるため、特に高次の対応は不確かです。</p>
   <p>共通式は知恩院・方広寺・妙心寺・観世音寺・法隆寺西院・新薬師寺・平等院・石山寺・建長寺・円覚寺の10口から推定しました。周波数には縁厚と口径の比、波長の長い音の音圧には口径を使って計算と資料のずれを回帰し、外れ値の影響を抑えています。極端な形状ではこの補正を弱めます。縁が厚く裾がほぼ垂直な場合は周波数を引き上げる補正を、縁の高さが厚みより短い場合は円周4次以上の周波数を下げる補正を弱めます。これは東大寺などの形状を参考にした経験則です。録音や寺名を発音計算には渡しません。</p>
-  <p>寺院選択の下のチェックを外した「予測」では個別の周波数合わせを省き、寸法や写真、質量の記載から断面を推定します。共通式の調整に用いた鐘も含むため、未知の鐘による独立検証ではありません。測定誤差が不明なため重みは仮定です。知恩院は概算の25〜36 tの範囲で推定し、胴厚の記録がある方広寺では従来の中点を目安に下胴を推定します。70 t・82.7 tは現在の寸法で胴を縁厚にしても届かないため、比較用として表示します。断面の端の組合せから外れても誤記とは断定できません。</p>
+  <p>各寺のプリセットは、まず寸法や写真、質量の記載から断面を推定し、次に録音や文献の音響資料を参考に調整しています。共通式の調整に用いた鐘も含むため、未知の鐘による独立検証ではありません。測定誤差が不明なため重みは仮定です。知恩院は概算の25〜36 tの範囲で推定し、胴厚の記録がある方広寺では従来の中点を目安に下胴を推定します。70 t・82.7 tは現在の寸法で胴を縁厚にしても届かないため、比較用として表示します。断面の端の組合せから外れても誤記とは断定できません。</p>
   <p>縁厚が資料にある鐘では、胴の傾きから縁が厚い部分の高さを推定します。質量の目安があり胴厚が不明な場合、胴の張り出しと肩幅を見直し、半径と縁厚の積の平方根を裾の垂直部分の長さの目安にします。肩と下胴の厚さは共通の仮定から出発し、内側が滑らかに縁につながるようにします。胴の張り出しを直した程度に応じて元の推定質量を更新し、質量の目安と照らして胴厚を推定します。両者の比が1.3倍を超えると目安の重みを下げ、1.6倍以上では実測6口の胴厚と口径の比の中央値を使います。その後、乳や帯、撞座、竜頭を加えた総質量を使い、笠・肩・縁の高さ・内側の曲線を制限内で見直します。食い違いが大きいときは文献の薄い胴を参考にし、推定中部径を直線に近づけます。しきい値と推定する断面には仮定があります。手動での変更には再適用しません。</p>
   <p>胴厚の実測値がある場合は固定し、質量の目安があれば下胴で調整します。胴厚と質量の記録がないときは、縁厚と口径の比に応じて実測図8口の傾向を使い、胴厚、笠厚と縁の高さの推定を見直します。寸法や質量だけでは一意に形を決められません。</p>
   <p>断面推定の検証では、画面の共通補正を外し、ほかの鐘の縁厚・口径・身高と振動数から別の共通式を求めました。13口から1口ずつ外した場合、基音〜第5部分音の平均絶対誤差率は断面推定前の11.315%から7.688%に、知恩院・新薬師寺・宇治の平等院・増上寺をまとめて外した場合は15.077%から9.095%になりました。推定方法を検討した際に4口の誤差を参照しています。実録音の一番強い成分が、予測した部分音と一致するとは限りません。</p>
   <p>配合率は質量比です。東大寺は原料の記録から推定し、ほかの鐘は類例または一般的な配合を仮定しています。鋳造時の損失、偏析や微量元素を含む実物の分析値は未確認です。材質タブから根拠を確認できます。</p>
-  <p>配合から密度、ポアソン比、強度、靱性などを求めます。「個別調整」では配合を固定し、断面と実効ヤング率、内部損失を再推定しました。配合スライダーではヤング率と内部損失の推定値に合金モデルの相対変化を反映します。材質ボタンを押すと選んだ材料の標準値に切り替わります。</p>
-  <p>「個別調整」は寸法と質量の資料に基づき、部分音のずれも抑えた断面の候補です。損失や厚みのむらも推定します。増上寺と永観堂では各1打のピーク、減衰、打撃直後の音量、音色の推移から、内部粘性や聴く方向を含む候補を比較しました。東大寺は公表された撞木を使い、文献の測定値と比較しました。個別調整後の一致は未知の鐘に対する予測精度を表しません。</p>
+  <p>配合から密度、ポアソン比、強度、靱性などを求めます。各寺のプリセットでは配合を固定し、断面と実効ヤング率、内部損失を再推定しました。配合スライダーではヤング率と内部損失の推定値に合金モデルの相対変化を反映します。材質ボタンを押すと選んだ材料の標準値に切り替わります。</p>
+  <p>部分音のずれを抑えるため、内部損失や厚みのむらも推定しています。増上寺と永観堂では各1打のピーク、減衰、打撃直後の音量、音色の推移から、内部粘性や聴く方向を含む候補を比較しました。東大寺は公表された撞木を使い、文献の測定値と比較しました。個別調整後の一致は未知の鐘に対する予測精度を表しません。</p>
   <p>「実測値から微調整」は現在の鐘を起点に最大4回の反復で、測定値との残差と変更量を同時に抑えます。数値を入れた金属の質量や周波数に強制的に合わせる処理はありません。60 dB減衰を空にすると内部損失は固定します。候補を反映した後も各スライダーを調整できます。</p>
   <p>検証画面に残したハワイ平等院の過去の比較では2録音から、周波数と減衰を共有して振幅と位相を録音ごとに変える減衰正弦波を同時に当てはめました。共通の断面・物性を求め、別の録音者の2本で検証しています。受音点の高さは鏡像法で地面反射と直接音の行路差に、むらの向きは円周方向の振動の励起と打点の局所厚に影響します。</p>
   <p>「手元の録音」ではすべての録音にある強いピークを±1 Hzまたは±0.4%の広い方で照合します。位置と撞き方は各打の最初の1.44秒の音色、打撃直後の包絡、帯域エネルギーの分布から推定します。共通するピークがすべて鐘の固有振動とは限りません。部屋やマイクの伝達特性の完全な分離はできません。</p>
@@ -913,7 +906,7 @@ body.labMode #switchMode{color:var(--gold)}
 <p>衝突中は、めり込みの深さと速度から力を求め、広がる接触面と各振動の動きを互いに反映します。打撃後の振動エネルギーと、聴く位置に届く音圧は別に計算します。高域の粘性損失には緩和を仮定し、反射には全方向の放射の二乗平均平方根を使います。いずれも近似です。</p><h3>材質と打撃</h3>
 <p>配合は質量比です。配合を変えるとヤング率、内部損失係数、降伏強さ、破壊靱性を推定し直します。内部損失係数は振動エネルギーが金属内部で失われる度合いで、100 ppmは0.0001です。材質や木の数値は代表値をもとにした仮定です。鋳造、熱処理、木の含水率は個別に扱っていません。実在しない組み合わせも選べます。</p>
 <p>金色の点を上下にドラッグして打点を指定できます。木部の長さと重さ、密度から直径を求めます。金具の質量は慣性に加えます。木口と鐘の曲率、衝突時のエネルギーと両方の材質から接触面の広さを推定し、面内の圧力分布で各振動の励起を計算します。静止時の隙間は3.5 cmです。吊り紐の長さと角度から衝突速度を求め、撞木の縦振動と鐘の各モードが打点に及ぼす動きを計算します。鐘の振動には水平方向の力を使い、撞木の曲げには壁の傾きと木口の中心からのずれを考慮します。打点が欠けた場合は円形の木口を高さ方向に分割し、残った面積と縁の位置から力を求めます。穴より細い木口は縁をかすめる近似です。</p>
-<p>寺院を選ぶと、実録音または文献の部分音から推定した条件を使います。チェックを外すと、その鐘の録音を使って調整する前の設定に戻ります。どちらも手動で変更できます。位置や撞木、内側の形は推定を含み、音だけから一意に決められません。</p>
+<p>寺院を選ぶと、寸法や実録音、文献をもとにしたプリセットを読み込みます。各項目は手動で変更できます。「元に戻す」で選んだ寺院の設定に戻ります。聴く位置や撞木、鐘の内側の形には推定値が含まれます。</p>
 <p>縁の上の厚み補正は、胴の中央と縁の間の肉厚を滑らかに変えます。木口の丸みは撞木の半径と先端の曲率半径の比です。0%で平面、100%で半球となり、接触の広さと力の立ち上がりに影響します。平らな面の接触は近似です。</p>
 <h3>変形と破断</h3>
 <p>接触面の圧力と曲げ荷重に応じて、木のつぶれや鐘の永久変形を求めます。座屈は打点近くを浅いアーチとみなして、押し込むと荷重が下がり始める点から推定します。亀裂は応力拡大係数と破壊靱性、または引き伸ばされた割合で判定し、変形に使えるエネルギーから進展量を求めます。亀裂が局所的な破片を囲む長さに達すると、その部分が脱落します。</p>
@@ -4858,7 +4851,7 @@ const reliefs=[
  {cap:11,total:187,src:'https://rekihaku.repo.nii.ac.jp/record/1834/files/kenkyuhokoku_158_07.pdf#page=104',note:'総高約187 cm。笠と竜頭の内訳は推定。'},
  {cap:9,rows:4,cols:8,aged:true,plain:true,seat:19,
   src:'https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/SHIN-YAKUSHIJI.md',
-  profileNote:'肩と中部の幅は写真からの推定です。外形は文献推定のオン・オフで共通です。笠・竜頭の高さと内部の厚みは推定値です。'},
+  profileNote:'肩と中部の幅は写真からの推定です。笠・竜頭の高さと内部の厚みは推定値です。'},
  {cap:16,rows:4,cols:6,total:147.6,petals:8,src:'https://online.bunka.go.jp/db/heritages/detail/192563',note:'総高147.6 cm。笠が大きく盛り上がる記載を参考に推定。'},
  {cap:19,rows:4,cols:7,petals:8,src:'https://online.bunka.go.jp/db/heritages/detail/125534',note:'やや高い笠と裾に向けて張りのある胴を想定。'},
  {cap:12},
@@ -5211,7 +5204,7 @@ function setReferenceVolume(a){
    fieldStrike:{12:.494,13:.184,14:.093},
    newStrike:{12:.547,13:.111,14:.111}
  };
- const levels=$('inferInputs').checked?auditions[comparison]:{12:.646,13:.232,14:.18};
+ const levels=auditions[comparison];
  const trim=customURL ? .35 : (levels[templeIndex]??.35);
  a.volume=Math.min(1,trim*MAX_LIFT)*Number(volume.value)/100;a.muted=!Number(volume.value);
 }
@@ -5519,7 +5512,7 @@ function cancelScan(){
  $('pathChart').hidden=true;$('scanNote').textContent='';
 }
 function pathEnds(){
- return [templeOriginal,templeParams(temples[Number(targetPicker.value)],$('inferInputs').checked)];
+ return [templeOriginal,templeParams(temples[Number(targetPicker.value)])];
 }
 function showPathLabels(){
  const t=position.value/10;
@@ -5763,13 +5756,13 @@ function clearFit(){
  $('fitMsg').textContent='';$('proposed').hidden=true;
 }
 function initSurvey(i){
- const r=temples[i],tuned=$('inferInputs').checked;
+ const r=temples[i];
  const data=benchmarks[i];
  $('overview').textContent=(i===1?'共通の回帰係数の推定から除外。裾の補正の検討には使用。':i===14?'同じ鐘の4録音で検証。共通式の調整対象外。':outside.includes(i)?'共通式の調整対象外。':'共通式の調整に使用。')+
    (i===1?'東大寺公表のケヤキ4.48 m、金具込み約200 kgを使用。照合先は文献です。':
     data?'録音での検証あり。撞木は推定です。':'')+
-   (tuned?' 個別の音響資料も使った推定値です。':' 寸法と材質に基づく予測です。チェックすると個別の音響資料も使った値に切り替わります。');
- if(r.hasAlternateSurvey)$('overview').textContent=(tuned?'文献の測定値を使った推定です。':'寸法を使った予測です。')+'上胴厚は未測定で、資料の質量と計算値の差が残ります。';
+   ' 各寺の音響資料も参考にしています。';
+ if(r.hasAlternateSurvey)$('overview').textContent='文献の測定値を使った推定です。上胴厚は未測定で、資料の質量と計算値の差が残ります。';
  compareField(i);
  clearFit();
  const targets=[data?.raw[0]||r.f,data?.raw[1]||r.partials[1],recordMass[i]??'',r.t60??''];
@@ -5781,11 +5774,6 @@ function initSurvey(i){
  if(i===14)$('fitHint').textContent='調整用の公開録音2本から得たピークです。縁厚・胴厚は未測定です。';
 }
 for(const id of goalIds.concat('margin'))$(id).oninput=clearFit;
-function activateSurvey(on){
- $('inferInputs').checked=on;chooseTemple();
-}
-$('usePrediction').onclick=()=>activateSurvey(false);
-$('useFit').onclick=()=>activateSurvey(true);
 $('findFit').onclick=()=>{
  const previous=fitWorker;
  clearFit();if(previous)return;
@@ -5878,7 +5866,7 @@ function clearTemple(){
  clearFit();
  stopPathAudio();cancelScan();activePosition=null;
  templeIndex=-1;templeOriginal=null;templePicker.value='';refreshReference();
- $('templeCard').hidden=true;$('presetMode').hidden=true;studyVisibility(-1);
+ $('templeCard').hidden=true;studyVisibility(-1);
 }
 function chooseTemple(){
  endCase();
@@ -5886,17 +5874,9 @@ function chooseTemple(){
  if(templeIndex!==Number(templePicker.value))forgetReference();
  templeIndex=Number(templePicker.value);refreshReference();
  const r=temples[templeIndex];
- const compare=compareStrike;
- if(compare)$('inferInputs').checked=true;
- $('strikeCompare').hidden=!compare;
+ $('strikeCompare').hidden=!compareStrike;
  for(const id of compareButtons)$(id).setAttribute('aria-pressed',String(comparison===id));
- $('presetMode').hidden=compare;
- const tip=photoProfiles[templeIndex]?'写真で推定した外形は共通です。肉厚・物性・撞木・聴く位置などの推定値を切り替えます。':'オフにすると寸法と材質をもとに予測します。';
- $('presetMode').title=tip;
- $('modeHelp').textContent=tip+'切り替えると手動の変更をリセットします。';
- $('modeCaption').textContent=[0,12,13,14].includes(templeIndex)
-   ?'実録音から推定した条件を使う':'文献から推定した条件を使う';
- templeOriginal=templeParams(r,$('inferInputs').checked,comparison!=='newStrike');
+ templeOriginal=templeParams(r,true,comparison!=='newStrike');
  if(comparison==='oldStrike')templeOriginal.legacyField=true;
  current={...templeOriginal};if(labMode){resetPath();initSurvey(templeIndex);studyVisibility(templeIndex)}
  $('templeCard').hidden=false;
@@ -5904,11 +5884,7 @@ function chooseTemple(){
  if(fieldVideos[templeIndex])$('fieldVideo').href='https://www.youtube.com/watch?v='+fieldVideos[templeIndex];
  stop();update();
 }
-templePicker.onchange=()=>{
- if(templePicker.value!=='')$('inferInputs').checked=true;
- chooseTemple();
-};
-$('inferInputs').onchange=chooseTemple;
+templePicker.onchange=chooseTemple;
 $('restoreTemple').onclick=chooseTemple;
 
 // Average a split pair. With a symmetric casting (or an absent branch),
@@ -5921,7 +5897,7 @@ function updateComparison(p,d){
  if(templeIndex<0||!labMode)return;
  const r=temples[templeIndex],output=$('cmpValues');
  const changed=fields.some(([key])=>p[key]!==templeOriginal[key])||p.dents.length||p.wear.chips||p.wear.crush||p.wear.split||p.wear.snapped;
- $('templeName').textContent=r.name+' ・ '+(changed?(activePosition&&fields.every(([k])=>p[k]===activePosition[k])?'出発点':'変更後'):$('inferInputs').checked?'個別調整':'予測');
+ $('templeName').textContent=r.name+' ・ '+(changed?(activePosition&&fields.every(([k])=>p[k]===activePosition[k])?'出発点':'変更後'):'プリセット');
  $('openStudy').disabled=!d;
  if(!d){
    output.innerHTML='<tr><td colspan="4">計算中…</td></tr>';
@@ -6025,9 +6001,9 @@ $('openStudy').onclick=()=>{
  const crownNote='笠の高さ '+(crownPart(base)*base.height).toFixed(1)+' cm'+(form.measured?'（資料）':'（推定）')+'。竜頭 '+(suspension(base)*100/.6).toFixed(1)+' cm'+(form.loop?'（資料）':'（推定）')+'。';
  const cast=(photoProfiles[i]?'肩の厚み、下胴の増減、':'肩・中部の幅と肩の厚み、裾の垂直部分、縁の高さ、下胴の増減、')+(r.upperWall?'':'胴厚、')+'ヤング率と内部損失係数';
  $('assumptions').textContent=(form.profileNote||form.note||'')+crownNote+'鐘身は肩から下の高さに笠を加え、竜頭を除きます。乳・帯・撞座は寸法から概算した質量を周方向に分配し、竜頭は剛体として加えます。'+
- ($('inferInputs').checked?cast+'などは音響・構造の両方から推定した一例です。':cast+'などは、個別の音合わせをせず、寸法や質量と一般的な物性から推定しています。')+
+ cast+'などは音響・構造の両方から推定した一例です。'+
  'プリセットの配合については、'+materialSource(r).detail+'打ち方と聴く位置は仮定です。'+
- (photoProfiles[i]?'栗原の測定位置は撞座から90°、距離3 m、鐘の下端と同じ高さです。':i>0&&i!==12&&i!==13&&i!==14&&$('inferInputs').checked?'打撃0.8秒後の相対音圧に合わせて厚みのむらの向きと聴く方角も推定しています。':'')+
+ (photoProfiles[i]?'栗原の測定位置は撞座から90°、距離3 m、鐘の下端と同じ高さです。':i>0&&i!==12&&i!==13&&i!==14?'打撃0.8秒後の相対音圧に合わせて厚みのむらの向きと聴く方角も推定しています。':'')+
  (i===1?'撞木は東大寺公表のケヤキ、長さ448 cm、木部180 kg、直径30 cm、金具込み約200 kgです。密度は寸法から換算し、ヤング率・圧縮・曲げ強さはケヤキの代表値、繊維に直交する引張強さは仮定です。':'撞木はヒノキと仮定し、寸法や質量、木口の丸みは推定値です。');
  $('logStudy').hidden=i!==1;
  $('chionStudy').hidden=i!==0;
@@ -7629,7 +7605,7 @@ function studyVisibility(i){
 }
 for(const button of $('visitViews').querySelectorAll('button')){
  button.onclick=()=>{
-   activateSurvey(true);
+   chooseTemple();
    const azimuth=button.dataset.view==='base'?templeOriginal.azimuth:+button.dataset.view;
    current={...templeOriginal,azimuth};
    update();showGuide('azimuth');
@@ -7637,13 +7613,13 @@ for(const button of $('visitViews').querySelectorAll('button')){
 }
 function applyCase(k){
  const q=enabledCase()[k];
- $('inferInputs').checked=true;chooseTemple();
+ chooseTemple();
  current={...castingStock(temples[14]),...sharedOahu,...q};stop();update();
 }
 $('replayBase').onclick=()=>applyCase('base');
 $('replayCase').onclick=()=>applyCase('next');
 $('loadOahu').onclick=()=>{
- templePicker.value='14';$('inferInputs').checked=true;chooseTemple();
+ templePicker.value='14';chooseTemple();
  $('multiLab').open=true;
 };
 $('multiExport').onclick=()=>{
@@ -7786,7 +7762,6 @@ const preset=temples.findIndex((r,i)=>r.name===requested||({0:'chion',12:'zojoji
 const trialKey=opening.get('field')==='em'?String(surveys.length+4):opening.get('field');
 if(preset>=0){
  templePicker.value=String(preset);
- $('inferInputs').checked=opening.get('fit')!=='0';
  chooseTemple();
 }else if(labMode&&Object.hasOwn(fieldOptions,trialKey)){
  $('sectionLab').open=true;sectionPicker.value=trialKey;caseHint();$('tryField').click();
