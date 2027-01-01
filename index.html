@@ -524,8 +524,9 @@ body.labMode #switchMode{color:var(--gold)}
  </select><span id="sectionFreq"></span></div>
  <table class="cmp" aria-label="高さごとの内径・肉厚と半径方向の振動"><thead><tr><th>高さ</th><th>内径 mm</th><th>肉厚 mm</th><th>振動分布</th></tr></thead><tbody id="sectionValues"></tbody></table>
  <p class="note" id="sectionKey"></p>
- <p class="note">口を0%、肩を100%とした打撃前の断面です。棒の長さは半径方向の変位の比、左右は逆位相を表します。各次数で最も低い振動の一方を表示。放射効率は同じ面積・振動速度の平面波を基準にした音響パワーの比です。1を超える場合があります。</p>
- <a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/SURVEY.md" target="_blank" rel="noopener noreferrer">実測図の出典と録音との比較 ↗</a>
+ <p class="note" id="suspensionInfo"></p>
+ <p class="note">口を0%、肩を100%とした打撃前の断面です。棒の長さは半径方向の変位の比、左右は逆位相を表します。竜頭の振動を含めて計算した鐘身の各次数の最低振動の一方を、部分音間の連成を加える前の状態で表示します。放射効率は同じ面積・振動速度の平面波を基準にした音響パワーの比です。1を超える場合があります。</p>
+ <a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/SURVEY.md" target="_blank" rel="noopener noreferrer">実測図の出典 ↗</a>　<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/CROWN.md" target="_blank" rel="noopener noreferrer">竜頭・笠の計算と録音比較 ↗</a>
 </details>
 
 <details id="multiLab" class="lab">
@@ -1157,7 +1158,7 @@ function estimates(p){
 }
 Object.assign(defaults,estimates(defaults));
 
-// The rigid dragon head is above the constrained patch. Approximate two
+// For the rigid swing and local vibration solve use the same two
 // solid hoops plus an elliptical seat, with the same scale as the drawing.
 function headStock(p,rho){
  const pivot=suspension(p),h=pivot/.60;
@@ -1166,7 +1167,7 @@ function headStock(p,rho){
  const hoops=2*TAU*radius*PI*sq(wire)*rho;
  const base=PI*(.75*h)*(.28*h)*1.5*wire*rho;
  const a=pivot-.52*h,b=pivot-.75*wire;
- return {mass:hoops+base,first:hoops*a+base*b,
+ return {h,wire,arches:hoops,base,mass:hoops+base,first:hoops*a+base*b,
    inertia:hoops*(sq(a)+sq(radius)+sq(.23*h))+base*(sq(b)+sq(.75*h)/4)};
 }
 // Equivalent volume of raised bosses, bands and two strike seats.
@@ -1385,8 +1386,40 @@ function estimateSection(p,upperWallMm,massKg,toleranceKg=0,listedKg=0){
      q.middle+=.5*conflict*Math.max(0,chord-q.middle);
    }
    distributeStock(q,metal,limit(geometry(q,metal).bellMass,massKg-toleranceKg,massKg+toleranceKg),conflict);
+   if(!upperWallMm)resolveCrown(q,metal,massKg,toleranceKg);
  }else return sparseSection(q);
  return q;
+}
+
+// A volume interval is a soft constraint. A diameter previously inferred
+// from the opening can be uncertain by a wall gauge, but cannot grow
+// beyond the mouth. First relax that taper and let excess metal flow
+// into the crown, leaving the acoustic waist and rim gauges intact.
+function resolveCrown(q,metal,kg,tolerance){
+ const m=geometry(q,metal).bellMass;
+ if(kg<=m)return;
+ const uncertainty=tolerance/Math.max(1,m);
+ const missing=(kg/m-1)/(1+sq(uncertainty/.20));
+ const dD=Math.min(Math.max(0,q.diameter-Math.max(q.upper,q.middle)),q.wall*.1);
+ const growth=dD*Math.tanh(missing);
+ const start={...q};
+ function apply(x){
+   q.upper=start.upper+growth*x;
+   // Linear radial correction from the shoulder to zero at the mouth.
+   q.middle=start.middle+growth*x*.5;
+   // Approximate the additional volume using the projected area of
+   // an ellipsoidal crown and two co-varying inner radii.
+   const dh=missing*m/(3*metal.rho*(2*PI/3)*sq(q.upper/200));
+   const ceiling=Math.min(125,940*crownPart(q)*q.height/q.wall);
+   q.roofRatio=Math.max(start.roofRatio,Math.min(ceiling,start.roofRatio+1e5*dh*x/q.wall));
+   return geometry(q,metal).bellMass;
+ }
+ if(apply(1)<=kg)return;
+ let lo=0,hi=1;
+ for(let j=0;j<20;j++){
+   const mid=(lo+hi)*.5;
+   if(apply(mid)<kg)lo=mid;else hi=mid;
+ }
 }
 
 function distributeStock(q,metal,ref,conflict){
@@ -1508,8 +1541,7 @@ function diagonalize(A,n){
  }
  return Array.from({length:n},(_,i)=>({val:A[i*n+i],col:Float64Array.from({length:n},(_,j)=>V[j*n+i])})).sort((x,y)=>y.val-x.val);
 }
-function modesOf(K,M,N,order){
- const band=26;
+function modesOf(K,M,N,order,band=26){
  for(let i=0;i<N;i++){
    const low=Math.max(0,i-band);
    for(let j=low;j<=i;j++){
@@ -1686,14 +1718,26 @@ function failureLaw(p,b){
 const gauss=[[-Math.sqrt(.6),5/9],[0,8/9],[Math.sqrt(.6),5/9]];
 const basis=x=>[.5*x*(x-1),1-x*x,.5*x*(x+1)];
 const deriv=x=>[x-.5,-2*x,x+.5];
+// Inner crown with a rounded haunch. The shoulder gauge and roof
+// height fix the endpoints. Increase the metal section where forces
+// from the central seat spread into the dome. In the thin-wall limit
+// the radial setback vanishes with the smaller of the two gauges.
+function vault(p){
+ const R=p.upper/200,cap=crownPart(p)*p.height*.01;
+ const roof=capThickness(p),gauge=.001*thicknessAt(p,0);
+ const ri=Math.max(.0001*R,R-gauge);
+ const curve=Math.min(.42,Math.min(roof,gauge)/R);
+ const radius=c=>ri*Math.sqrt(Math.max(0,1-c*c))*(1-curve*c*c);
+ return {R,cap,roof,radius};
+}
+
 function section(p,refine=1){
  const H=p.height/100,cap=crownPart(p)*H,d=p.wall*.001,lip=lipHeight(p),span=H-cap-lip;
- const R=p.upper/200,roof=capThickness(p),rows=[];
- const inner=(r,t)=>Math.max(.0001*r,r-t);
- // Fix the small suspension patch, not the entire shoulder.
+ const rows=[];
+ const dome=vault(p),{R,roof}=dome;
  function crown(u){
-   const a=.10+(PI*.5-.10)*u;
-   return [R*Math.sin(a),cap*(1-Math.cos(a)),inner(R,.001*thicknessAt(p,0))*Math.sin(a),cap-(cap-roof)*Math.cos(a)];
+   const a=.10+(PI*.5-.10)*u,c=Math.cos(a);
+   return [R*Math.sin(a),cap*(1-c),dome.radius(c),cap-(cap-roof)*c];
  }
  function side(t){
    const r=widthAt(p,t)/200,z=cap+span*t,h=.001*thicknessAt(p,t);
@@ -1725,6 +1769,9 @@ function section(p,refine=1){
  }
  cuts.sort((a,b)=>a-b);
  function segment(fn,l,r){for(let j=0;j<refine;j++)append(fn,l+(r-l)*j/refine,l+(r-l)*(j+1)/refine)}
+ // Resolve the formerly omitted disk under the hanger. Stop a tiny
+ // distance from the polar axis to avoid the cylindrical singularity.
+ segment(crown,(.0001-.10)/(PI*.5-.10),0);
  for(let j=0;j<5;j++)segment(crown,j/5,(j+1)/5);
  for(let j=1;j<cuts.length;j++)segment(side,cuts[j-1],cuts[j]);
  segment(t=>sectionRow(p,p.diameter/200,H-lip+lip*t,d),0,1);
@@ -1753,8 +1800,7 @@ function quadrature(rows,bodyOnly=false,p=null){
        if(bodyOnly){points.push({r,z:y*h[1]+(1-y)*h[3],stiffness,volume:r*(-det)*wu*wv*kept});continue}
        const shape=[];
        for(let i=0;i<3;i++)for(let k=0;k<3;k++){
-         const idx=9*(e+i-1)+k*3;
-         if(idx<0)continue;
+         const idx=3+9*(e+i)+k*3;
          const a=D[i]*Q[k],b=B[i]*P[k];
          shape.push({idx,N:B[i]*Q[k],R:(a*zv-b*zu)/det,Z:(b*ru-a*rv)/det});
        }
@@ -1768,18 +1814,55 @@ function quadrature(rows,bodyOnly=false,p=null){
    while(e+4<rows.length&&rows[e+2][1]<z)e+=2;
    const B=basis(2*(z-rows[e][1])/(rows[e+2][1]-rows[e][1])-1);
    const r=widthAt(p,t)*.005,kept=1-profile(p,z,r,.001*thicknessAt(p,t)).missing;
-   const shape=B.map((N,i)=>({N,idx:9*(e+i-1)+6,R:0,Z:0}));
+   const shape=B.map((N,i)=>({N,idx:3+9*(e+i)+6,R:0,Z:0}));
    points.push({shape,r,volume:v*kept/TAU,stiffness:0,attachment:true});
  }
- return {points,skin,N:9*(rows.length-1)};
+ return {points,skin,N:3+9*rows.length};
 }
+// Three additional coordinates for the moving heads of the two
+// arches. Four half-arches are represented by equivalent bending
+// springs in series with the compliance at the hanging eye. The seat
+// rides on the outer bronze, not on the air cavity. Integrate each
+// Fourier harmonic over the equivalent ring (mean cos² = 1/2 for n>0).
+function attachHead(mesh,K,M,m,n){
+ const {N,seat,head}=mesh;
+ const {wire,arches,base,h}=head;
+ const E=m.E*1e9,L=Math.PI*.295*h;
+ const I=PI*wire**4/4,A=PI*wire**2;
+ const kBend=4*3*E*I/L**3;
+ const kAxial=4*E*A/L;
+ const factor=n?.5:1;
+ const springs=[];
+ for(let j=0;j<3;j++){
+   if(!n&&j===1)continue;
+   const i=seat+j;
+   // Vertical load is shared between bending and extension of the legs.
+   const k=factor*(j===2?2/(1/kBend+1/kAxial):kBend);
+   // A narrow metal ring also resists ovalisation. In a circular beam
+   // the change of curvature scales as (n²-1)/r² for a Fourier displacement.
+   const ring=2*TAU*E*I/(.295*h)**3*sq(Math.max(0,n*n-1));
+   const top=factor*((j===2?kAxial:kBend)+ring);
+   K[i*N+i]+=k;K[i*N+j]-=k;K[j*N+j]+=k+top;
+   M[i*N+i]+=factor*base;M[j*N+j]+=factor*arches;
+   springs.push({i,j,k,top});
+ }
+ return q=>{
+   let potential=0,kinetic=0;
+   for(const {i,j,k,top} of springs){
+     potential+=k*sq(q[i]-q[j])+top*sq(q[j]);
+     kinetic+=M[j*N+j]*sq(q[j])+factor*base*sq(q[i]);
+   }
+   return {potential,kinetic};
+ };
+}
+
 // Cylindrical 3D elasticity with angular basis [U cos(nθ), V sin(nθ),
 // W cos(nθ)]. Engineering shear strains. Integrate Bᵀ C B and ρ Nᵀ N.
-// Isotropy allows each Fourier order to be solved independently.
-function assemble(mesh,m,n){
+// Solve each order before projecting the casting asymmetry.
+function assemble(mesh,m,n,shift=0){
  const E=m.E*1e9,mu=E/(2*(1+m.nu)),lambda=2*mu*m.nu/(1-2*m.nu);
  const {N,points}=mesh,K=new Float64Array(N*N),M=new Float64Array(N*N);
- const mount=new Float64Array(18*18),zone=new Float64Array(N*27);
+ const zone=new Float64Array(N*27);
  const cells=Array.from({length:27},()=>new Float64Array(9));
  for(const {shape,r,volume,stiffness,attachment} of points){
    let k=0;
@@ -1798,7 +1881,6 @@ function assemble(mesh,m,n){
        const kij=vol*(lambda*a[1]*b[1]+mu*(2*(a[2]*b[2]+a[3]*b[3]+a[4]*b[4])+a[5]*b[5]+a[6]*b[6]+a[7]*b[7]));
        K[row+ib]+=kij*stiffness;
        if(stiffness<1)zone[ia*27+ia-ib]+=kij*stiffness*(1-stiffness);
-       if(!attachment&&shape.length===6)mount[ia*18+ib]+=kij;
        if((ia-ib)%3===0){
          const mass=m.rho*vol*a[8]*b[8];
          M[row+ib]+=mass;
@@ -1807,32 +1889,46 @@ function assemble(mesh,m,n){
      }
    }
  }
+ const motion=attachHead(mesh,K,M,m,n);
  if(!n)for(let i=1;i<N;i+=3)K[i*N+i]=1;
- return modesOf(K,M,N,n).map(mode=>{
-   let strain=0;
-   for(let i=0;i<18;i++)for(let j=0;j<=i;j++)
-     strain+=mode.q[i]*mode.q[j]*mount[i*18+j]*(i===j?1:2);
+ // Under a very thin hanger the near-rigid tilt can lose positive
+ // definiteness in floating point. Reassemble (Cholesky is in-place),
+ // solve (K + σM)q = (ω² + σ)Mq and remove σ from the eigenvalues.
+ // Neither mode shapes nor the physical stiffness change.
+ if(shift)for(let i=0;i<K.length;i++)K[i]+=shift*M[i];
+ let modes;
+ try{modes=modesOf(K,M,N,n,mesh.seat)}
+ catch(error){
+   if(!shift&&error.message==='Singular cross-section')return assemble(mesh,m,n,TAU*TAU);
+   throw error;
+ }
+ if(shift)modes=modes.filter(v=>sq(TAU*v.freq)>shift).map(v=>({...v,freq:Math.sqrt(sq(TAU*v.freq)-shift)/TAU}));
+ return modes.map(mode=>{
+   const {potential,kinetic}=motion(mode.q);
    let energy=0;
    for(let i=0;i<N;i++)for(let j=0;j<27&&j<=i;j++)
      energy+=mode.q[i]*mode.q[i-j]*zone[i*27+j]*(j?2:1);
-   return {...mode,affected:limit(energy/sq(TAU*mode.freq),0,1),support:limit(strain/sq(TAU*mode.freq),0,1)};
+   return {...mode,q:mode.q.slice(3),affected:limit(energy/sq(TAU*mode.freq),0,1),support:limit(potential/sq(TAU*mode.freq),0,1),hanger:kinetic};
  });
 }
 function skinValue(q,e,B,component){
  let value=0;
  for(let i=0;i<3;i++){
-   const j=9*(e+i-1)+6+component;
+   const j=9*(e+i)+6+component;
    if(j>=0)value+=B[i]*q[j];
  }
  return value;
 }
 function solveShape(p,m,refine=1){
  const rows=section(p,refine),mesh=quadrature(rows,false,p),out=[];
+ mesh.seat=3+9*(2*refine)+6;
+ mesh.head=headStock(p,m.rho);
  for(let n=0;n<=14;n++){
-   let branch=0;
-   for(const {freq,q,residual,support,affected} of assemble(mesh,m,n)){
-     if(freq>=SR*.435)continue;
-     const radial=rows.map((row,i)=>i?q[9*(i-1)+6]:0);
+   let branch=0,local=0;
+   for(const {freq,q,residual,support,hanger,affected} of assemble(mesh,m,n)){
+     // Omit the slow tilt already integrated by the rigid pendulum.
+     if(freq>=SR*.435||(n===1&&branch===0&&freq<4&&support>.9))continue;
+     const radial=rows.map((row,i)=>q[9*i+6]);
      const U=mesh.skin.map(({e,B})=>skinValue(q,e,B,0));
      const W=mesh.skin.map(({e,B})=>skinValue(q,e,B,2));
      const inner=mesh.skin.map(({e,B,ir,idr,idz,weight})=>{
@@ -1847,7 +1943,7 @@ function solveShape(p,m,refine=1){
        const vz=B[0]*q[start+2]+B[1]*q[start+5]+B[2]*q[start+8];
        return {r,z:Z,vz,dV:TAU*r*(R-ri)*.5*w*vz*kept};
      });
-     out.push({freq,n,branch:branch++,U,W,edge,inner,radial,residual,support,affected});
+     out.push({freq,n,branch:hanger>.5?--local:branch++,U,W,edge,inner,radial,residual,support,hanger,affected});
    }
  }
  return {modes:out.sort((a,b)=>a.freq-b.freq),skin:mesh.skin,rows};
@@ -1858,9 +1954,9 @@ function solveShape(p,m,refine=1){
 const AIR=1.2,C0=343;
 function airColumn(p,N=32){
  const H=p.height*.01,cap=crownPart(p)*H,h=p.wall*.001;
- const roof=capThickness(p),dz=(H-roof)/N;
+ const dome=vault(p),roof=capThickness(p),dz=(H-roof)/N;
  const radius=z=>{
-   if(z<cap)return Math.max(0,p.upper/200-.001*thicknessAt(p,0))*Math.sqrt(Math.max(0,1-sq((cap-z)/(cap-roof))));
+   if(z<cap)return dome.radius((cap-z)/(cap-roof));
    const {r,h}=shellAt(p,z);
    if(h>=r)return 0;
    return Math.max(0,sectionRow(p,r,z,h)[2]);
@@ -1956,13 +2052,13 @@ function couple(list,air){
    if(!(val>0))continue;
    const w=Math.sqrt(val),freq=w/TAU;
    if(freq>=SR*.43||freq<.1)continue;
-   let drive=0,point=0,re=0,im=0,dr=0,di=0,alpha=0,fraction=0,largest=0,n=0,branch=0;
+   let drive=0,point=0,re=0,im=0,dr=0,di=0,gx=0,gy=0,alpha=0,fraction=0,largest=0,n=0,branch=0;
    for(let i=0;i<N;i++){
      const q=shell[i],r=col[i]*w/(TAU*q.freq);
      drive+=r*q.drive;
      point+=r*q.point;
      const out=w/TAU/q.freq*r;
-     re+=out*q.re;im+=out*q.im;dr+=out*q.dr;di+=out*q.di;
+     re+=out*q.re;im+=out*q.im;dr+=out*q.dr;di+=out*q.di;gx+=out*q.gx;gy+=out*q.gy;
      alpha+=r*r*q.alpha;
      if(r*r>largest){largest=r*r;n=q.n;branch=q.branch}
    }
@@ -1971,7 +2067,7 @@ function couple(list,air){
      re-=a.pressure*col[N+j];alpha+=a.alpha*power;fraction+=power;
    }
    if(!Number.isFinite(alpha)||alpha<=0)continue;
-   result.push({freq,alpha,life:Math.log(1000)/alpha,n,invMass:sq(drive),
+   result.push({freq,alpha,gx,gy,life:Math.log(1000)/alpha,n,invMass:sq(drive),
        branch,point,drive,transfer:Math.hypot(re,im),phase:Math.atan2(im,re),scatter:Math.hypot(dr,di),scatterPhase:Math.atan2(di,dr),air:fraction>.5});
  }
  return result;
@@ -2022,7 +2118,10 @@ function pairs(p,n,damage){
  return [1,-1].map(sign=>{
    const mass=b+sign*(bc*Math.cos(phi)+bs*Math.sin(phi));
    const stiff=a+sign*(ac*Math.cos(phi)+as*Math.sin(phi));
-   return {ratio:Math.sqrt(stiff/mass),weight:128*(1+sign*Math.cos(phi))/mass,
+   // The drive uses the positive root. Choose the same sign for the
+   // Fourier axis of this polarization so coupling is sign invariant.
+   const axis=phi/2+(sign<0?PI/2:0);
+   return {axis:Math.cos(axis)<0?axis+PI:axis,ratio:Math.sqrt(stiff/mass),weight:128*(1+sign*Math.cos(phi))/mass,
      view:theta===0?1:(Math.cos(theta)+sign*Math.cos(theta-phi))/Math.max(1e-12,1+sign*Math.cos(phi))};
  });
 }
@@ -2115,28 +2214,35 @@ function radiation(q,skin,freq,p,b){
  // The propagation stage already delays and attenuates from sourceHeight.
  // Factor that path out. Retain relative path length, orientation and
  // complex phase of the vibrating rings, including axial sign changes.
- const D=p.distance,H=p.height*.01+RIM_LEVEL-p.micHeight;
- const ref=Math.hypot(D,b.sourceHeight-p.micHeight);
- const near=rollOff(k*Math.max(p.diameter,p.upper,p.middle)/200,8,14);
- let re=0,im=0;
- const angles=fieldAngles[q.n];
- for(let i=0;i<skin.length;i++){
-   const {r,z}=skin[i],dz=H-z,v=flux[i];
-   if(near>0){
-     const dr2=sq(D-r)+sq(dz);
-     for(const a of angles){
-       const L=Math.sqrt(dr2+D*r*a.s);
-       const f=v*near*ref/Math.max(.04,L)*a.c;
-       const t=k*(ref-L);
-       re+=f*Math.cos(t);im+=f*Math.sin(t);
+ function field(D,ear){
+   const H=p.height*.01+RIM_LEVEL-ear;
+   const ref=Math.hypot(D,b.sourceHeight-ear);
+   const near=rollOff(k*Math.max(p.diameter,p.upper,p.middle)/200,8,14);
+   let re=0,im=0;
+   const angles=fieldAngles[q.n];
+   for(let i=0;i<skin.length;i++){
+     const {r,z}=skin[i],dz=H-z,v=flux[i];
+     if(near>0){
+       const dr2=sq(D-r)+sq(dz);
+       for(const a of angles){
+         const L=Math.sqrt(dr2+D*r*a.s);
+         const f=v*near*ref/Math.max(.04,L)*a.c;
+         const t=k*(ref-L);
+         re+=f*Math.cos(t);im+=f*Math.sin(t);
+       }
+     }
+     if(near<1){
+       const L=Math.hypot(D,dz),phase=k*(ref-L)+(q.n%2)*PI/2;
+       const f=v*(1-near)*ref/L*ringFactor(q.n,k*r*D/L);
+       re+=f*Math.cos(phase);im+=f*Math.sin(phase);
      }
    }
-   if(near<1){
-     const L=Math.hypot(D,dz),phase=k*(ref-L)+(q.n%2)*PI/2;
-     const f=v*(1-near)*ref/L*ringFactor(q.n,k*r*D/L);
-     re+=f*Math.cos(phase);im+=f*Math.sin(phase);
-   }
+   return [re,im];
  }
+ const [re,im]=field(p.distance,p.micHeight);
+ // Image of the ear in the paving. Its azimuth matches the receiver,
+ // its elevation and distances to individual rings do not.
+ const [floorX,floorY]=field(p.distance,-p.micHeight);
  // Integral over observation azimuth contributes mean cos²(nθ).
  const drag=AIR*w*w*emitted/((q.n?2:1)*4*PI*C0);
  const scale=AIR*w/(4*PI);
@@ -2147,7 +2253,7 @@ function radiation(q,skin,freq,p,b){
  const efficiency=drag*(q.n?2:1)/(AIR*C0*Math.max(v2area,1e-18));
  const phaseNorm=Math.hypot(meanRe,meanIm,1e-9*Math.sqrt(emitted),1e-22);
  const yr=meanRe/phaseNorm,yi=meanIm/phaseNorm;
- return {drag,efficiency,phRe:q.n%2?-yi:yr,phIm:q.n%2?yr:yi,re:scale*re,im:scale*im,rms:scale*Math.sqrt(emitted/(q.n?2:1))};
+ return {drag,efficiency,gx:scale*floorX,gy:scale*floorY,phRe:q.n%2?-yi:yr,phIm:q.n%2?yr:yi,re:scale*re,im:scale*im,rms:scale*Math.sqrt(emitted/(q.n?2:1))};
 }
 // First symmetric bending mode of a free beam. The short contact is much
 // faster than the motion of the cords. Normalise the shape at the end.
@@ -2215,12 +2321,93 @@ function calibration(p){
  });
  return {scale,receiver};
 }
+// Near-resonant exchange in the mass-normalised, perfectly round
+// shell basis. First-order perturbation of K - w² M by angular gauge
+// variations. The diagonal and within-order pairs are already in pairs().
+// Project the difference h³/<h³> - h/<h> through the two polarizations
+// and the signed meridional shapes of circumferential bending.
+function bendingTrace(q,skin){
+ const a=Float64Array.from(skin,({r,ir,dr,dz,weight},i)=>
+    q.U[i]*Math.sqrt(weight*Math.hypot(dr,dz)*((r-ir)/r)**3));
+ const length=Math.sqrt(dot(a,a))||1;
+ for(let i=0;i<a.length;i++)a[i]/=length;
+ return a;
+}
+function exchange(list,p){
+ if(!p.uneven)return {links:0,participation:0};
+ const ids=[];
+ for(let i=0;i<list.length;i++)if(list[i].trace)ids.push(i);
+ const size=ids.length;
+ const modes=ids.map(i=>list[i]);
+ const h=Float64Array.from({length:256},(_,i)=>variation(p,i));
+ const mean=h.reduce((v,x)=>v+x,0)/256;
+ const cubic=h.reduce((v,x)=>v+x*x*x,0)/256;
+ const delta=h.map(x=>(x**3/cubic-x/mean)/128);
+ const axes=modes.map(q=>h.map((_,i)=>Math.cos(q.n*TAU*i/256-q.axis)));
+ const matrix=new Float64Array(size*size);
+ const sums=new Float64Array(size);
+ let links=0;
+ for(let i=0;i<size;i++){
+   const a=modes[i];
+   for(let j=0;j<i;j++){
+     const b=modes[j];if(a.n===b.n)continue;
+     // Retain the slow difference-frequency terms; separated branches
+     // are represented by the original independent oscillators.
+     const close=rollOff(Math.abs(Math.log(a.freq/b.freq)),.05,.25);
+     if(!close)continue;
+     let az=0;
+     for(let k=0;k<256;k++)az+=delta[k]*axes[i][k]*axes[j][k];
+     const v=close*az*dot(a.trace,b.trace);
+     if(Math.abs(v)<1e-12)continue;
+     sums[i]+=Math.abs(v);sums[j]+=Math.abs(v);
+     matrix[i*size+j]=matrix[j*size+i]=v*a.freq*b.freq;
+     links++;
+   }
+ }
+ if(!links)return {links,participation:0};
+ // Preserve a positive stiffness even for the extreme casting settings.
+ const scale=Math.max(1,2*Math.max(...sums));
+ for(let i=0;i<matrix.length;i++)matrix[i]/=scale;
+ for(let i=0;i<size;i++)matrix[i*size+i]=sq(modes[i].freq);
+ const basis=diagonalize(matrix,size);
+ // Assign each reference branch once, without using measured frequencies.
+ const choices=[];
+ for(const v of basis)for(let i=0;i<size;i++)choices.push([Math.abs(v.col[i]),v,i]);
+ const taken=new Set();
+ for(const [,v,i] of choices.sort((a,b)=>b[0]-a[0])){
+   if(v.label==null&&!taken.has(i)){v.label=i;taken.add(i)}
+ }
+ let participation=0;
+ for(const {val,col,label} of basis){
+   const freq=Math.sqrt(val),ref=modes[label];
+   let drive=0,point=0,alpha=0,re=0,im=0,dr=0,di=0,gx=0,gy=0,g=null;
+   // The same orthogonal transform acts on contact and both pressure
+   // paths. Their coherent sum carries the beats between the original
+   // shapes. Project losses diagonally (weak damping approximation).
+   for(let j=0;j<size;j++){
+     const q=modes[j],x=col[j];if(!x)continue;
+     drive+=x*q.drive;point+=x*q.point;alpha+=x*x*q.alpha;
+     const r=x*freq/q.freq;
+     re+=r*q.re;im+=r*q.im;dr+=r*q.dr;di+=r*q.di;gx+=r*q.gx;gy+=r*q.gy;
+     if(q.g){
+       if(!g)g=new Float64Array(q.g.length);
+       for(let k=0;k<g.length;k++)g[k]+=x*q.g[k];
+     }
+   }
+   participation=Math.max(participation,1-sq(col[label]));
+   list[ids[label]]={n:ref.n,branch:ref.branch,freq,drive,point,invMass:sq(drive),
+     alpha,life:Math.log(1000)/alpha,g,re,im,dr,di,gx,gy,transfer:Math.hypot(re,im),
+     phase:Math.atan2(im,re),scatter:Math.hypot(dr,di),scatterPhase:Math.atan2(di,dr)};
+ }
+ return {links,participation};
+}
+
 function describe(p){
  const b=basics(p),{m,wood}=b,hit=hitPoint(p);
  const requested=p.height/100-hit.above;
  const {z,spot,samples,fraction,rimHit,radius}=contactPatch(p,requested,wood.radius,b);
  b.arm+=z-requested;b.hitRadius=spot.r;b.rimHit=rimHit;b.area=fraction;b.patchRadius=radius;
- const key=JSON.stringify([p.upper,p.middle,p.diameter,p.height,p.crownPct,p.skirt,p.shoulder,p.wall,p.bodyRatio,p.lipScale,p.roofRatio,p.belly,p.returnPct,m.E,m.rho,m.nu,p.dents]);
+ const key=JSON.stringify([p.upper,p.middle,p.diameter,p.height,p.crownPct,p.skirt,p.shoulder,p.wall,p.bodyRatio,p.lipScale,p.roofRatio,p.belly,p.returnPct,p.loopPct,m.E,m.rho,m.nu,p.dents]);
  if(!shapes.has(key)){
    if(shapes.size>=3)shapes.delete(shapes.keys().next().value);
    const refinement=p.wall<.07*p.height?2:1;
@@ -2259,10 +2446,8 @@ function describe(p){
  const sections=[];
  const samplesAt=stations.map(h=>locate((1-h*(1-crownPart(p)))*p.height*.01));
  let main;
- const seen=new Set();
  for(const q of modes){
-   const lowest=!seen.has(q.n);
-   seen.add(q.n);
+   const lowest=q.branch===0;
    const corrected=q.freq*(lowest?(fit.scale[q.n]||1):1);
    const confidence=rollOff(q.residual,.0001,.001)*rollOff(q.freq/SR,.40,.435);
    const projection=drive.reduce((v,{at,arc,weight})=>{
@@ -2273,7 +2458,8 @@ function describe(p){
    const coupling=air.modes.length&&q.n<=2?rollOff(corrected/air.modes.at(-1).freq,1.6,2):0;
    const g=coupling?airFlux(q,skin,air,p):null;
    const group=[];
-   for(const {ratio,weight,view=1} of pairs(p,q.n,damage)){
+   const trace=p.uneven&&q.n>=2&&q.n<=8&&q.branch>=0&&q.branch<=2?bendingTrace(q,skin):null;
+   for(const {ratio,weight,view=1,axis=0} of pairs(p,q.n,damage)){
      const freq=corrected*ratio;if(freq>=SR*.43||freq<.1||weight<=1e-12)continue;
      const taper=confidence*rollOff(freq/SR,.4,.43);
      const at=projection*taper*(q.n>10?1-rollOff(freq,300,510):1);
@@ -2281,7 +2467,7 @@ function describe(p){
      if(lowest&&q.n>=2&&q.n<=6&&!sections[q.n]){
        const values=samplesAt.map(a=>atHeight(q,a));
        const peak=values.reduce((a,x)=>Math.abs(x)>Math.abs(a)?x:a,0);
-       sections[q.n]={freq,efficiency:rad.efficiency,drag,values:values.map(v=>peak?v/peak:0)};
+       sections[q.n]={freq,support:q.support,hanger:q.hanger,efficiency:rad.efficiency,drag,values:values.map(v=>peak?v/peak:0)};
      }
      // The normalised impact coordinate is shared by both radiation
      // paths. Project a point and a full disk separately for the
@@ -2315,17 +2501,23 @@ function describe(p){
      // along the strike. This preserves their sum at degeneracy.
      const diffuse=parity*rad.rms*root;
      const dr=diffuse*rad.phRe-re,di=diffuse*rad.phIm-im;
-     const mode={freq,n:q.n,branch:q.branch,life:Math.log(1000)/alpha,alpha,
+     // Only the actual receiving point gets the old receiver fit.
+     // The image is a second direction and uses the calculated pressure.
+     const floorScale=parity*view*root;
+     const mode={gx:floorScale*rad.gx-re,gy:floorScale*rad.gy-im,freq,n:q.n,branch:q.branch,life:Math.log(1000)/alpha,alpha,
        invMass:sq(drive),point,drive,re,im,dr,di,
        transfer:Math.hypot(re,im),phase:Math.atan2(im,re),
        scatter:Math.hypot(dr,di),scatterPhase:Math.atan2(di,dr)};
      if(g&&g.some(x=>Math.abs(x)>1e-10)){
        mode.g=g.map(x=>x*root*coupling*taper);
      }
+     if(trace){mode.trace=trace;mode.axis=axis}
      list.push(mode);group.push(mode);
    }
-   if(q.n===2&&!main&&group.length)main=group;
+   if(lowest&&q.n===2&&!main&&group.length)main=group;
  }
+ const exchangeInfo=exchange(list,p);
+ for(const q of list)if(q.trace){delete q.trace;delete q.axis}
  const flex=flexure(p,b,requested);
  const rod=flex.mode.freq<SR*.43&&Math.abs(flex.drive)>1e-7?[flex.mode]:[];
  // Free longitudinal rod, impulse applied at one end. End radiation
@@ -2341,7 +2533,7 @@ function describe(p){
    rod.push({freq,alpha,life:Math.log(1000)/alpha,invMass:invMass*sq(apertureWeight),transfer,phase:0,wood:true});
  }
  const first=main?.[0];
- return {...b,flex,sections,list:[...couple(list,air),...rod],f:first?.freq,decay:first?.life,split:main?.length===2?Math.abs(first.freq-main[1].freq):0};
+ return {...b,flex,sections,exchangeInfo,list:[...couple(list,air),...rod],f:first?.freq,decay:first?.life,split:main?.length===2?Math.abs(first.freq-main[1].freq):0};
 }
 // Integrate contact at 192 kHz. The timber and the suspended body translate,
 // while each modal velocity feeds back into the indentation at the contact.
@@ -2816,6 +3008,7 @@ class Courtyard{
    this.rate=rate;this.curve=curve;this.arm=arm;this.height=height;
    this.distance=this.target=distance;
    this.ring=new Float32Array(2**Math.ceil(Math.log2(rate*.5)));
+   this.image=fragment?this.ring:new Float32Array(this.ring.length);
    this.reflected=fragment?this.ring:new Float32Array(this.ring.length);
    this.mask=this.ring.length-1;this.index=0;
    this.a=new Float64Array(13);this.b=new Float64Array(13);
@@ -2864,7 +3057,7 @@ class Courtyard{
    const u=n-delay,j=Math.floor(u),frac=u-j;
    return ring[j&this.mask]*(1-frac)+ring[(j+1)&this.mask]*frac;
  }
- process(input,left,right,time,base=0,count=left.length,add=false,offAxis=null){
+ process(input,left,right,time,base=0,count=left.length,add=false,offAxis=null,groundDelta=null){
    if(this.fade>=1&&this.distance!==this.target){
      this.previous=this.distance;this.distance=this.target;this.fade=0;
    }
@@ -2878,6 +3071,7 @@ class Courtyard{
      const i=base+k,n=this.index++,f=k/count;
      const dry=input?input[i]:0;
      this.ring[n&this.mask]=dry;
+     if(!this.fragment)this.image[n&this.mask]=dry+(groundDelta?groundDelta[i]:0);
      if(!this.fragment)this.reflected[n&this.mask]=dry+(offAxis?offAxis[i]:0);
      let l=0,r=0,scatter=0;
      // Crossfade new listener locations. Only the bell's actual motion
@@ -2886,7 +3080,7 @@ class Courtyard{
        const u=j?old:a,v=j?end:b,mix=j?1-this.fade:this.fade,F=1-f;
        const incident=this.tap(n,F*u[0]+f*v[0],this.ring);
        const direct=incident*(F*u[2]+f*v[2]);
-       const ground=this.tap(n,F*u[1]+f*v[1])*(F*u[3]+f*v[3]);
+       const ground=this.tap(n,F*u[1]+f*v[1],this.image)*(F*u[3]+f*v[3]);
        const first=this.tap(n,F*u[4]+f*v[4])*(F*u[6]+f*v[6])+this.tap(n,F*u[5]+f*v[5])*(F*u[7]+f*v[7]);
        const second=this.tap(n,F*u[8]+f*v[8])*(F*u[10]+f*v[10])+this.tap(n,F*u[9]+f*v[9])*(F*u[11]+f*v[11]);
        l+=mix*(direct+ground+first);
@@ -2967,10 +3161,10 @@ class SoundField{
    if(this.snap)this.snap.target=this.floor.target=d+this.dx;
  }
  process(input,left,right,time,base=0,count=left.length){
-   this.main.process(input[0],left,right,time,base,count,false,input[1]);
+   this.main.process(input[0],left,right,time,base,count,false,input[1],input[2]);
    if(this.snap&&time<4.5){
-     this.snap.process(input[2],left,right,time,base,count,true);
-     this.floor.process(input[3],left,right,time,base,count,true);
+     this.snap.process(input[3],left,right,time,base,count,true);
+     this.floor.process(input[4],left,right,time,base,count,true);
    }
  }
 }
@@ -3024,12 +3218,14 @@ function* render(p,live=false,body=null,bellOnly=false){
  const origin=(!bellOnly&&events.length)?{x:before.hitRadius+(c.snap?before.wood.span*.5:0),y:events[0].height,ground:0}:null;
  const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,micHeight:p.micHeight,origin};
  const space=live?null:new SoundField(SR,scene),guard=live?null:new PeakGuard(SR);
+ const images=[],groundDelta=new Float32Array(BLOCK);
  const parts=[],dry=new Float32Array(BLOCK),reflections=[],offAxis=new Float32Array(BLOCK);
  // Solo after solving the coupled impact. Keep damage, the force history,
  // cavity modes and moving acoustic paths, but omit the timber radiators.
  for(const q of b.list){
    if(bellOnly&&q.wood)continue;
    addMode(parts,dry,c,q,-q.transfer*c.impulse,q.phase);
+   if(q.gx||q.gy)addMode(images,groundDelta,c,q,-Math.hypot(q.gx,q.gy)*c.impulse,Math.atan2(q.gy,q.gx));
    if(q.scatter)addMode(reflections,offAxis,c,q,-q.scatter*c.impulse,q.scatterPhase??q.phase);
  }
  if(c.snap&&!bellOnly){
@@ -3044,20 +3240,21 @@ function* render(p,live=false,body=null,bellOnly=false){
  let gain;
  for(let base=0;base<n;base+=BLOCK){
    const len=Math.min(n-base,BLOCK);
-   if(base){dry.fill(0);offAxis.fill(0)}
+   if(base){dry.fill(0);offAxis.fill(0);groundDelta.fill(0)}
+   runModes(images,groundDelta,base);
    runModes(reflections,offAxis,base);
    runModes(parts,dry,base);
    const fx=(base||bellOnly)?null:eventAudio(events,world,scene);
    if(!base)gain=strikeGain(dry,fx,offAxis);
-   for(const channel of fx?[dry,offAxis,...fx]:[dry,offAxis]){
+   for(const channel of fx?[dry,offAxis,groundDelta,...fx]:[dry,offAxis,groundDelta]){
      for(let i=0;i<len;i++)channel[i]*=gain*Math.min(1,(n-1-base-i)/(SR*1.5));
    }
    const first=base?null:{scene,b,timber,damage:c.changed?c.next:null,wear:c.woodNext,events,world,gain};
    const block={base,n,first,last:base+len===n};
-   if(live)yield {...block,left:dry.slice(0,len),offAxis:offAxis.slice(0,len),fx};
+   if(live)yield {...block,left:dry.slice(0,len),offAxis:offAxis.slice(0,len),groundDelta:groundDelta.slice(0,len),fx};
    else{
      const left=new Float32Array(len),right=new Float32Array(len);
-     const input=fx?[dry,offAxis,...fx]:[dry,offAxis];
+     const input=fx?[dry,offAxis,groundDelta,...fx]:[dry,offAxis,groundDelta];
      for(let i=0;i<len;i+=128)space.process(input,left,right,(base+i)/SR,i,Math.min(128,len-i));
      guard.process(left,right,left,right);
      yield {...block,left,right};
@@ -3291,7 +3488,7 @@ function conditionBank(p,tick){
      const n=Math.min(dry.left.length,Math.ceil(SR*(1.52+distance/343)));
      if(n<1.5*SR)continue;
      const l=new Float32Array(n),r=new Float32Array(n);
-     for(let j=0;j<n;j+=128)field.process([dry.left,dry.offAxis],l,r,j/SR,j,Math.min(n-j,128));
+     for(let j=0;j<n;j+=128)field.process([dry.left,dry.offAxis,dry.groundDelta],l,r,j/SR,j,Math.min(n-j,128));
      guard.process(l,r,l,r);
      for(let j=0;j<n;j++)l[j]=.5*(l[j]+r[j]);
      const at=attackTime(l,SR);
@@ -3379,9 +3576,14 @@ function sectionArt(p,geo){
    return `L${edgeAt(geo,y,inside)} ${y}`;
  };
  const a=cycle(129,i=>edge(i)),inside=cycle(129,i=>edge(128-i,true));
- const cap=px*1000*capThickness(p),ri=Math.max(.0001*N,edgeAt(geo,sy(0),true));
+ const cap=px*1000*capThickness(p);
  const dome=`M0 ${top} A${N} ${crown} 0 0 1 ${N} ${sy(0)}`;
- const shell=`${dome} ${a} ${inside} A${ri} ${crown-cap} 0 0 0 0 ${top+cap} Z`;
+ const profile=vault(p);
+ const arch=cycle(32,j=>{
+   const c=Math.sin((j+1)*PI/64);
+   return 'L'+(1000*px*profile.radius(c))+' '+(sy(0)-(crown-cap)*c);
+ });
+ const shell=`${dome} ${a} ${inside} ${arch} Z`;
  return `<g id="sectionPath" style="display:none">
    <path d="${dome} ${a} L${R} ${bottom+1} Q${R} ${bottom+Math.max(7,R*.13)} 0 ${bottom+Math.max(7,R*.13)}Z" fill="#0a171e"/>
    <path d="${shell}" fill="url(#petal)" stroke="#ffdfa0" stroke-width="1.1"/>
@@ -4118,8 +4320,22 @@ const fieldInputs={
  senso:['浅草寺',115.5,147,36.7,122],
  ueno:['寛永寺（上野）',110.2,142,28.3,155],
  kongou:['金剛輪寺（参考）',82.2,115-8.22,(115-8.22)*.23,null,'lowTin',600],
- nikko:['日光（参考）',120,150,150*.23,135]
+ nikko:['日光（参考）',120,150,150*.23,135],
+ ...independentBells()
 };
+function independentBells(){
+ // Only the catalogued mouth diameter, overall height and (if known)
+ // weight are inputs. Same loop, cap, strike and missing-gauge priors.
+ function spec(label,D,total,stock,kg){
+   const H=total/(1+.01*defaults.loopPct)-D*.10;
+   const T=kg?null:D*10*surveyMedian(s=>s.T/s.D);
+   return [label,D,H,.23*H,T,stock,kg];
+ }
+ return {
+   peace:spec('平和の鐘（広島）',100,170,'modern',1200),
+   hondoji:spec('本土寺（松戸・参考）',70,130,'lowTin',0)
+ };
+}
 function dimensions(D,H,h,T,stock='edo',kg=0,cap=.10*D){
  const {cu,sn,zn}=materialSources[stock];
  return estimates({...defaults,cu,sn,zn,diameter:D,height:H+cap,crownPct:100*cap/(H+cap),
@@ -4289,7 +4505,7 @@ for(const [label,items] of [
 function caseHint(){
  const key=sectionPicker.value;
  $('sectionHint').textContent=fieldInputs[key]?
-   ({senso:'2014年の収録と比較。',ueno:'録音と調査対象の同一性は未確認です。',kongou:'博物館にある先代の鐘の600 kgから口厚を推定。録音された個体は未確認です。',nikko:'収録寺院は不明で、輪王寺の寸法を仮定しました。'})[key]+'素材と撞木は推定です。':
+   ({peace:'屋外の鐘の口径・総高・重量から推定。2006年と2014年の2録音で照合。',hondoji:'文化財の総高と口径を使用。市の録音と同じ個体かは未確認です。',senso:'2014年の収録と比較。',ueno:'録音と調査対象の同一性は未確認です。',kongou:'博物館にある先代の鐘の600 kgから口厚を推定。録音された個体は未確認です。',nikko:'収録寺院は不明で、輪王寺の寸法を仮定しました。'})[key]+'素材と撞木は推定です。':
    '実測図の内径・肉厚を9か所で読み、編集できる断面に近似します。材質や撞木は仮定です。';
 }
 sectionPicker.onchange=caseHint;
@@ -4316,6 +4532,8 @@ function displaySection(p,b){
  $('sectionName').textContent=label+'　現在の計算質量 '+(b?(b.bellMass/1000).toFixed(2)+' t':'…');
  $('sectionFreq').textContent=mode?mode.freq.toFixed(1)+' Hz　放射効率 '+mode.efficiency.toPrecision(3):b?'該当なし':'計算中…';
  $('sectionKey').textContent=row?'白は現在の計算値、青緑の下段は実測図の読取値です。':'内径と肉厚は現在の設定から求めた推定値です。';
+ const percent=x=>x<1e-6?'0.0001%未満':(100*x).toPrecision(3)+'%';
+ $('suspensionInfo').textContent=mode?'この振動で竜頭が占める運動エネルギーは'+percent(mode.hanger)+'、支持部が占める弾性エネルギーは'+percent(mode.support)+'です。鐘全体で、厚みのむらを通じて振動が伝わる組は'+b.exchangeInfo.links+'組です。':'';
  const values=stations.map((h,j)=>{
    const dims=radialSection(p,h).map((v,k)=>'<td>'+v.toFixed(1)+(row?'<small>'+row.readings[j][k].toFixed(1)+'</small>':'')+'</td>');
    const v=mode?.values[j];
@@ -5691,7 +5909,7 @@ function engineWorker(){
    }
    if(data.start)stream=render(data.start,data.live,data.body);
    const chunk=stream.next().value;
-   if(chunk)postMessage(chunk,[chunk.left,...(chunk.offAxis?[chunk.offAxis]:[]),...(chunk.fx||[]),...(chunk.right?[chunk.right]:[])].map(v=>v.buffer));
+   if(chunk)postMessage(chunk,[chunk.left,...(chunk.offAxis?[chunk.offAxis]:[]),...(chunk.groundDelta?[chunk.groundDelta]:[]),...(chunk.fx||[]),...(chunk.right?[chunk.right]:[])].map(v=>v.buffer));
  };`;
  const url=URL.createObjectURL(new Blob([$('dsp').textContent,impl],{type:'text/javascript'}));
  try{return new Worker(url)}catch{return null}finally{URL.revokeObjectURL(url)}
@@ -5906,7 +6124,7 @@ function setupPropagation(){
 function bindField(v,scene,impact){
  const field=new AudioWorkletNode(ctx,'bell-field',{
    numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],
-   channelCount:scene.origin?4:2,channelCountMode:'explicit',channelInterpretation:'discrete',
+   channelCount:scene.origin?5:3,channelCountMode:'explicit',channelInterpretation:'discrete',
    processorOptions:{...scene,distance:current.distance,impact}
  });
  field.connect(v.gain);
@@ -6075,10 +6293,11 @@ function stop(){
  voices.splice(0).forEach(v=>silence(v));state();message('');drawBell(current);startFrame()
 }
 function addChunk(v,r){
- const buf=ctx.createBuffer(r.fx?4:2,r.left.length,SR);
+ const buf=ctx.createBuffer(r.fx?5:r.groundDelta?3:2,r.left.length,SR);
  buf.getChannelData(0).set(r.left);if(r.right)buf.getChannelData(1).set(r.right);
  if(r.offAxis)buf.getChannelData(1).set(r.offAxis);
- if(r.fx)r.fx.forEach((ch,i)=>buf.getChannelData(i+2).set(ch));
+ if(r.groundDelta)buf.getChannelData(2).set(r.groundDelta);
+ if(r.fx)r.fx.forEach((ch,i)=>buf.getChannelData(i+3).set(ch));
  const src=ctx.createBufferSource();src.buffer=buf;src.connect(v.field||v.gain);v.sources.add(src);
  src.onended=()=>{
    src.disconnect();v.sources.delete(src);
