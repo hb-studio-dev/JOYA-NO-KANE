@@ -750,7 +750,9 @@ body.labMode #switchMode{color:var(--gold)}
   <p>基音、60 dB減衰時間とうなりは大熊（1997）、第2〜5部分音と寸法は栗原（1981）を参照しています。永観堂は寺の資料と公開音声です。音色比較では同じ時点の周波数と音圧を対にしています。</p>
   <p>円周方向2〜6次の最低振動を第1〜5部分音の候補としています。対に分かれた振動は周波数と減衰時間を平均し、周波数差の逆数をうなりの周期とします。実録音では別の振動が強くなるため、特に高次の対応は不確かです。</p>
   <p>共通式は知恩院・方広寺・妙心寺・観世音寺・法隆寺西院・新薬師寺・平等院・石山寺・建長寺・円覚寺の10口から推定しました。周波数には縁厚と口径の比、音圧には口径を使って計算と資料のずれを回帰し、外れ値の影響を抑えています。極端な形状ではこの補正を弱めます。縁が厚く裾がほぼ垂直な場合は周波数を引き上げる補正も弱めます。これは東大寺などの形状を参考にした経験則です。録音や寺名を発音計算には渡しません。</p>
-  <p>「予測」では個別の周波数合わせを省き、寸法や写真、質量の記載から断面を推定します。共通式の調整に用いた鐘も含むため、未知の鐘による独立検証ではありません。測定誤差が不明なため重みは仮定です。知恩院・方広寺の質量は小さい方の概算値を緩い制約とし、70 t・82.7 tは比較用に表示します。断面の端の組合せから外れても誤記とは断定できません。</p>
+  <p>「予測」では個別の周波数合わせを省き、寸法や写真、質量の記載から断面を推定します。共通式の調整に用いた鐘も含むため、未知の鐘による独立検証ではありません。測定誤差が不明なため重みは仮定です。知恩院・方広寺は3口の概算範囲（25〜36 t）の中点を共通の目安とし、70 t・82.7 tは比較用に表示します。断面の端の組合せから外れても誤記とは断定できません。</p>
+  <p>縁厚が資料にある13口の予測では、胴の傾きの変化から縁の厚い部分の高さを推定します。質量の目安がある場合は胴の張り出しも見直し、元の推定質量と目安の中間を目標にします。質量と胴厚がともに不明な場合は裾が広がる形で金属の体積を保ち、胴厚だけ判明している場合は元の断面を維持します。胴厚の記録がある場合はその値を固定し、下胴で調整します。断面の推定則は近似で、手動での変更には適用しません。</p>
+  <p>断面推定の検証では、画面の共通補正を外し、残りの鐘の縁厚・口径・身高と振動数から別の共通式を求めました。13口から1口ずつ外した場合、基音〜第5部分音の平均絶対誤差率は11.17%から8.33%に、知恩院・新薬師寺・宇治の平等院・増上寺をまとめて外した場合は14.84%から10.78%になりました。4口の誤差を見て推定方法を検討しています。未知の鐘での精度は未確認です。<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/scripts/validate-sections.cjs" target="_blank" rel="noopener noreferrer">検証コード ↗</a></p>
   <p>配合率は質量比です。東大寺は原料の記録から推定し、ほかの鐘は類例または一般的な配合を仮定しています。鋳造時の損失、偏析や微量元素を含む実物の分析値は未確認です。材質タブから根拠を確認できます。</p>
   <p>配合から密度、ポアソン比、強度、靱性などを求めます。「個別調整」では配合を固定し、断面と実効ヤング率、内部損失を再推定しました。配合スライダーではヤング率と内部損失の推定値に合金モデルの相対変化を反映します。材質ボタンを押すと選んだ材料の標準値に切り替わります。</p>
   <p>「個別調整」は寸法・質量の差と部分音のずれを同時に抑えた断面の候補です。損失や厚みのむらも推定します。増上寺と永観堂では各1打のピーク、減衰、打撃直後の音量、音色の推移から、内部粘性や聴く方向を含む候補を比較しました。東大寺は公表された撞木を使い、文献の測定値と比較しました。個別調整後の一致は未知の鐘に対する予測精度を表しません。</p>
@@ -1123,6 +1125,47 @@ function geometry(p,m){
  const sourceHeight=RIM_LEVEL+foot*.5;
  return {s,bellMass:M,zoneMass,I,arm,omega2:g*Mz/I,com:Mz/M,hitRadius,sourceHeight,sourceArm:hook+H-.5*foot};
 }
+// Reconstruct unmeasured parts of a casting before the vibration solve.
+// No frequencies, sound levels, bell identifiers or strike data enter this fit.
+// The prior is a section inferred from photographs and dimensions. Treat the
+// rim's radial thickness as known and its *axial* extent as uncertain.
+function estimateSection(p,upperWallMm,massKg){
+ const hasMass=massKg>0;
+ const slope=(2*p.middle-p.upper-p.diameter)/(100*sideLength(p));
+ // A change in tangent means some of the bow is transition, not a
+ // full-thickness cylinder. Without a mass constraint only infer this
+ // for an outward flare with unknown wall gauge. Leave a documented
+ // wall alone without a second constraint. 0.06 is an assumed slope scale.
+ const taper=hasMass?slope:Math.min(0,slope);
+ if(!hasMass&&(!taper||upperWallMm))return p;
+ const bodyRatio=upperWallMm?100*upperWallMm/p.wall:p.bodyRatio;
+ const lipScale=bodyRatio+(p.lipScale-bodyRatio)/(1+sq(taper/.06));
+ // Resist excess bulge in the estimated midpoint of a barrel-shaped
+ // wall. Keep a diameter allowance of half a wall thickness, and preserve
+ // both endpoints and the straight skirt fraction.
+ const chord=p.upper+.5*(p.diameter-p.upper)/(1-.01*p.skirt);
+ const excess=Math.max(0,p.middle-chord-.0005*p.wall*bodyRatio);
+ const middle=hasMass?p.middle-.75*excess:p.middle;
+ const metal=alloy(p),mass=x=>geometry(x,metal).bellMass;
+ const before=mass(p);
+ // The roof, suspension details and ornament are incompletely known.
+ // Give the mass estimate and section prior equal weight. If mass is
+ // unknown conserve the original metal volume, including the crown.
+ const target=hasMass ? .5*(before+massKg) : before;
+ const q={...p,middle,lipScale,bodyRatio,roofRatio:limit(p.roofRatio*target/before,10,125)};
+ // Fix the upper gauge wherever it is documented. Otherwise adjust
+ // the wall as a whole. Bracket the bounded monotone mass equation.
+ const key=upperWallMm?'belly':'bodyRatio';
+ let lo=upperWallMm?-75:5,hi=upperWallMm?150:95;
+ for(let i=0;i<20;i++){
+   q[key]=.5*(lo+hi);
+   const diff=mass(q)-target;
+   if(Math.abs(diff)<1e-6*target)break;
+   if(diff<0)lo=q[key];else hi=q[key];
+ }
+ return q;
+}
+
 const RIM_LEVEL=.72, EAR_LEVEL=1.57, GAP=.035, MOTION_RATE=240;
 function hitPoint(p){
  const H=p.height/100,d=p.wall/1000,foot=lipHeight(p);
@@ -3502,6 +3545,11 @@ const temples=[
  ['増上寺','東京',175,227,48,190,null,[76,214,327,443,549],87.8,90,3.2],
  ['永観堂','京都',98,129,43,88,null,[134.75,313.25,386.5,450.25,626.75],134.75,null,null]
 ].map(([name,city,D,H,h,T,upperWall,partials,f,t60,beat])=>({name,city,D,H,h,T,upperWall,partials,f,t60,beat}));
+const recordMass={0:70,1:26.3,2:82.7,8:2.5,10:2.7,12:15,13:1.2};
+// Two conflicting weight traditions. No individual weighing is known
+// for these two bells. Use the same midpoint of the historical 25–36 t
+// range for a weak constraint, retaining the published figures for display.
+const sectionTonnes={...recordMass,0:30.5,2:30.5};
 // Axial measurements in cm. H is shoulder to mouth, not total height.
 // A missing dome or hanger stays an estimate, never a measured dimension.
 // Rows/cols describe one of four stud panels and affect the engraving only.
@@ -3574,6 +3622,7 @@ function castingStock(r){
  return estimates({...defaults,cu,sn,zn});
 }
 
+const sectionCache=new WeakMap();
 function templeParams(r,useEstimate=true){
  const stock=castingStock(r);
  if(r===temples[14])return useEstimate?{...stock,...sharedOahu}:{...stock,diameter:118,height:152.4,wall:120,bodyRatio:35,middle:106,upper:101,angle:24,mass:34,hit:24,length:165,span:150};
@@ -3586,9 +3635,18 @@ function templeParams(r,useEstimate=true){
  const loopPct=loop?100*loop/height:defaults.loopPct;
  const span=Math.round(D*1.28),mass=+(32*(D/110)**2).toFixed(1);
  const striker=r.name==='東大寺'?{...woods.zelkova,mass:180,hardware:20,span:448}:{mass,span};
- return {...stock,...shapeOf('classic',diameter),upper:D*.855,middle:D*.89,height,crownPct,loopPct,hit:form.cap?100*h/height:+(100*h/height).toFixed(2),
+ const p={...stock,...shapeOf('classic',diameter),upper:D*.855,middle:D*.89,height,crownPct,loopPct,hit:form.cap?100*h/height:+(100*h/height).toFixed(2),
     wall:T,uneven:9,bodyRatio:upperWall?Math.round(2000*upperWall/T)/20:34,
     ...striker,angle:32-14*limit((D-160)/80,0,1),length:Math.round(D*1.4),distance:3,...design};
+ // Only solve when there is a surveyed mouth thickness. Eikando and
+ // Oahu lack that measurement. Never constrain subsequent manual edits.
+ if(useEstimate||index>=13)return p;
+ if(!sectionCache.has(r)){
+   const q=estimateSection(p,upperWall,1000*(sectionTonnes[index]||0));
+   const {middle,lipScale,bodyRatio,belly,roofRatio}=q;
+   sectionCache.set(r,{middle,lipScale,bodyRatio,belly,roofRatio});
+ }
+ return {...p,...sectionCache.get(r)};
 }
 // Kurihara 1981 (last row: Eikando clip) sound pressure levels at 0.8 s. Only differences are used.
 const partialLevels=[
@@ -3923,7 +3981,6 @@ $('hearPath').onclick=async()=>{
 };
 
 
-const recordMass={0:70,1:26.3,2:82.7,8:2.5,10:2.7,12:15,13:1.2};
 const goalIds=['gFirst','gNext','gMass','gLife'];
 const outside=[1,7,12,13];
 function compareField(i){
@@ -4043,7 +4100,7 @@ function fieldReport(i){
  return {
    temple:r.name,compositionSource:materialSource(r),source:i===12?'https://freesound.org/people/Echograin/sounds/843521/':'https://www.eikando.or.jp/keidaizu.html',
    credit:i===12?'Gerhard Funabiki-Senz / Echograin, CC BY 4.0, mono analysis of preview':'永観堂',
-   note:'保存済みの一打の解析値。録音は含みません。質量は資料の値で永観堂は概算です。撞木は推定。調整後は同一録音への当てはめです。現在の編集内容は含みません。',
+   note:'保存済みの一打の解析値。録音は含みません。質量は資料の値で永観堂は概算です。撞木は推定。調整後は同一録音への当てはめです。results・attackRmsDb・relativeDb は旧モデルでの記録です。predictedInputs・fittedInputs は現行の初期設定で、現在の編集内容は含みません。',
    onsetSeconds:i===12?.459:.214, sampleRate:48000, fft:{centerSeconds:.8,hannSeconds:1.28,stepHz:.25,bandsHz:i===12?[[72,106],[165,260]]:[[105,160],[270,335]]},
    recordedPeaksHz:raw.slice(0,2),referenceTonnes:raw[2],
    resultColumns:['lowHz','midHz','tonnes','attackMAEdB','decayMAEdB','spectrumMAEdB'],
