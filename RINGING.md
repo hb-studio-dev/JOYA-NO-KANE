@@ -1,8 +1,6 @@
 # 増上寺の打撃音と、あとから膨らむ余韻
 
-[改善前・改善後・実録音を聴き比べる](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=zojoji&compare=1)　[通常の試奏画面](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=zojoji)　[前回の検証と資料](LISTENING.md)
-
-「改善前」か「改善後」を選んで「鐘を撞く」を押す。「実録音」で同じ鐘の現地録音を聴ける。比較画面の改善前は [6a9c0de](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/6a9c0de49fb4ea557cec42308285f6518f44051a) の推定条件を復元する。通常画面のチェックを外すと、推定前の寸法予測に戻るため、比較対象が異なる。
+このページは [1079859](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/10798598f34067a61c45a38709987999b23c2bde) 公開時の検証記録です。ここでの「改善前」は [6a9c0de](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/6a9c0de49fb4ea557cec42308285f6518f44051a) を指します。[現在の聴き比べ画面](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=zojoji&compare=1) の「前回版」が下表の「改善後」に当たります。[最新の全鐘比較](COMPARISON.md)
 
 録音は [Gerhard Funabiki-Senz / Echograin #843521](https://freesound.org/people/Echograin/sounds/843521/) の試聴版（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。聴き比べ時は再生音量を調整。以下はこの一打から算出した測定値で、現地の音圧レベルを示すものではない。生成音はすべて形状・材質・衝突・放射・伝搬から合成し、録音の混合や録音から取り出した包絡の乗算は行わない。
 

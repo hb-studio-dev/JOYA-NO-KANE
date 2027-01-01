@@ -274,7 +274,8 @@ dialog{position:fixed;max-width:min(540px,92vw);width:100%;max-height:85svh;bord
 #study{padding:clamp(14px,4vw,25px);max-width:min(505px,94vw)}
 .infer{display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;margin:9px 0 7px}
 #presetMode[hidden]{display:none}
-#strikeCompare{margin-bottom:14px}
+#strikeCompare{margin-bottom:14px;gap:6px}
+#strikeCompare #fieldStrike{flex:1.4}
 #strikeCompare button[aria-pressed="true"]{background:var(--gold);color:#10202a;font-weight:700}
 #presetMode{margin:0 0 14px;color:var(--sub);width:fit-content}
 .infer input{accent-color:var(--gold);width:16px;height:16px;margin:0}
@@ -525,9 +526,10 @@ body.labMode #switchMode{color:var(--gold)}
  <button id="forgetRef" hidden aria-label="手元の録音を外す" title="手元の録音を外す">×</button>
  <input type="file" accept="audio/*" id="refFile" hidden>
 </div>
-<div id="strikeCompare" class="ab" role="group" aria-label="増上寺の推定条件を切り替える" hidden>
- <button type="button" id="oldStrike" aria-pressed="false">改善前</button>
- <button type="button" id="newStrike" aria-pressed="true">改善後</button>
+<div id="strikeCompare" class="ab" role="group" aria-label="以前の版と今回のモデルを聴き比べる" hidden>
+ <button type="button" id="oldStrike" aria-pressed="false">前回版</button>
+ <button type="button" id="fieldStrike" aria-pressed="false" title="前回と同じ物理条件で反射の計算だけを変更">反射のみ変更</button>
+ <button type="button" id="newStrike" aria-pressed="true">今回版</button>
 </div>
 <label id="presetMode" class="infer" hidden title="オフにすると寸法と材質をもとに予測します">
  <input type="checkbox" id="inferInputs" aria-describedby="modeHelp"><span id="modeCaption"></span>
@@ -570,8 +572,8 @@ body.labMode #switchMode{color:var(--gold)}
  <div class="ab" id="goOahu"><button id="loadOahu">ハワイ平等院の検証結果を開く</button></div>
  <section id="hawaii" hidden>
   <h3>ハワイ平等院 ・ 4録音 17打</h3>
-  <p class="note">今回の録音Aの条件で、聴く方角だけを変えた比較です。B〜Dの角度は最初の一打から推定しました。試奏画面の実録音ボタンはAを再生します。各録音は下の出典から聴けます。</p>
-  <div class="ab" id="visitViews"><button data-view="171">A 171°</button><button data-view="10">B・D 10°</button><button data-view="50">C 50°</button></div>
+  <p class="note">鐘と撞木を固定し、聴く方角だけを変えた例です。角度は推定です。試奏画面の「実録音」はAを再生します。B〜Dは下の出典から聴けます。</p>
+  <div class="ab" id="visitViews"><button data-view="base">A 基準</button><button data-view="11">B 11°</button><button data-view="50">C 50°</button><button data-view="40">D 40°</button></div>
   <h4>過去の比較実験</h4>
   <p class="note">Filmscoreの2録音から同じ鐘の振動を推定し、Mista Bumpyの別の2録音で検証しました。宇治の平等院とは別の鐘です。録音者による位置・強さの実測値はありません。</p>
   <label>検証する打撃<select id="observed"></select></label>
@@ -901,7 +903,7 @@ body.labMode #switchMode{color:var(--gold)}
 ハワイ平等院　<a href="https://freesound.org/people/Filmscore/sounds/516051/" target="_blank" rel="noreferrer">Filmscore #516051</a><br>Freesound 試聴版（再生時に音量を調整） ・ <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
 <p>永観堂　<a href="https://www.eikando.or.jp/keidaizu.html" target="_blank" rel="noreferrer">永観堂公式サイト</a></p>
 </details>
-<p><a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/RINGING.md" target="_blank" rel="noopener noreferrer">実録音との比較結果と推定条件 ↗</a></p>
+<p><a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/COMPARISON.md" target="_blank" rel="noopener noreferrer">実録音との比較結果と推定条件 ↗</a></p>
 <p><a id="switchMode" href="?lab=1">詳しい検証画面を開く</a></p>
 <div class="labOnly"><p>録音との比較表にある過去の検証結果は、高次の振動と反射を更新する前のものです。現在の試奏と再計算には新しいモデルを使います。</p>
 <h3>形と振動</h3>
@@ -924,7 +926,7 @@ body.labMode #switchMode{color:var(--gold)}
 <p>打点、角度、紐の長さ、聴く位置を変えても損傷は残ります。鐘の形状・材質を変えると鐘を、撞木の寸法・質量・材質を変えると撞木を新しくします。「損傷を戻す」は両方を復元します。WAV保存は次の一打の予測で、損傷を進めません。</p>
 <h3>響きと聴く位置</h3>
 <p>厚みのむらがあると、一つの振動がわずかに異なる二つの振動に分かれます。打点や耳の位置によっては、初めに打ち消し合った音が、余韻の途中で強まります。左右の反射面の間隔は、鐘から両側の壁までの距離を7対11と仮定した推定値です。</p>
-<p>衝突中に変わる接触面と力を毎秒19万2千回計算し、各振動の変位・速度からエネルギーを求めます。聴く方向・耳の高さ・距離による音の強さと位相の差を計算し、直接音と反射音を分けて合成します。減衰は材料・支持部の損失と空気中への放射から推定します。高さごとの内径から空気の通り道を32区間に分割し、軸方向の共鳴を最大6つ求めます。内壁の動きと音圧を連成させ、開口や損傷部からの放射と損失を計算します。空洞の横方向の共鳴や多重散乱は省略しています。グラフは水平方向の放射に、静止時の直接音と初期反射を加えた近似です。</p>
+<p>衝突中に変わる接触面と力を毎秒19万2千回計算し、各振動の変位・速度からエネルギーを求めます。聴く人と左右の壁に向かう振動の強さと位相をそれぞれ計算し、直接音と反射音を分けて合成します。減衰は材料・支持部の損失と空気中への放射から推定します。高さごとの内径から空気の通り道を32区間に分割し、軸方向の共鳴を最大6つ求めます。内壁の動きと音圧を連成させ、開口や損傷部からの放射と損失を計算します。空洞の横方向の共鳴や多重散乱は省略しています。グラフは水平方向の放射に、静止時の直接音と初期反射を加えた近似です。</p>
 <p>人を左右にドラッグして聴く距離を調整できます。シルエットは身長170 cm。受音点は初期値が地上157 cmで、変更すると黄色の点が動き、直接音と地面反射の到達時間差も変わります。鐘の下端は地上72 cmです。水平方向の距離は縮尺を変えています。左右7 mと11 mに建物がある境内で、揺れに伴う音の遅れや、地面と壁からの反射、残響を計算します。スマートフォンでは残響まで含めて一打分の音を先に計算します。同じ条件では準備済みの音を再利用します。再生中に距離を変えると、新しい位置での計算が終わってから音が切り替わります。長い余韻でメモリが足りない場合は次の一打から反映されます。</p>
 <p>鐘の音は遠くでも音量差が小さくなるように補正しています。離れるほど直接音の割合が下がり、反響が目立ちます。木や鐘の割れる音と破片の衝突音は補正せず、離れるほど小さくなり、高音も弱まります。</p>
 <p class="note" id="detailValues"></p>
@@ -2336,7 +2338,7 @@ function couple(list,air){
  const result=list.filter(q=>!q.g);
  for(const {val,col} of diagonalize(K,L)){
    if(!(val>0))continue;
-   const w=Math.sqrt(val),freq=w/TAU;
+   const w=Math.sqrt(val),freq=w/TAU,side=new Float64Array(4);
    if(freq>=SR*.43||freq<.1)continue;
    let drive=0,point=0,re=0,im=0,dr=0,di=0,gx=0,gy=0,alpha=0,fraction=0,largest=0,n=0,branch=0;
    for(let i=0;i<N;i++){
@@ -2345,6 +2347,7 @@ function couple(list,air){
      point+=r*q.point;
      const out=w/TAU/q.freq*r;
      re+=out*q.re;im+=out*q.im;dr+=out*q.dr;di+=out*q.di;gx+=out*q.gx;gy+=out*q.gy;
+     for(let j=0;j<4;j++)side[j]+=out*q.side[j];
      alpha+=r*r*q.alpha;
      if(r*r>largest){largest=r*r;n=q.n;branch=q.branch}
    }
@@ -2353,7 +2356,7 @@ function couple(list,air){
      re-=a.pressure*col[N+j];alpha+=a.alpha*power;fraction+=power;
    }
    if(!Number.isFinite(alpha)||alpha<=0)continue;
-   result.push({freq,alpha,gx,gy,life:Math.log(1000)/alpha,n,invMass:sq(drive),
+   result.push({side,freq,alpha,gx,gy,life:Math.log(1000)/alpha,n,invMass:sq(drive),
        branch,point,drive,transfer:Math.hypot(re,im),phase:Math.atan2(im,re),scatter:Math.hypot(dr,di),scatterPhase:Math.atan2(di,dr),air:fraction>.5});
  }
  return result;
@@ -2663,6 +2666,22 @@ function radiation(q,skin,freq,p,b){
  // Image of the ear in the paving. Its azimuth matches the receiver,
  // its elevation and distances to individual rings do not.
  const [floorX,floorY]=field(p.distance,-p.micHeight);
+ // First-order images of the ear in the two facades. Retain the
+ // source directivity and phase of each radiating ring. The delay
+ // line supplies the centre-to-image flight time and 1/r ratio.
+ const side=walls.map(({offset},i)=>{
+   if(p.legacyField)return null;
+   const width=2*offset*(p.courtWidth??18)/(walls[0].offset+walls[1].offset);
+   const D=Math.hypot(width,p.distance);
+   const cosine=width/Math.hypot(D,b.sourceHeight-p.micHeight);
+   // Gaussian variation of depth across the facade, in metres.
+   // The extra path length at incidence is twice depth*cosine.
+   const coherent=Math.exp(-.5*sq(2*k*.09*cosine));
+   if(coherent<1e-5)return null;
+   const [x,y]=field(D,p.micHeight);
+   const az=toRad(p.azimuth||0)+(i?-1:1)*Math.atan2(width,p.distance);
+   return {x,y,az,coherent};
+ });
  // Integral over observation azimuth contributes mean cos²(nθ).
  const drag=AIR*w*w*emitted/((q.n?2:1)*4*PI*C0);
  const scale=AIR*w/(4*PI);
@@ -2673,7 +2692,7 @@ function radiation(q,skin,freq,p,b){
  const efficiency=drag*(q.n?2:1)/(AIR*C0*Math.max(v2area,1e-18));
  const phaseNorm=Math.hypot(meanRe,meanIm,1e-9*Math.sqrt(emitted),1e-22);
  const yr=meanRe/phaseNorm,yi=meanIm/phaseNorm;
- return {drag,efficiency,vent:mouth?Math.hypot(mouth.re,mouth.im):0,gx:scale*floorX,gy:scale*floorY,phRe:q.n%2?-yi:yr,phIm:q.n%2?yr:yi,re:scale*re,im:scale*im,rms:scale*Math.sqrt(emitted/(q.n?2:1))};
+ return {side,scale,drag,efficiency,vent:mouth?Math.hypot(mouth.re,mouth.im):0,gx:scale*floorX,gy:scale*floorY,phRe:q.n%2?-yi:yr,phIm:q.n%2?yr:yi,re:scale*re,im:scale*im,rms:scale*Math.sqrt(emitted/(q.n?2:1))};
 }
 // First symmetric bending mode of a free beam. The short contact is much
 // faster than the motion of the cords. Normalise the shape at the end.
@@ -2813,7 +2832,7 @@ function exchange(list,p){
  }
  let participation=0;
  for(const {val,col,label} of basis){
-   const freq=Math.sqrt(val),ref=modes[label];
+   const freq=Math.sqrt(val),ref=modes[label],side=new Float64Array(4);
    let drive=0,point=0,alpha=0,re=0,im=0,dr=0,di=0,gx=0,gy=0,g=null;
    // The same orthogonal transform acts on contact and both pressure
    // paths. Their coherent sum carries the beats between the original
@@ -2823,13 +2842,14 @@ function exchange(list,p){
      drive+=x*q.drive;point+=x*q.point;alpha+=x*x*q.alpha;
      const r=x*freq/q.freq;
      re+=r*q.re;im+=r*q.im;dr+=r*q.dr;di+=r*q.di;gx+=r*q.gx;gy+=r*q.gy;
+     for(let k=0;k<4;k++)side[k]+=r*q.side[k];
      if(q.g){
        if(!g)g=new Float64Array(q.g.length);
        for(let k=0;k<g.length;k++)g[k]+=x*q.g[k];
      }
    }
    participation=Math.max(participation,1-sq(col[label]));
-   list[ids[label]]={n:ref.n,branch:ref.branch,freq,drive,point,invMass:sq(drive),
+   list[ids[label]]={side,n:ref.n,branch:ref.branch,freq,drive,point,invMass:sq(drive),
      alpha,life:Math.log(1000)/alpha,g,re,im,dr,di,gx,gy,transfer:Math.hypot(re,im),
      phase:Math.atan2(im,re),scatter:Math.hypot(dr,di),scatterPhase:Math.atan2(di,dr)};
  }
@@ -2943,7 +2963,7 @@ function describe(p){
      const kR=w*p.diameter*.005/C0;
      const gain=lowest?(fit.receiver[q.n]??1)**rollOff(kR,PI/2,PI):1;
      const re=parity*view*root*rad.re*gain,im=parity*view*root*rad.im*gain;
-     // Return paths see a diffuse angular average, even at a directional
+     // Late returns use a diffuse angular average, even at a directional
      // null. The worklet adds scatter to direct, hence the complex difference.
      // rms already includes the azimuth integral. The empirical gain
      // for a single receiver must not be applied to total radiated power.
@@ -2954,7 +2974,18 @@ function describe(p){
      // Only the actual receiving point gets the old receiver fit.
      // The image is a second direction and uses the calculated pressure.
      const floorScale=parity*view*root;
-     const mode={gx:floorScale*rad.gx-re,gy:floorScale*rad.gy-im,freq,n:q.n,branch:q.branch,life:Math.log(1000)/alpha,alpha,
+     // Store the difference from the diffuse bus. Compute the two
+     // signed projections at the wall directions BEFORE mixing modes.
+     const side=new Float64Array(4);
+     for(let j=0;j<2;j++){
+       const ray=rad.side[j];if(!ray)continue;
+       const directivity=Math.cos(q.n*ray.az-axis)/Math.max(1e-8,Math.abs(Math.cos(axis)));
+       const spec=ray.coherent*parity*root*directivity*rad.scale;
+       const rest=(Math.sqrt(Math.max(0,1-sq(ray.coherent)))-1)*diffuse;
+       side[2*j]=spec*ray.x+rest*rad.phRe;
+       side[2*j+1]=spec*ray.y+rest*rad.phIm;
+     }
+     const mode={side,gx:floorScale*rad.gx-re,gy:floorScale*rad.gy-im,freq,n:q.n,branch:q.branch,life:Math.log(1000)/alpha,alpha,
        invMass:sq(drive),point,drive,re,im,dr,di,
        transfer:Math.hypot(re,im),phase:Math.atan2(im,re),
        scatter:Math.hypot(dr,di),scatterPhase:Math.atan2(di,dr)};
@@ -3391,7 +3422,8 @@ function duration(b,c){
  for(const q of b.list){
    // Save until each partial crosses the absolute 16-bit noise floor.
    const extent=q.point==null?1:Math.max(Math.abs(q.point),Math.abs(q.drive));
-   const level=GAIN*(Math.abs(q.transfer)+Math.abs(q.scatter||0))*c.impulse*extent;
+   const wall=q.side?Math.max(Math.hypot(q.side[0],q.side[1]),Math.hypot(q.side[2],q.side[3])):0;
+   const level=GAIN*(Math.abs(q.transfer)+Math.abs(q.scatter||0)+wall)*c.impulse*extent;
    if(level>1/65536)end=Math.max(end,Math.log(level*65536)/q.alpha);
  }
  return Math.min(300,Math.max(c.fractureWork||c.woodWork||c.snap?6:2,end+2));
@@ -3432,6 +3464,7 @@ function inspect(p){
    }
    const phase=q.phase||0;
    return {freq:q.freq,branch:q.branch,energy:b===before?c.energy[i]:null,amplitude:Math.abs(q.transfer)*force,
+     phase,ground:[(q.gx||0)*force,(q.gy||0)*force],walls:q.side?Array.from(q.side,x=>x*force):null,
      direct:q.transfer*force,scattered:(q.scatter||0)*force,delta:(q.scatterPhase??phase)-phase,life:q.life,n:q.n,wood:!!q.wood,air:!!q.air};
  }).sort((a,b)=>b.amplitude-a.amplitude);
  const {force,seconds,crush,shortening,dent,work,exceeded}=c;
@@ -3468,6 +3501,8 @@ class Courtyard{
    this.ring=new Float32Array(2**Math.ceil(Math.log2(rate*.5)));
    this.image=fragment?this.ring:new Float32Array(this.ring.length);
    this.reflected=fragment?this.ring:new Float32Array(this.ring.length);
+   this.wallL=fragment?this.ring:new Float32Array(this.ring.length);
+   this.wallR=fragment?this.ring:new Float32Array(this.ring.length);
    this.mask=this.ring.length-1;this.index=0;
    this.a=new Float64Array(13);this.b=new Float64Array(13);
    this.old=new Float64Array(13);this.end=new Float64Array(13);
@@ -3515,7 +3550,7 @@ class Courtyard{
    const u=n-delay,j=Math.floor(u),frac=u-j;
    return ring[j&this.mask]*(1-frac)+ring[(j+1)&this.mask]*frac;
  }
- process(input,left,right,time,base=0,count=left.length,add=false,offAxis=null,groundDelta=null){
+ process(input,left,right,time,base=0,count=left.length,add=false,offAxis=null,groundDelta=null,wallL=null,wallR=null){
    if(this.fade>=1&&this.distance!==this.target){
      this.previous=this.distance;this.distance=this.target;this.fade=0;
    }
@@ -3530,7 +3565,12 @@ class Courtyard{
      const dry=input?input[i]:0;
      this.ring[n&this.mask]=dry;
      if(!this.fragment)this.image[n&this.mask]=dry+(groundDelta?groundDelta[i]:0);
-     if(!this.fragment)this.reflected[n&this.mask]=dry+(offAxis?offAxis[i]:0);
+     if(!this.fragment){
+       const d=dry+(offAxis?offAxis[i]:0);
+       this.reflected[n&this.mask]=d;
+       this.wallL[n&this.mask]=d+(wallL?wallL[i]:0);
+       this.wallR[n&this.mask]=d+(wallR?wallR[i]:0);
+     }
      let l=0,r=0,scatter=0;
      // Crossfade new listener locations. Only the bell's actual motion
      // modulates pitch; dragging the distance slider never scrubs the audio.
@@ -3539,8 +3579,8 @@ class Courtyard{
        const incident=this.tap(n,F*u[0]+f*v[0],this.ring);
        const direct=incident*(F*u[2]+f*v[2]);
        const ground=this.tap(n,F*u[1]+f*v[1],this.image)*(F*u[3]+f*v[3]);
-       const first=this.tap(n,F*u[4]+f*v[4])*(F*u[6]+f*v[6])+this.tap(n,F*u[5]+f*v[5])*(F*u[7]+f*v[7]);
-       const second=this.tap(n,F*u[8]+f*v[8])*(F*u[10]+f*v[10])+this.tap(n,F*u[9]+f*v[9])*(F*u[11]+f*v[11]);
+       const first=this.tap(n,F*u[4]+f*v[4],this.wallL)*(F*u[6]+f*v[6])+this.tap(n,F*u[5]+f*v[5],this.wallR)*(F*u[7]+f*v[7]);
+       const second=this.tap(n,F*u[8]+f*v[8],this.wallL)*(F*u[10]+f*v[10])+this.tap(n,F*u[9]+f*v[9],this.wallR)*(F*u[11]+f*v[11]);
        l+=mix*(direct+ground+first);
        r+=mix*(direct+ground+second);
        scatter+=mix*this.tap(n,F*u[0]+f*v[0])*(F*u[12]+f*v[12]);
@@ -3619,10 +3659,10 @@ class SoundField{
    if(this.snap)this.snap.target=this.floor.target=d+this.dx;
  }
  process(input,left,right,time,base=0,count=left.length){
-   this.main.process(input[0],left,right,time,base,count,false,input[1],input[2]);
+   this.main.process(input[0],left,right,time,base,count,false,input[1],input[2],input[3],input[4]);
    if(this.snap&&time<4.5){
-     this.snap.process(input[3],left,right,time,base,count,true);
-     this.floor.process(input[4],left,right,time,base,count,true);
+     this.snap.process(input[5],left,right,time,base,count,true);
+     this.floor.process(input[6],left,right,time,base,count,true);
    }
  }
 }
@@ -3677,6 +3717,7 @@ function* render(p,live=false,body=null,bellOnly=false){
  const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,micHeight:p.micHeight,courtWidth:p.courtWidth,origin};
  const space=live?null:new SoundField(SR,scene),guard=live?null:new PeakGuard(SR);
  const images=[],groundDelta=new Float32Array(BLOCK);
+ const wallModes=[[],[]],sides=[new Float32Array(BLOCK),new Float32Array(BLOCK)];
  const parts=[],dry=new Float32Array(BLOCK),reflections=[],offAxis=new Float32Array(BLOCK);
  // Solo after solving the coupled impact. Keep damage, the force history,
  // cavity modes and moving acoustic paths, but omit the timber radiators.
@@ -3684,6 +3725,10 @@ function* render(p,live=false,body=null,bellOnly=false){
    if(bellOnly&&q.wood)continue;
    addMode(parts,dry,c,q,-q.transfer*c.impulse,q.phase);
    if(q.gx||q.gy)addMode(images,groundDelta,c,q,-Math.hypot(q.gx,q.gy)*c.impulse,Math.atan2(q.gy,q.gx));
+   if(q.side)for(let j=0;j<2;j++){
+     const x=q.side[2*j],y=q.side[2*j+1];
+     if(x||y)addMode(wallModes[j],sides[j],c,q,-Math.hypot(x,y)*c.impulse,Math.atan2(y,x));
+   }
    if(q.scatter)addMode(reflections,offAxis,c,q,-q.scatter*c.impulse,q.scatterPhase??q.phase);
  }
  if(c.snap&&!bellOnly){
@@ -3699,20 +3744,24 @@ function* render(p,live=false,body=null,bellOnly=false){
  for(let base=0;base<n;base+=BLOCK){
    const len=Math.min(n-base,BLOCK);
    if(base){dry.fill(0);offAxis.fill(0);groundDelta.fill(0)}
+   for(let j=0;j<2;j++){
+     if(base)sides[j].fill(0);
+     runModes(wallModes[j],sides[j],base);
+   }
    runModes(images,groundDelta,base);
    runModes(reflections,offAxis,base);
    runModes(parts,dry,base);
    const fx=(base||bellOnly)?null:eventAudio(events,world,scene);
    if(!base)gain=strikeGain(dry,fx,offAxis);
-   for(const channel of fx?[dry,offAxis,groundDelta,...fx]:[dry,offAxis,groundDelta]){
+   for(const channel of fx?[dry,offAxis,groundDelta,...sides,...fx]:[dry,offAxis,groundDelta,...sides]){
      for(let i=0;i<len;i++)channel[i]*=gain*Math.min(1,(n-1-base-i)/(SR*1.5));
    }
    const first=base?null:{scene,b,timber,damage:c.changed?c.next:null,wear:c.woodNext,events,world,gain};
    const block={base,n,first,last:base+len===n};
-   if(live)yield {...block,left:dry.slice(0,len),offAxis:offAxis.slice(0,len),groundDelta:groundDelta.slice(0,len),fx};
+   if(live)yield {...block,left:dry.slice(0,len),offAxis:offAxis.slice(0,len),groundDelta:groundDelta.slice(0,len),sides:sides.map(s=>s.slice(0,len)),fx};
    else{
      const left=new Float32Array(len),right=new Float32Array(len);
-     const input=fx?[dry,offAxis,groundDelta,...fx]:[dry,offAxis,groundDelta];
+     const input=fx?[dry,offAxis,groundDelta,...sides,...fx]:[dry,offAxis,groundDelta,...sides];
      for(let i=0;i<len;i+=128)space.process(input,left,right,(base+i)/SR,i,Math.min(128,len-i));
      guard.process(left,right,left,right);
      yield {...block,left,right};
@@ -4040,7 +4089,7 @@ function conditionBank(p,tick){
      const n=Math.min(dry.left.length,Math.ceil(SR*(1.52+distance/343)));
      if(n<1.5*SR)continue;
      const l=new Float32Array(n),r=new Float32Array(n);
-     for(let j=0;j<n;j+=128)field.process([dry.left,dry.offAxis,dry.groundDelta],l,r,j/SR,j,Math.min(n-j,128));
+     for(let j=0;j<n;j+=128)field.process([dry.left,dry.offAxis,dry.groundDelta,...dry.sides],l,r,j/SR,j,Math.min(n-j,128));
      guard.process(l,r,l,r);
      for(let j=0;j<n;j++)l[j]=.5*(l[j]+r[j]);
      const at=attackTime(l,SR);
@@ -4854,13 +4903,33 @@ function castingStock(r){
 }
 
 const sectionCache=new WeakMap();
-function templeParams(r,useEstimate=true){
+// Inferred physical inputs only. See COMPARISON.md for constraints and
+// validation. Keep the 1079859 inputs intact for listening comparisons.
+const refinements=[
+ {"distance":8,"azimuth":48.588,"micHeight":1.572,"lossPPM":449.8743,"angle":12.0295,"endCurve":4.7827,"mass":157.8136,"castAngle":29.22},
+ {"waistGauge":11.1216,"bowGauge":-9.1946,"lipScale":52.4225,"belly":21.7992,"shoulder":-60.0317,"skirt":31.234,"returnPct":73.1752,"roofRatio":10.0,"elastic":113.4166,"azimuth":114},
+ {"waistGauge":-5.1943,"bowGauge":-0.58,"lipScale":103.1419,"belly":43.7423,"shoulder":26.1504,"skirt":26.6552,"returnPct":105.1833,"roofRatio":65.1711,"elastic":112.3787,"azimuth":4},
+ {"waistGauge":7.6169,"bowGauge":-3.4556,"lipScale":142.1306,"belly":-3.5855,"shoulder":-40.5767,"skirt":25.4737,"returnPct":132.5661,"roofRatio":24.0379,"elastic":115.0116,"azimuth":99},
+ {"waistGauge":-2.6391,"bowGauge":-1.5367,"lipScale":74.8028,"belly":-3.047,"shoulder":1.503,"skirt":30.728,"returnPct":99.0963,"roofRatio":39.0327,"elastic":110.1587,"micHeight":1.07},
+ {"waistGauge":-3.2353,"bowGauge":0.9604,"lipScale":63.5783,"belly":2.8864,"shoulder":6.3511,"skirt":0.0,"returnPct":98.5744,"roofRatio":43.7436,"elastic":106.5947,"azimuth":71,"endCurve":18},
+ {"waistGauge":1.0777,"bowGauge":-2.0254,"lipScale":30.9678,"belly":-7.184,"shoulder":-3.5663,"skirt":13.8841,"returnPct":81.6706,"roofRatio":44.1263,"elastic":106.6352,"azimuth":125,"micHeight":2.27},
+ {"waistGauge":-5.2004,"bowGauge":3.0782,"lipScale":28.7542,"belly":-43.0876,"shoulder":-17.7611,"skirt":27.4175,"returnPct":51.4022,"roofRatio":30.7639,"elastic":99.5298,"azimuth":6},
+ {"waistGauge":-6.8162,"bowGauge":1.8719,"lipScale":26.0069,"belly":-6.5048,"shoulder":-8.8662,"skirt":5.7596,"returnPct":98.2784,"roofRatio":25.4295,"elastic":109.9014,"azimuth":73},
+ {"waistGauge":13.3538,"bowGauge":-2.6646,"lipScale":52.8702,"belly":-40.3866,"shoulder":16.7327,"returnPct":92.81,"roofRatio":36.596,"elastic":104.0335},
+ {"waistGauge":0.9595,"bowGauge":-8.5578,"lipScale":120.0471,"belly":42.8203,"shoulder":29.1361,"skirt":12.8205,"returnPct":100.0955,"roofRatio":65.7942,"elastic":110.6509,"azimuth":154},
+ {"waistGauge":0.1109,"bowGauge":-0.7826,"lipScale":58.8685,"belly":14.4686,"shoulder":4.1193,"skirt":9.0225,"returnPct":88.1522,"roofRatio":36.8769,"elastic":101.21,"azimuth":88},
+ {"azimuth":161,"endCurve":2},
+ {"endCurve":16,"distance":2.0,"angle":13},
+ {"azimuth":171.748,"castAngle":50.2793,"uneven":0.8988,"micHeight":1.5817,"elastic":104.233,"lossPPM":600.8757,"angle":19.448,"endCurve":67.0056,"mass":39.4459},
+ {"waistGauge":25.8424,"bowGauge":-6.5004,"lipScale":40.155,"belly":-57.0817,"shoulder":73.0562,"skirt":14.5532,"returnPct":60.112,"elastic":87.0,"azimuth":149}
+];
+function templeParams(r,useEstimate=true,previous=false){
  const index=temples.indexOf(r);
  if(useEstimate&&listeningInputs[index]){
    // Preserve measured gauges, alloy and the reconstructed profile.
    // Its original mass-solver status no longer describes a fitted section.
    const {stockCheck,...base}=templeParams(r,false);
-   return {...base,...listeningInputs[index]};
+   return {...base,...listeningInputs[index],...(previous?{}:refinements[index])};
  }
  const stock=castingStock(r);
  if(r===temples[14])return {...stock,diameter:118,height:152.4,wall:120,bodyRatio:35,middle:106,upper:101,angle:24,mass:34,hit:24,length:165,span:150};
@@ -5071,6 +5140,19 @@ function fitDrawing(i,survey=surveyAt(i)){
 }
 
 
+// Extra listening trials are optional. The dimension-only loader stays
+// independent of these estimates, including for the nine-station drawing.
+const fieldOptions={
+ senso:{"angle":13,"endCurve":9,"courtWidth":12,"distance":12.5,"azimuth":117,"micHeight":1.84},
+ ueno:{"azimuth":147,"endCurve":26,"angle":22,"courtWidth":24},
+ kongou:{"azimuth":146,"micHeight":1.15,"endCurve":76,"distance":2,"courtWidth":12},
+ nikko:{"angle":42,"azimuth":126,"distance":14,"micHeight":2.14,"endCurve":24},
+ shin:{"micHeight":0.95,"angle":34,"courtWidth":19.5,"azimuth":101,"endCurve":8,"distance":2.5,"bodyRatio":27,"shoulder":15,"roofRatio":24,"lipScale":140,"wall":79.45484},
+ kawagoe:{"endCurve":12,"micHeight":2.34,"distance":2.0,"courtWidth":26.5,"bodyRatio":24,"lipScale":95,"wall":79.19031},
+ peace:{"endCurve":0,"distance":14,"courtWidth":10.0,"angle":15,"azimuth":23,"micHeight":1.23,"bodyRatio":23,"lipScale":90,"roofRatio":66,"skirt":1,"elastic":97,"shoulder":-10,"wall":93.35746},
+ hondoji:{"courtWidth":17.2,"angle":11,"micHeight":1.1,"endCurve":24,"wall":96,"skirt":19,"elastic":107,"bodyRatio":23,"waistGauge":1,"roofRatio":32,"distance":4.0,"azimuth":1},
+ [surveys.length+4]:{"azimuth":150,"micHeight":1.31,"angle":22,"endCurve":62,"courtWidth":19}
+};
 const benchmarks={"12":{"raw":[87.5,213.5,15],"env":[[-13.5,-8.8,-7.1,-3.9,-2.0,-6.2,-11.1,-11.3,-2.6,-2.5,-8.3,-10.5,-3.8,-5.9,-17.0,-13.7,-3.1,-2.9,-9.3,-5.6,-3.4,-1.5,-7.2,-13.5,-9.3,-3.6,-5.7,-2.1,-4.3,-3.0,-5.7,-7.1,-7.5,-9.0,-8.5,-9.5,-1.6,-9.6,-12.1,-2.7,-5.5,-3.4,-11.1,-3.3,-3.8,-8.6,-6.6,-3.4,0.0,-3.2,-4.1,-6.1,-7.0,-2.9,-5.3,-6.6,-5.3,-3.8,-11.8,-3.1],[-21.4,-8.9,-1.6,-3.8,-2.4,-5.5,-18.5,-4.6,-2.1,-2.5,-1.3,-3.4,-5.5,-3.3,-13.1,-9.5,-4.1,-3.4,0.0,-3.8,-2.6,-6.9,-11.8,-16.8,-4.4,-6.8,-0.2,-2.5,-5.9,-6.1,-4.2,-8.4,-9.2,-2.5,-10.0,-1.7,-3.1,-11.9,-12.1,-1.1,-7.3,-6.4,-1.4,-7.6,-5.7,-5.4,-14.0,-21.7,-0.8,-3.5,-9.3,-4.0,-9.4,-4.9,-11.7,-7.2,-12.2,-2.3,-2.4,-10.5],[-24.2,-8.2,-12.8,-11.4,-0.8,-4.9,-13.3,-2.7,-3.5,-8.5,-8.0,-6.8,-6.6,-0.3,-11.4,-11.9,-2.9,-12.2,-8.8,-9.1,-8.2,-3.2,-8.2,-14.0,-3.0,-10.9,-11.5,-3.5,-12.8,-18.2,-3.7,-12.4,-5.5,-5.7,-6.3,-4.0,-1.7,-14.5,-7.2,-3.4,-8.1,-4.8,-10.1,-6.8,0.0,-12.4,-16.5,-1.9,-6.9,-6.9,-3.5,-3.8,-2.2,-2.8,-12.7,-3.8,-2.8,-12.2,-2.7,-6.8]],"rows":[[80.5,198.0,9.458,4.77,9.11,6.59],[85.75,247.25,11.349339625466026,3.69,5.41,5.35],[87.5,213.75,12.46278019220803,4.02,3.19,5.52]],"drops":[[[0.0,-7.8,-10.0,-8.6,-6.5],[0.0,-14.1,-27.2,-37.2,-41.9]],[[0.0,-4.2,-4.8,-9.7,-11.8],[0.0,-7.0,-17.4,-29.8,-38.1]],[[0.0,-3.0,-10.6,-6.6,-5.4],[0.0,-8.0,-21.1,-32.9,-42.4]]]},"13":{"raw":[134.75,313.25,1.2],"env":[[-22.0,-10.1,-6.9,-4.4,-12.3,-3.8,-5.1,-4.7,-8.2,-2.9,-6.6,-12.6,-6.3,-1.3,-2.9,-12.2,-3.8,-1.2,-6.7,-10.5,-2.6,-3.4,-5.4,-5.9,0.0,-3.7,-7.9,-5.0,-0.6,-7.2,-6.5,-1.2,-1.3,-8.4,-7.9,-3.1,-5.1,-6.5,-2.5,-0.5,-6.6,-9.8,-5.2,-4.8,-10.1,-2.2,-1.7,-3.3,-12.7,-4.3,-5.2,-8.7,-3.8,-1.5,-3.9,-13.9,-6.4,-2.1,-5.6,-10.7],[-19.8,-2.3,-2.2,-3.7,-4.3,-8.1,-5.0,0.0,-5.4,-2.3,-4.6,-10.3,-1.5,-2.3,-5.0,-2.5,-5.5,-14.5,-0.6,-4.5,-4.2,-2.0,-9.1,-3.9,-0.1,-10.8,-2.4,-5.5,-12.2,-2.3,-4.8,-5.6,-1.4,-11.5,-8.4,-1.5,-7.6,-3.1,-9.6,-7.7,-5.3,-4.3,-7.6,-1.6,-12.7,-19.3,-8.3,-8.1,-3.6,-6.4,-19.3,-10.7,-8.9,-8.3,-4.4,-8.8,-11.9,-13.2,-7.5,-5.3],[-23.7,-2.7,-6.6,-3.0,-2.2,-9.1,-5.3,0.0,-5.1,-6.2,-2.9,-7.0,-2.6,-3.6,-1.7,-9.0,-5.6,-3.1,-3.5,-4.7,-1.1,-7.3,-5.4,-1.4,-7.7,-7.1,-1.6,-8.2,-5.6,-0.5,-10.5,-3.8,-4.7,-7.4,-5.5,-2.0,-5.6,-6.2,-5.2,-4.5,-3.8,-6.2,-4.5,-4.5,-5.2,-2.2,-4.5,-7.5,-3.6,-2.4,-3.8,-1.5,-9.3,-5.8,-5.2,-2.6,-6.2,-0.1,-8.6,-3.8]],"rows":[[122.75,316.5,1.38,3.96,4.56,4.4],[117.75,297.25,1.2610857283299697,4.45,5.8,4.79],[134.5,313.5,1.3413234309119402,3.46,1.22,1.94]],"drops":[[[0.0,-0.9,-3.9,-6.4,-9.0],[0.0,-6.4,-24.3,-37.5,-47.6]],[[0.0,-2.9,-5.7,-9.5,-12.4],[0.0,-6.0,-15.0,-25.8,-32.9]],[[0.0,-1.1,-4.9,-6.7,-9.0],[0.0,-9.0,-23.5,-39.8,-50.2]]]}},limitsByTemple={"0":[18368.539467293354,44407.20325639433,47.96216646541367,61.959125697772706,91],"1":[21326.913498016616,35452.21410327208,42.71881684410113,53.35114315524119,88],"2":[19688.74646455456,35059.61181081793,43.93167117285595,57.40015334886559,88],"8":[2081.0051482718272,3691.1200068895973,97.09590699726544,121.80494935745742,90],"10":[1678.924845283586,3094.112004119409,83.53152847269135,108.94010525727387,87],"12":[5675.295169057024,13643.295530873589,71.94337952333446,94.87625836922574,88],"13":[599.7230540420849,2537.159032125209,98.96582716068598,155.66140079147328,87]};
 let templeIndex=-1,templeOriginal=null;
 
@@ -5090,7 +5172,12 @@ let reference=null,customURL='',failedSource=false;
 // Attenuate audition only. Approximate RMS match over the first three
 // seconds of each unedited preset. Never feed this back into the model.
 function setReferenceVolume(a){
- const levels=$('inferInputs').checked?{12:priorStrike ? .491 : .478,13:.181,14:.091}:{12:.646,13:.232,14:.18};
+ const auditions={
+   oldStrike:{12:.478,13:.181,14:.091},
+   fieldStrike:{12:.494,13:.184,14:.093},
+   newStrike:{12:.547,13:.111,14:.111}
+ };
+ const levels=$('inferInputs').checked?auditions[comparison]:{12:.646,13:.232,14:.18};
  const trim=customURL ? .35 : (levels[templeIndex]??.35);
  a.volume=Math.min(1,trim*MAX_LIFT)*Number(volume.value)/100;a.muted=!Number(volume.value);
 }
@@ -5172,18 +5259,10 @@ for(const [label,items] of [
  for(const [key,name] of items)group.append(new Option(name,key));
  sectionPicker.append(group);
 }
-// Sensitivity examples from LISTENING.md. The validation loader
-// above stays independent of these optional listening conditions.
-const fieldOptions={
- senso:{endCurve:5},ueno:{azimuth:150},kongou:{azimuth:150},
- shin:{azimuth:150},kawagoe:{endCurve:5},peace:{endCurve:5},hondoji:{endCurve:5},
- [surveys.length+4]:{azimuth:30}
-};
 function caseHint(){
  const key=sectionPicker.value,option=fieldOptions[key];
  $('fieldOption').hidden=!option;
- if(option)$('tryField').textContent=(fieldInputs[key]?'':'9点と重量で復元し、')+
-   (option.azimuth?'方角 '+option.azimuth+'°':'木口の丸み '+option.endCurve+'%')+' の推定条件をセット';
+ if(option)$('tryField').textContent=(fieldInputs[key]?'':'9点と重量で復元し、')+'録音から推定した条件をセット';
  if(key.startsWith('prior-')||Number(key)>=surveys.length){
    const i=key.startsWith('prior-')?Number(key.slice(6)):Number(key)-surveys.length;
    $('sectionHint').textContent=(key.startsWith('prior-')?'9点の断面を伏せ、基本寸法だけで推定します。':'9点を入力した復元です。推定と切り替えて比較できます。')+
@@ -5316,7 +5395,7 @@ $('tryField').onclick=()=>{
  }
  current={...current,...option};
  update();
- showGuide(Object.keys(option)[0]);
+ showGuide(Object.keys(option)[0]||'distance');
 };
 function displaySection(p,b){
  if(!$('sectionLab').open)return;
@@ -5746,21 +5825,19 @@ $('saveBench').onclick=()=>{
 };
 
 
-// Optional listening comparison. The former preset uses the same solver
-// with the added section term disabled and the original courtyard.
-// Neither branch uses any recording or reference frequencies for synthesis.
+// Optional comparison: original, new reflections at identical inputs,
+// or new reflections with the revised physical estimates.
 const compareStrike=!labMode&&new URLSearchParams(location.search).get('compare')==='1';
-const previousStrike={"diameter":176.6,"upper":168.875,"middle":176.22,"bodyRatio":65.004,"roofRatio":120.992,"shoulder":-54.996,"belly":-24.582,"lipScale":98.945,"returnPct":118.165,"skirt":18.859,"elastic":88.03,"bowGauge":-27.988,"azimuth":178,"distance":5,"micHeight":1.4,"angle":32,"uneven":2.4,"castAngle":0,"endCurve":48,"mass":89.1,"hardware":3,"lossPPM":110,"viscNS":275,"span":300};
-let priorStrike=false;
-function selectStrike(prior){
- if(!compareStrike||templeIndex!==12)return;
- endReference();priorStrike=prior;
+let comparison='newStrike';
+function selectStrike(which){
+ if(!compareStrike||templeIndex<0)return;
+ endReference();comparison=which;
  chooseTemple();
 }
-$('oldStrike').onclick=()=>selectStrike(true);
-$('newStrike').onclick=()=>selectStrike(false);
+const compareButtons=['oldStrike','fieldStrike','newStrike'];
+for(const id of compareButtons)$(id).onclick=()=>selectStrike(id);
 function clearTemple(){
- priorStrike=false;$('strikeCompare').hidden=true;
+ comparison='newStrike';$('strikeCompare').hidden=true;
  endCase();
  forgetReference();message("");
  clearFit();
@@ -5774,20 +5851,15 @@ function chooseTemple(){
  if(templeIndex!==Number(templePicker.value))forgetReference();
  templeIndex=Number(templePicker.value);refreshReference();
  const r=temples[templeIndex];
- const compare=compareStrike&&templeIndex===12;
- if(!compare)priorStrike=false;
- else $('inferInputs').checked=true;
+ const compare=compareStrike;
+ if(compare)$('inferInputs').checked=true;
  $('strikeCompare').hidden=!compare;
- $('oldStrike').setAttribute('aria-pressed',String(priorStrike));
- $('newStrike').setAttribute('aria-pressed',String(!priorStrike));
+ for(const id of compareButtons)$(id).setAttribute('aria-pressed',String(comparison===id));
  $('presetMode').hidden=compare;
  $('modeCaption').textContent=[0,12,13,14].includes(templeIndex)
    ?'実録音から推定した条件を使う':'文献から推定した条件を使う';
- templeOriginal=templeParams(r,$('inferInputs').checked);
- if(compare&&priorStrike){
-   const {stockCheck,...base}=templeParams(r,false);
-   templeOriginal={...base,...previousStrike};
- }
+ templeOriginal=templeParams(r,$('inferInputs').checked,comparison!=='newStrike');
+ if(comparison==='oldStrike')templeOriginal.legacyField=true;
  current={...templeOriginal};if(labMode){resetPath();initSurvey(templeIndex);studyVisibility(templeIndex)}
  $('templeCard').hidden=false;
  $('fieldVideo').hidden=!fieldVideos[templeIndex];
@@ -6576,9 +6648,13 @@ function spectrumAtEar(p,b,d){
      let x=0,y=0;
      for(const i of [0,1,4+ear*4,5+ear*4]){
        const theta=paths[i]*r;
-       const extra=i?q.scattered:0;
-       x+=paths[i+2]*(q.direct*Math.cos(theta)+extra*Math.cos(theta-q.delta));
-       y+=paths[i+2]*(q.direct*Math.sin(theta)+extra*Math.sin(theta-q.delta));
+       const extra=i>1?q.scattered:0;
+       const delta=i===1?q.ground:i>1?q.walls:null,j=i>1?2*(i%2):0;
+       // Each image stores a complex pressure correction in the original
+       // oscillator coordinates. Rotate into the direct path's phase frame.
+       const dx=delta?.[j]||0,dy=delta?.[j+1]||0,t=theta+q.phase;
+       x+=paths[i+2]*(q.direct*Math.cos(theta)+extra*Math.cos(theta-q.delta)+dx*Math.cos(t)+dy*Math.sin(t));
+       y+=paths[i+2]*(q.direct*Math.sin(theta)+extra*Math.sin(theta-q.delta)+dx*Math.sin(t)-dy*Math.cos(t));
      }
      energy+=.5*(x*x+y*y);
    }
@@ -6764,7 +6840,7 @@ function engineWorker(){
    }
    if(data.start)stream=render(data.start,data.live,data.body);
    const chunk=stream.next().value;
-   if(chunk)postMessage(chunk,[chunk.left,...(chunk.offAxis?[chunk.offAxis]:[]),...(chunk.groundDelta?[chunk.groundDelta]:[]),...(chunk.fx||[]),...(chunk.right?[chunk.right]:[])].map(v=>v.buffer));
+   if(chunk)postMessage(chunk,[chunk.left,...(chunk.offAxis?[chunk.offAxis]:[]),...(chunk.groundDelta?[chunk.groundDelta]:[]),...(chunk.sides||[]),...(chunk.fx||[]),...(chunk.right?[chunk.right]:[])].map(v=>v.buffer));
  };`;
  const url=URL.createObjectURL(new Blob([$('dsp').textContent,impl],{type:'text/javascript'}));
  try{return new Worker(url)}catch{return null}finally{URL.revokeObjectURL(url)}
@@ -6979,7 +7055,7 @@ function setupPropagation(){
 function bindField(v,scene,impact){
  const field=new AudioWorkletNode(ctx,'bell-field',{
    numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],
-   channelCount:scene.origin?5:3,channelCountMode:'explicit',channelInterpretation:'discrete',
+   channelCount:scene.origin?7:5,channelCountMode:'explicit',channelInterpretation:'discrete',
    processorOptions:{...scene,distance:current.distance,impact}
  });
  field.connect(v.gain);
@@ -7148,11 +7224,12 @@ function stop(){
  voices.splice(0).forEach(v=>silence(v));state();message('');drawBell(current);startFrame()
 }
 function addChunk(v,r){
- const buf=ctx.createBuffer(r.fx?5:r.groundDelta?3:2,r.left.length,SR);
+ const buf=ctx.createBuffer(r.fx?7:r.sides?5:2,r.left.length,SR);
  buf.getChannelData(0).set(r.left);if(r.right)buf.getChannelData(1).set(r.right);
  if(r.offAxis)buf.getChannelData(1).set(r.offAxis);
  if(r.groundDelta)buf.getChannelData(2).set(r.groundDelta);
- if(r.fx)r.fx.forEach((ch,i)=>buf.getChannelData(i+3).set(ch));
+ if(r.sides)r.sides.forEach((ch,i)=>buf.getChannelData(i+3).set(ch));
+ if(r.fx)r.fx.forEach((ch,i)=>buf.getChannelData(i+5).set(ch));
  const src=ctx.createBufferSource();src.buffer=buf;src.connect(v.field||v.gain);v.sources.add(src);
  src.onended=()=>{
    src.disconnect();v.sources.delete(src);
@@ -7514,7 +7591,8 @@ function studyVisibility(i){
 for(const button of $('visitViews').querySelectorAll('button')){
  button.onclick=()=>{
    activateSurvey(true);
-   current={...templeOriginal,azimuth:+button.dataset.view};
+   const azimuth=button.dataset.view==='base'?templeOriginal.azimuth:+button.dataset.view;
+   current={...templeOriginal,azimuth};
    update();showGuide('azimuth');
  };
 }
@@ -7665,11 +7743,14 @@ if(location.protocol==='file:')$('offline').parentElement.hidden=true;
 fillControls();landscape();
 const opening=new URLSearchParams(location.search);
 const requested=opening.get('temple');
-const preset=temples.findIndex(r=>r.name===requested||(requested==='zojoji'&&r.name==='増上寺'));
+const preset=temples.findIndex((r,i)=>r.name===requested||({0:'chion',12:'zojoji',13:'eikan',14:'hawaii'})[i]===requested);
+const trialKey=opening.get('field')==='em'?String(surveys.length+4):opening.get('field');
 if(preset>=0){
  templePicker.value=String(preset);
  $('inferInputs').checked=opening.get('fit')!=='0';
  chooseTemple();
+}else if(labMode&&Object.hasOwn(fieldOptions,trialKey)){
+ $('sectionLab').open=true;sectionPicker.value=trialKey;caseHint();$('tryField').click();
 }else update();
 vol();state();size();
 new ResizeObserver(size).observe($('scene'));window.addEventListener('scroll',pin,{passive:true});

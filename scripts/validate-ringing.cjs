@@ -1,4 +1,4 @@
-// node scripts/validate-ringing.cjs previous.html /tmp/listening [all|presets|zojoji|field] [index.html]
+// node scripts/validate-ringing.cjs previous.html /tmp/listening [all|presets|zojoji|field|comparison] [index.html]
 // Renders use the normal 48 kHz stereo playback path, including the courtyard.
 // Reference audio is never loaded in this process.
 'use strict';
@@ -8,7 +8,7 @@ function load(file){
  const s=fs.readFileSync(file,'utf8');
  const dsp=s.match(/<script id="dsp">([\s\S]*?)<\/script>/)[1];
  const data=s.slice(s.indexOf('const temples=['),s.indexOf('const benchmarks='));
- return new Function(dsp+data+'return {temples,templeParams,inspect,pathBands,partialLevels,render,SR,fieldSetting,observedCast,validationParams,allCases,thicknessAt,geometry,alloy,contact}')();
+ return new Function(dsp+data+'return {temples,templeParams,inspect,pathBands,partialLevels,render,SR,fieldSetting,observedCast,validationParams,allCases,surveys,fieldOptions:typeof fieldOptions==\'undefined\'?null:fieldOptions,thicknessAt,geometry,alloy,contact}')();
 }
 const old=load(previous),now=load(current);
 const mean=x=>x.reduce((s,v)=>s+v,0)/x.length;
@@ -45,6 +45,60 @@ const field=a=>{
  const {kg,readings}=a.allCases[4];
  return a.observedCast({p:a.validationParams(4,false),rows:readings.map(([d,t])=>[d+2*t,t]),kg}).forward;
 };
+// Compare the shared propagation change with exactly the same inputs first.
+// A second pass adds the physical estimates. Never use reference audio here.
+if(which==='comparison'){
+ const selected=new Set(process.argv.slice(6));
+ const want=key=>!selected.size||selected.has(key);
+ function compareWave(key,p,fit){
+  render(old,p,key,'before');
+  render(now,p,key,'fixed');
+  render(now,fit,key,'after');
+  render(now,{...p,legacyField:true},key,'replay');
+  const file=tag=>path.join(dir,key+'-'+tag+'.f32');
+  // The optional switch on the listening page must reproduce the last release.
+  assert(fs.readFileSync(file('before')).subarray(0,6*48000*4)
+    .equals(fs.readFileSync(file('replay'))),key+' previous release');
+  fs.unlinkSync(file('replay'));
+ }
+ for(const [i,r] of now.temples.entries()){
+  const key=main[i]||'temple'+i;
+  if(!want(key))continue;
+  const base=old.templeParams(old.temples[i]),fit=now.templeParams(r);
+  assert.deepEqual(now.templeParams(r,true,true),base);
+  const before=summary(old,i,base),fixed=summary(now,i,base),after=summary(now,i,fit);
+  assert.deepEqual(before.f,fixed.f);
+  assert.equal(before.mass,fixed.mass);
+  assert(!after.broken);
+  assert(Math.abs(after.mass/before.mass-1)<.0002);
+  if(main[i]){
+   compareWave(key,base,fit);
+   if(key==='hawaii')for(const azimuth of [11,50,40]){
+    render(now,{...fit,azimuth},key,'view'+azimuth);
+   }
+  }else{
+   assert(after.freqError<before.freqError,r.name+' frequencies');
+   assert(after.dbError<before.dbError,r.name+' levels');
+  }
+  fs.writeFileSync(path.join(dir,'bell'+i+'.json'),JSON.stringify({name:r.name,before,fixed,after},null,2));
+  console.log(key,r.name,before.freqError,after.freqError,before.dbError,after.dbError);
+ }
+ for(const key of ['senso','ueno','kongou','nikko','shin','kawagoe','peace','hondoji','em']){
+  if(!want(key))continue;
+  const get=a=>key==='em'?field(a):a.fieldSetting(key);
+  const base=get(old);
+  assert.deepEqual(get(now),base);
+  const input=now.fieldOptions[key==='em'?now.surveys.length+4:key];
+  assert(input);
+  const fit={...base,...input};
+  if(base.stockCheck?.kg){
+   assert(Math.abs(now.geometry(fit,now.alloy(fit)).bellMass-base.stockCheck.kg)<.05,key+' mass');
+  }
+  compareWave(key,base,fit);
+  console.log(key);
+ }
+ return;
+}
 if(which==='all'||which==='field'){
  for(const key of ['senso','ueno','kongou','nikko','shin','kawagoe','peace','hondoji','em']){
   const get=a=>key==='em'?field(a):a.fieldSetting(key);
