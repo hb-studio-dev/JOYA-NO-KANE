@@ -5267,14 +5267,14 @@ $('switchMode').textContent=labMode?'試奏画面に戻る':'詳しい検証画�
 const videoSources={
  0:{id:'3aMcrTGyrcQ',strike:7260,study:true},
  1:{id:'CYviPZKDQWQ',strike:3620,study:true},
- 2:{id:'TCyzfx7Jcso',strike:23,study:true},
+ 2:{url:'https://youtu.be/TCyzfx7Jcso?t=19',study:true},
  3:{id:'fxmvtMn72Qs',related:true},
- 4:{id:'9i2TBpWzlhk',strike:980},
- 5:{id:'UfSV2UD1-UQ',related:true},
- 8:{id:'Mderbdh7P8U',related:true},
+ 4:{url:'https://youtu.be/9i2TBpWzlhk?t=367'},
+ 5:{url:'https://youtu.be/UfSV2UD1-UQ?t=27',related:true},
  15:{id:'CyA0fBZ_OzM',strike:29,study:true}
 };
 function videoHref(video){
+ if(video.url)return video.url;
  const url='https://www.youtube.com/watch?v='+video.id;
  return video.strike==null?url:url+'&t='+Math.max(0,video.strike-1)+'s';
 }
