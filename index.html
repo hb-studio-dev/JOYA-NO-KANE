@@ -2766,7 +2766,10 @@ function calibration(p){
  // a bending-stiffness proxy, the bounded weights are empirical.
  const lip=lipHeight(p),cap=capThickness(p),gauge=thicknessAt(p,.5)*.001;
  const compliance=Math.max(0,(lip-cap)/(lip+cap))/(1+(cap/gauge)**3);
- const flex=compliance*limit(lip/gauge-1,0,1);
+ // Suppress sensitivity to small variations in the estimated cap
+ // compliance. Keep the same limiting response for a flexible cap.
+ const participation=x=>x*(1-rollOff(x,0,.25));
+ const flex=participation(compliance*limit(lip/gauge-1,0,1));
  const extension=limit(flex*lip/sideLength(p),0,.06);
  // A quadratic weight keeps small gauge variations near neutral.
  const taper=Math.min(.6,2*sq(Math.max(0,1-thicknessAt(p,.75)*.001/gauge)));
@@ -2803,6 +2806,15 @@ function receiverGain(fit,n,kR){
  let gain=fit.receiver[n]**rollOff(kR,PI/2,PI);
  if(n===2)gain*=1+.3*(fit.flex+fit.taper);
  if(n===4||n===5)gain*=(1-.45*fit.flex)*(1-fit.taper*below);
+ if(n>=5){
+   // Estimate the transition above acoustic coincidence from the
+   // circumferential phase velocity divided by the speed of sound.
+   // Bound the empirical pressure correction at four times amplitude.
+   const speed=kR/n;
+   const high=1-rollOff(speed,1,1.1);
+   const far=1-rollOff(speed,1.25,1.5);
+   gain*=Math.min(4,Math.max(1,fit.receiver[n]-1)**(.65*high) * 4**far);
+ }
  if(n===6)gain*=1+3*fit.flex+fit.taper;
  return gain;
 }
@@ -3052,6 +3064,26 @@ function describe(p){
      }
      if(trace){mode.trace=trace;mode.axis=axis;mode.field=field}
      list.push(mode);group.push(mode);
+   }
+
+   // Protect the fundamental from excessive contrast near a directional
+   // null or lobe. Use one factor for a complete polarisation pair.
+   if(lowest&&q.n===2&&group.length){
+     let direct=0,diffuse=0;
+     for(const m of group){
+       direct+=m.invMass*(sq(m.re)+sq(m.im));
+       diffuse+=m.invMass*(sq(m.dr+m.re)+sq(m.di+m.im));
+     }
+     if(direct>0&&diffuse>0){
+       const ratio=Math.sqrt(direct/diffuse);
+       const correction=limit(Math.sqrt(limit(ratio,.25,5)/ratio),.5,2);
+       if(correction!==1)for(const m of group){
+         const x=m.re*(correction-1),y=m.im*(correction-1);
+         m.re+=x;m.im+=y;m.dr-=x;m.di-=y;m.gx-=x;m.gy-=y;
+         m.transfer=Math.hypot(m.re,m.im);
+         m.scatter=Math.hypot(m.dr,m.di);m.scatterPhase=Math.atan2(m.di,m.dr);
+       }
+     }
    }
    if(lowest&&q.n===2&&!main&&group.length)main=group;
  }
