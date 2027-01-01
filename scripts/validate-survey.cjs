@@ -57,8 +57,14 @@ if(old){
 // A dense trapezoidal integral evaluates the same directional power
 // independently of the production Gauss-Legendre weights and blending.
 function power(q,skin,p,w,N){
+  // Exterior cylindrical wall loading applies to the shell only.
+  // Express the two smooth cutoffs independently from rollOff.
+  const smooth=x=>{const u=Math.min(1,Math.max(0,x));return u*u*(3-2*u)};
+  const bore=Math.max(.0001,.005*p.diameter-.001*p.wall);
+  const areaRatio=.02*(p.clearance??72)/bore;
+  const load=1+smooth(2-.01*p.diameter*w/(q.n*app.C0))*smooth(2-areaRatio);
   const rings=skin.map(({r,z,dr,dz,weight},i)=>({
-    r,z,dV:2*Math.PI*r*weight*(q.U[i]*dz-q.W[i]*dr)
+    r,z,dV:load*2*Math.PI*r*weight*(q.U[i]*dz-q.W[i]*dr)
   })).concat(q.edge);
   let sum=0;
   const k=w/app.C0;

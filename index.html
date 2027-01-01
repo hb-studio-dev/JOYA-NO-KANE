@@ -537,8 +537,8 @@ body.labMode #switchMode{color:var(--gold)}
  <p class="note" id="sectorReadout"></p>
  <details id="gaugeLab">
   <summary>実測した形・重さ・録音で検証</summary>
-  <p class="note">鐘口と肩の間で測った外径と片側の厚みを入力します。「条件をセット」で資料を選ぶと、その図から転記できます。空欄には現在の形状を使います。</p>
-  <div class="ab"><button id="gaugeFill">図または現在値を転記</button><button id="gaugeEmpty">消去</button></div>
+  <p class="note">鐘口と肩の間で測った外径と片側の厚みを入力します。「条件をセット」で資料を選ぶと、その図から転記できます。入力した外径と肉厚は固定します。重量があれば、空欄の肉厚と笠厚を推定します。</p>
+  <div class="ab"><button id="gaugeFill">図または現在値を転記</button><button id="gaugeNoWall">肉厚を空欄に</button><button id="gaugeEmpty">消去</button></div>
   <table class="cmp"><thead><tr><th>高さ</th><th>外径 mm</th><th>肉厚 mm</th></tr></thead><tbody id="gaugeRows"></tbody></table>
   <label>重量の記録（kg）<input id="gaugeKg" type="number" min=".01" max="500000" step="any" inputmode="decimal" placeholder="任意"></label>
   <label>照合用の単打録音（任意）<input type="file" accept="audio/*" id="gaugeFile"></label>
@@ -548,7 +548,7 @@ body.labMode #switchMode{color:var(--gold)}
  </details>
  <p class="note" id="suspensionInfo"></p><p class="note" id="lossInfo"></p>
  <p class="note">口を0%、肩を100%とした打撃前の断面です。棒の長さは半径方向の変位の比、左右は逆位相を表します。竜頭の振動を含めて計算した鐘身の各次数の最低振動の一方を、部分音間の連成を加える前の状態で表示します。放射効率は同じ面積・振動速度の平面波を基準にした音響パワーの比です。1を超える場合があります。</p>
- <a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/SURVEY.md" target="_blank" rel="noopener noreferrer">従来の実測図 ↗</a>　<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/CAST-VALIDATION.md" target="_blank" rel="noopener noreferrer">形状・重量・音の検証 ↗</a>　<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/SECTION-VALIDATION.md" target="_blank" rel="noopener noreferrer">断面と実録音の検証 ↗</a>　<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/CROWN.md" target="_blank" rel="noopener noreferrer">竜頭・笠の計算と録音比較 ↗</a>
+ <a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/RESONANCE-CHECK.md" target="_blank" rel="noopener noreferrer">低音と肉厚の検証 ↗</a>　<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/SURVEY.md" target="_blank" rel="noopener noreferrer">従来の実測図 ↗</a>　<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/CAST-VALIDATION.md" target="_blank" rel="noopener noreferrer">形状・重量・音の検証 ↗</a>　<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/SECTION-VALIDATION.md" target="_blank" rel="noopener noreferrer">断面と実録音の検証 ↗</a>　<a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/CROWN.md" target="_blank" rel="noopener noreferrer">竜頭・笠の計算と録音比較 ↗</a>
 </details>
 
 <details id="multiLab" class="lab">
@@ -1113,7 +1113,7 @@ function splitLaw(p,b){
 }
 
 
-const defaults={...shapeOf('classic',110),height:150,crownPct:14,loopPct:100*.125/.6,skirt:0,wall:92,bodyRatio:34.25,roofRatio:43,porosity:.25,grain:.45,sling:32,viscNS:0,azimuth:0,micHeight:1.57,castAngle:0,lipScale:110,returnPct:100,shoulder:0,belly:0,uneven:1,...recipe('bronze'),angle:32,mass:32,hardware:0,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[],wear:cleanWood(),rubble:[]};
+const defaults={...shapeOf('classic',110),height:150,crownPct:14,loopPct:100*.125/.6,skirt:0,wall:92,bodyRatio:34.25,roofRatio:43,porosity:.25,grain:.45,sling:32,viscNS:0,clearance:72,wellDepth:0,wellDiameter:0,azimuth:0,micHeight:1.57,castAngle:0,lipScale:110,returnPct:100,shoulder:0,belly:0,uneven:1,...recipe('bronze'),angle:32,mass:32,hardware:0,span:118,length:155,...woods.cypress,hit:25,distance:3,dents:[],wear:cleanWood(),rubble:[]};
 const toRad=d=>PI*d/180;
 function blendColor(stops){
  const chan=[0,0,0];let total=0;
@@ -1160,9 +1160,42 @@ function alloy(p){
 // Store residuals in log diameter and log gauge on the *physical* height
 // coordinate, measured upward from the mouth. They are dimensionless, stay
 // positive on edits and travel with the full snapshot into both workers.
+// Shape-preserving interpolation of the observed physical dimensions.
+// Keep the control values as relative factors for edits. Interpolating
+// those factors alone would reintroduce the generic sound bow between
+// stations and form a spurious thin patch just above the rim.
+function surveyFactor(p,t,k){
+ const fn=k?basicThickness:basicWidth;
+ const span=sideLength(p)/((1-crownPart(p))*.01*p.height);
+ const h=1-t*span;
+ const knots=[1-span],values=[fn(p,1)];
+ for(let j=0;j<stations.length;j++){
+   const v=(1-stations[j])/span;
+   if(v>=1-1e-8)continue;
+   knots.push(stations[j]);values.push(fn(p,v)*Math.exp(p.contour[j][k]));
+ }
+ knots.push(1);values.push(fn(p,0));
+ let j=0;
+ while(j+2<knots.length&&h>knots[j+1])j++;
+ const step=i=>knots[i+1]-knots[i];
+ const slope=i=>(values[i+1]-values[i])/step(i);
+ function tangent(i){
+   if(!i||i===knots.length-1)return 0;
+   const a=slope(i-1),b=slope(i);
+   if(a*b<=0)return 0;
+   const u=2*step(i)+step(i-1),v=2*step(i-1)+step(i);
+   return (u+v)/(u/a+v/b);
+ }
+ const d=step(j),u=limit((h-knots[j])/d,0,1);
+ const value=values[j]+(values[j+1]-values[j])*u*u*(3-2*u)
+    +d*u*(1-u)*((1-u)*tangent(j)-u*tangent(j+1));
+ return value/fn(p,t);
+}
+
 function sectionScale(p,t,k){
  const a=p.contour;
  if(!a||t<=0||t>=1)return 1;
+ if(p.surveyLine)return surveyFactor(p,t,k);
  const span=sideLength(p)/((1-crownPart(p))*.01*p.height);
  const h=1-t*span;
  let i=0;
@@ -1238,14 +1271,15 @@ Object.assign(defaults,estimates(defaults));
 // For the rigid swing and local vibration solve use the same two
 // solid hoops plus an elliptical seat, with the same scale as the drawing.
 function headStock(p,rho){
- const pivot=suspension(p),h=pivot/.60;
+ const pivot=suspension(p),h=pivot/.60*(p.hookRatio??1);
  const wire=Math.min(.10*h,.55*p.wall*.001);
  const radius=.295*h;
- const hoops=2*TAU*radius*PI*sq(wire)*rho;
+ const pipe=Math.max(0,sq(p.pipeOD||0)-sq(p.pipeID||0))*PI*.25*pivot/.60*rho;
+ const loops=2*TAU*radius*PI*sq(wire)*rho,hoops=loops+pipe;
  const base=PI*(.75*h)*(.28*h)*1.5*wire*rho;
- const a=pivot-.52*h,b=pivot-.75*wire;
- return {h,wire,arches:hoops,base,mass:hoops+base,first:hoops*a+base*b,
-   inertia:hoops*(sq(a)+sq(radius)+sq(.23*h))+base*(sq(b)+sq(.75*h)/4)};
+ const a=pivot-.52*h,b=pivot-.75*wire,c=pivot-.5*pivot/.60;
+ return {h,wire,arches:hoops,base,mass:hoops+base,first:loops*a+base*b+pipe*c,
+   inertia:pipe*(sq(c)+sq(pivot/.60)/12)+loops*(sq(a)+sq(radius)+sq(.23*h))+base*(sq(b)+sq(.75*h)/4)};
 }
 // Equivalent volume of raised bosses, bands and two strike seats.
 // Apply their inertia at the outside nodes. The thin ornament does
@@ -1289,7 +1323,7 @@ function geometry(p,m){
  M+=head.mass+reliefMass;Mz+=head.first;I+=head.inertia;
  const hit=hitPoint(p),arm=hook+H-hit.above;
  const hitRadius=localShell(p,H-hit.above).r;
- const sourceHeight=RIM_LEVEL+foot*.5;
+ const sourceHeight=rimHeight(p)+foot*.5;
  return {s,bellMass:M,shellMass,headMass:head.mass,reliefMass,zoneMass,I,arm,omega2:g*Mz/I,com:Mz/M,hitRadius,sourceHeight,sourceArm:hook+H-.5*foot};
 }
 // Reconstruct unmeasured parts of a casting before the vibration solve.
@@ -1313,6 +1347,11 @@ function surveyMedian(selector){
  return .5*(a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)]);
 }
 const stockRatio=stations.map((_,i)=>surveyMedian(s=>s.readings[i][1]/s.T));
+const plainRatio=stations.map((_,i)=>{
+ const ratios=surveys.map(s=>s.readings[i][1]/s.T).sort((a,b)=>a-b);
+ const j=Math.floor(ratios.length/4);
+ return .5*(ratios[j-1]+ratios[j]);
+});
 const upperRatio=Math.round(1000*stockRatio[6])*.1;
 function sparseSection(p){
  // Do not extrapolate thick sound bows to thin shells. T/D in the
@@ -1394,13 +1433,22 @@ function closeStock(p,kg,margin=1,measured=false){
    return {...p,stockCheck:stats};
  const error=kg-initial,sign=Math.sign(error);
  const maxRoof=limit(940*crownPart(p)*p.height/p.wall,10,125);
+ const locked=Array.isArray(measured)?measured:null;
  const shoulder=measured?0:.17;
  const top=p.roofRatio*limit((maxRoof-p.roofRatio)/p.roofRatio,0,.22);
  // Preserve t=0, t=1, and the measured 75% gauge. A measured
  // contour also has a bound on each additional station displacement.
  const basis=stations.map((h,j)=>{
    const t=1-h*(1-crownPart(p))*.01*p.height/sideLength(p);
-   if(t<=0||t>=1||h===.75)return 0;
+   if(t<=0||t>=1)return 0;
+   if(locked){
+     if(locked[j][1])return 0;
+     // Missing stations: uniform log gauge shift, fading to zero at
+     // the measured lip. Limit the plain wall to one lip thickness.
+     const max=sign>0?Math.max(0,Math.log(p.wall/thicknessAt(p,t))):Math.log(2);
+     return sign*Math.min(max,Math.log(2)*(1-rollOff(h,0,.20)));
+   }
+   if(h===.75)return 0;
    const rise=1-rollOff(h,.75,.96);
    const room=sign>0?Math.max(0,Math.log(p.wall/thicknessAt(p,t))):.65;
    return sign*Math.min(room,shoulder*rise);
@@ -1442,7 +1490,7 @@ function shapeFirst(p,upperWallMm,massKg,toleranceKg=0,listedKg=0){
  // strength to much larger castings. Use only unobserved dimensions.
  const local=rollOff(p.diameter,80,110);
  const a={...q};
- const exterior=coverage*(.30+.18*local);
+ const exterior=coverage*(.30+.27*local);
  // A straight lip of one full gauge puts the first observation inside
  // solid metal. Shorten it only if it was an unmeasured default.
  {
@@ -1452,14 +1500,24 @@ function shapeFirst(p,upperWallMm,massKg,toleranceKg=0,listedKg=0){
    a.middle=blend(q.middle,q.diameter*outsideRatio[4]);
    a.bodyRatio=blend(q.bodyRatio,100*stockRatio[6]);
  }
+ // A target ratio at a given elevation already accounts for the
+ // reduced waist and shoulder of a typical casting. Applying another
+ // shoulder multiplier biases the wall high. Weight only unobserved spans.
  const prior=stations.map((h,j)=>{
-   // Preserve known upper wall and taper the influence of that
-   // measurement with axial distance from the anchor.
+   // Shoulder reinforcement and ribs can contribute to the average
+   // over a survey line. Use the lower hinge as an estimate of the
+   // plain wall, retaining the full median within the sound bow.
+   const taper=local*(1-rollOff(h,.10,.35));
    const anchor=a.bodyRatio*.01/stockRatio[6];
-   const T=a.wall*stockRatio[j]*anchor**Math.exp(-sq((h-.75)/.34));
+   const T=a.wall*(stockRatio[j]+taper*(plainRatio[j]-stockRatio[j]))
+        *anchor**((1-local)*Math.exp(-sq((h-.75)/.34)));
    return [10*a.diameter*outsideRatio[j]-2*T,T];
  });
- a.contour=gaugeCurve(a,prior,coverage*(.36+.24*local),exterior);
+ // Do not let a rectangular lip erase the first survey station.
+ const H=10*(1-crownPart(a))*a.height;
+ const run=Math.max(20,100*.028*H/a.wall);
+ a.lipScale-=coverage*local*Math.max(0,a.lipScale-run);
+ a.contour=gaugeCurve(a,prior,coverage*(.36+.54*local),exterior);
  return a;
 }
 
@@ -1615,7 +1673,8 @@ function distributeStock(q,metal,ref,conflict){
     if((m-ref)*direction>0)hi=mid;else lo=mid;
  }
 }
-const RIM_LEVEL=.72, EAR_LEVEL=1.57, GAP=.035, MOTION_RATE=240;
+const rimHeight=p=>.01*(p.clearance??72);
+const EAR_LEVEL=1.57, GAP=.035, MOTION_RATE=240;
 function hitPoint(p){
  const H=p.height/100,d=p.wall/1000,foot=lipHeight(p);
  const above=H*p.hit/100;
@@ -2126,8 +2185,20 @@ function solveShape(p,m,refine=1){
 const AIR=1.2,C0=343;
 function airColumn(p,N=32){
  const H=p.height*.01,cap=crownPart(p)*H,h=p.wall*.001;
- const dome=vault(p),roof=capThickness(p),dz=(H-roof)/N;
+ // Between the open rim and a rigid floor the air turns sideways.
+ // Resolve the vertical approach to the annular opening. The spherical
+ // segment underneath has the same volume as a short column extension.
+ const dome=vault(p),roof=capThickness(p);
+ const mouth=Math.max(0,.005*p.diameter-h);
+ const gap=Math.max(.001,rimHeight(p)),a=Math.min(.005*(p.wellDiameter||0),mouth);
+ const depth=Math.min(.01*(p.wellDepth||0),a);
+ const well=PI*depth*(3*a*a+depth*depth)/6;
+ const area=PI*mouth*mouth;
+ const immersion=mouth?rollOff(gap/mouth,.55,1.35):0;
+ const extension=immersion*(gap+well/Math.max(1e-10,area));
+ const dz=(H-roof+extension)/N;
  const radius=z=>{
+   if(z>=H)return mouth;
    if(z<cap)return dome.radius((cap-z)/(cap-roof));
    const {r,h}=shellAt(p,z);
    if(h>=r)return 0;
@@ -2152,7 +2223,12 @@ function airColumn(p,N=32){
    A[i*N+i]+=S/(L*volume[i]);
    ports.push({i,r,S,L,wall});
  }
- vent(N-1,radius(H),dz/2,false);
+ // Add the inertance of radial flow in the slit, referred to mouth
+ // area. For a large clearance the usual unflanged end correction
+ // remains. Keep the physical volume of the bell separate for display.
+ const outlet=mouth?immersion*sq(mouth)*Math.log1p(h/mouth)/(2*gap):0;
+ vent(N-1,radius(H),dz/2+outlet,false);
+ if(p.pipeID>0)vent(0,Math.min(R[0],p.pipeID/2),dz/2+roof+suspension(p)/.60,false);
  for(const d of p.dents){
    if(!d.crack)continue;
    const {h}=shellAt(p,d.z);
@@ -2179,7 +2255,12 @@ function airColumn(p,N=32){
    for(let j=0;j<N;j++)if(R[j])loss+=sq(col[j])*Math.sqrt(2*1.5e-5*w)*1.47/R[j];
    modes.push({freq,w,pressure,alpha:loss*.5,P});
  }
- return {litres,modes,roof,dz,opening:radius(H),vents:ports.filter(a=>a.wall).length};
+ if(extension){
+   litres=0;
+   const dzBody=(H-roof)/N;
+   for(let i=0;i<N;i++)litres+=1000*PI*sq(radius(roof+(i+.5)*dzBody))*dzBody;
+ }
+ return {litres,well:1000*well,extension,modes,roof,dz,opening:radius(H),vents:ports.filter(a=>a.wall).length};
 }
 // Surface integral of inner normal displacement against each air mode.
 // The azimuthal integral cancels non-axisymmetric waves in an ideal shell.
@@ -2464,6 +2545,16 @@ function radiation(q,skin,freq,p,b){
    flux[skin.length+i]=dV;v2area+=dV*vz;
  }
  const mouth=mouthSource(q,skin,k,p);
+ // The low-ka exterior potential of a cylindrical harmonic falls
+ // as r^-n. A free-space sheet alone radiates on both sides, giving
+ // half the exterior pressure. Include the wall reaction below cutoff.
+ // As the annular exit area approaches the bore area, the floor
+ // acts as an extension of the wall. Fade back to the open sheet
+ // for a freely vented rim. This is an approximation, not a BEM.
+ const ratio=q.n?k*p.diameter*.005/q.n:Infinity;
+ const port=2*rimHeight(p)/Math.max(.0001,.005*p.diameter-.001*p.wall);
+ const reaction=1+rollOff(ratio,.5,1)*rollOff(port,1,2);
+ for(let j=0;j<skin.length;j++)flux[j]*=reaction;
  skin=skin.concat(q.edge);
  // This angular integral sets radiation loss and cannot depend on the ear.
  const span=k*p.height*.01;
@@ -2472,7 +2563,7 @@ function radiation(q,skin,freq,p,b){
  for(let m=0;m<=1;m++){
    const part=m?1-mix:mix;if(!part)continue;
    const rule=angleRules[zone+m];
-   const offset=k*(p.height*.01+RIM_LEVEL-b.sourceHeight);
+   const offset=k*(p.height*.01+rimHeight(p)-b.sourceHeight);
    for(const {mu,sine,weight} of rule){
      const kr=k*sine;
      let x=0,y=0;
@@ -2505,7 +2596,7 @@ function radiation(q,skin,freq,p,b){
  // Factor that path out. Retain relative path length, orientation and
  // complex phase of the vibrating rings, including axial sign changes.
  function field(D,ear){
-   const H=p.height*.01+RIM_LEVEL-ear;
+   const H=p.height*.01+rimHeight(p)-ear;
    const ref=Math.hypot(D,b.sourceHeight-ear);
    const near=rollOff(k*Math.max(p.diameter,p.upper,p.middle)/200,8,14);
    let re=0,im=0;
@@ -2606,6 +2697,15 @@ function calibration(p){
  const side=100*sideLength(p);
  const t=1-Math.min(.5,Math.sqrt(R*h)/side);
  const flare=1-rollOff(Math.abs(R-widthAt(p,t)*.5)/h,0,.045)*(1-rollOff(x,.06,.085));
+ // Profile corrections for the first two branches were fitted with
+ // thin upper walls. A thick waist and next-to-rim gauges approaching
+ // the lip remove that extrapolation. Use the sampled physical section.
+ const body=thicknessAt(p,.5)/p.wall;
+ const thick=(1-rollOff(body,.42,.60))*
+    (1-rollOff(x,.065,.085))*rollOff(lipHeight(p)/(.001*p.wall),.40,.80);
+ // One common log offset: median residual for orders 4-6, nine
+ // reference profiles. Taper at the limits of the known gauge range.
+ const highBias=.034464*rollOff(body,.35,.5)*rollOff(x,.105,.12);
  const scale=coefficients.map(([a,b],order)=>{
    const shift=a+b*u;
    const aspect=lipHeight(p)/(.001*p.wall);
@@ -2613,7 +2713,8 @@ function calibration(p){
    // The old fit assumes a full-depth foot, a poor extrapolation
    // when the axial height is only a fraction of the radial gauge.
    const support=order<4?1:1-Math.max(0,1-aspect)**4;
-   return Math.exp(coverage*shift*(shift>0?flare:support));
+   return Math.exp(coverage*(shift*(shift>0?flare:support)*(order===2?1-.5*thick:order===3?1-thick:1)
+      +(order>=4?highBias*support*(1-thick):0)));
  });
  return {scale,receiver};
 }
@@ -2731,7 +2832,7 @@ function describe(p){
  const requested=p.height/100-hit.above;
  const {z,spot,samples,fraction,rimHit,radius,footprint:patch}=contactPatch(p,requested,wood.radius,b);
  b.arm+=z-requested;b.hitRadius=spot.r;b.rimHit=rimHit;b.area=fraction;b.patchRadius=radius;b.footprint=patch;
- const key=JSON.stringify([p.upper,p.middle,p.diameter,p.height,p.crownPct,p.skirt,p.shoulder,p.wall,p.bodyRatio,p.lipScale,p.roofRatio,p.belly,p.returnPct,p.loopPct,p.contour,m.E,m.rho,m.nu,p.dents]);
+ const key=JSON.stringify([p.upper,p.middle,p.diameter,p.height,p.crownPct,p.skirt,p.shoulder,p.wall,p.bodyRatio,p.lipScale,p.roofRatio,p.belly,p.returnPct,p.loopPct,p.hookRatio,p.pipeOD,p.pipeID,p.contour,p.surveyLine,m.E,m.rho,m.nu,p.dents]);
  if(!shapes.has(key)){
    if(shapes.size>=3)shapes.delete(shapes.keys().next().value);
    const refinement=p.wall<.07*p.height?2:1;
@@ -2745,7 +2846,7 @@ function describe(p){
  }
  const {skin,modes,rows}=shapes.get(key);
  const air=airColumn(p);
- b.air={litres:air.litres,opening:air.opening,vents:air.vents,freqs:air.modes.map(a=>a.freq)};
+ b.air={litres:air.litres,well:air.well,extension:air.extension,opening:air.opening,vents:air.vents,freqs:air.modes.map(a=>a.freq)};
 
  b.thick=spot.h;b.z=z;b.depth=spot.depth;b.groove=spot.groove;
  const list=[];
@@ -2989,7 +3090,7 @@ function debris(p,b,c){
    const mass=wood?(broken?c.lost:b.wood.zone*.24)*p.mass/(p.span*.01):rho*PI*sq(L/2)*h;
    const start=wood?c.woodStart:c.crackStart;
    const growth=wood?c.woodAdded:c.added;
-   const height=RIM_LEVEL+p.height/100-b.z;
+   const height=rimHeight(p)+p.height/100-b.z;
    const loss=wood?.026+b.wood.damage*.14:b.m.loss+.002;
    const e={wood,broken,L,h,mass,wave,rho,loss,height,start:start??0,release:c.seconds,
      energy:work,rise:Math.max(2/SR,Math.min(L,growth)/(wave*(wood?.22:.38))),hits:[]};
@@ -2999,7 +3100,7 @@ function debris(p,b,c){
  if(c.snap){
    const w=timberOf({...p,wear:c.woodNext});
    events.push({shaft:true,wood:true,broken:true,start:c.snap.t,release:c.snap.t,
-     height:RIM_LEVEL+p.height*p.hit/10000,L:w.span/2,h:2*w.radius,mass:w.mass/2,
+     height:rimHeight(p)+p.height*p.hit/10000,L:w.span/2,h:2*w.radius,mass:w.mass/2,
      rho:p.woodDensity,wave:w.wave,loss:.026+w.damage*.14,
      energy:c.snap.cost+.24*(c.snap.energy-c.snap.cost),rise:2*w.radius/(.22*w.wave),hits:[]});
  }
@@ -3029,7 +3130,7 @@ function scatter(p,b,c,events){
    if(!e.broken)continue;
    if(e.shaft){
      const L=wood.span,h=2*wood.radius,r=Math.min(h*.5,L*.235);
-     const offset=RIM_LEVEL+p.height*p.hit/10000;
+     const offset=rimHeight(p)+p.height*p.hit/10000;
      const remaining=Math.max(0,c.snap.energy-c.snap.cost);
      // Equal and opposite velocities preserve centre-of-mass momentum.
      const v=Math.sqrt(2*remaining*.24/wood.mass);
@@ -3688,6 +3789,7 @@ function gaugedProfile(p,rows){
  a.lipScale=Math.min(a.lipScale,.6*first*H*1e5/p.wall);
  if(a.lipScale<20)throw Error('最下段が縁の内部です。縁の高さか測点を確認してください。');
  const old=p.contour||stations.map(()=>[0,0]);
+ a.surveyLine=true;
  a.contour=rows.map(([D,T],i)=>{
    const t=(1-stations[i])*H/sideLength(a);
    if(!D&&!T)return old[i].slice();
@@ -3695,10 +3797,10 @@ function gaugedProfile(p,rows){
    const f=1-rollOff(stations[i]-lipHeight(a)/H,0,.015);
    if(f<.2)throw Error('この測点では縁の高さを先に見直してください。');
    const w=basicWidth(a,t)*10,b=basicThickness(a,t);
-   const d=D||w*Math.exp(old[i][0]*f),u=T||b*Math.exp(old[i][1]*f);
+   const d=D||w*Math.exp(old[i][0]),u=T||b*Math.exp(old[i][1]);
    if(d<=2*u||d<.5*w||d>1.6*w||u<.10*b||u>4*b)
      throw Error('高さ '+Math.round(stations[i]*100)+'% の単位・寸法と基本形状を確認してください。');
-   return [Math.log(d/w)/f,Math.log(u/b)/f];
+   return [Math.log(d/w),Math.log(u/b)];
  });
  for(let j=0;j<=128;j++){
    const t=j/128;
@@ -3711,7 +3813,10 @@ function observedCast({p,rows,kg,peaks}){
    throw Error('先に損傷をリセットしてください。');
  const shape=gaugedProfile(p,rows);
  // No physical changes to any measured station when closing the mass.
- const q=closeStock(shape,kg,1,rows.some(r=>r.some(Boolean)));
+ // A row with only an OD leaves its wall gauge free. A blank table
+ // on an ordinary preset retains its original upper anchor.
+ const free=rows.some(r=>r.some(Boolean))||p.sparseExterior;
+ const q=closeStock(shape,kg,1,free?rows:false);
  const physical=inspect(q),bands=pathBands(physical);
  if(physical.changed||!bands.every(m=>m.f>0))throw Error('試奏できる打撃条件でお試しください。');
  const result={shapeMass:basics(shape).bellMass,kg:physical.before.bellMass,
@@ -4250,7 +4355,7 @@ function drawBell(p){
  const rib=(t,w)=>band(sy(t),w,radius(t)+1.2,t*11-5);
  const hit=hitPoint(p),ty=bottom-hit.above*100*scale,L=p.length*scale;
  const w=timberOf(p),W=w.span*100*scale,rh=w.radius*100*scale;
- const arrival=-Math.asin(GAP*100/p.length),ground=bottom+RIM_LEVEL*100*scale;
+ const arrival=-Math.asin(GAP*100/p.length),ground=bottom+rimHeight(p)*100*scale;
  diagram={y:ty,L,W,rh,cx,R,H,top,bottom,pivot,sy,radius,crown,px,p:{...p},ty,angle:toRad(p.angle),scale,F,ground,arrival};
  diagram.x=strikerFace(diagram,0,ty);
  const tint=blendColor([['#f8c085',1400-p.woodDensity],['#773e20',p.woodDensity]]);
@@ -4279,12 +4384,15 @@ function drawBell(p){
  <pattern id="waveband" width="19" height="15" patternUnits="userSpaceOnUse"><g fill="none" stroke="${light}" stroke-width=".95">${cycle(3,i=>`<path d="M${i*2} 15a${9.5-2*i} ${9.5-2*i} 0 0 1 ${19-4*i} 0"/>`)}</g></pattern>
  </defs>
  ${floorArt(diagram)}
+ ${p.wellDepth&&p.wellDiameter?`<ellipse cx="${cx}" cy="${ground}" rx="${Math.min(R-p.wall*px,p.wellDiameter*scale/2)>0?Math.min(R-p.wall*px,p.wellDiameter*scale/2):0}" ry="${Math.min(14,p.wellDepth*.38)}" fill="#040d12" stroke="#58717c" stroke-width="2"/>`:''}
  <path id="earLine" stroke="#ffdda0" stroke-width="1.6" stroke-dasharray="6 5" fill="none" opacity=".85"/>
  <g id="listener">${listenerArt(p.distance)}</g>
  <g transform="translate(${cx} 0)">
  <path d="M-4 -600V${top-33*F}q4 12 8 0v-500" fill="none" stroke="#080f11" stroke-width="9"/>
  <path d="M-5 -600V${top-33*F}" stroke="${mid}" stroke-width="2"/>
- <g id="sway"><g id="coat"><g id="casting"><g transform="translate(0 ${top}) scale(${F})">
+ <g id="sway"><g id="coat"><g id="casting">
+ ${p.pipeOD?`<g transform="translate(${-.5*p.pipeOD*100*scale} ${top-55*F})"><rect width="${p.pipeOD*100*scale}" height="${55*F}" rx="3" fill="url(#edge)"/><ellipse cx="${p.pipeOD*50*scale}" rx="${p.pipeID*50*scale}" ry="3" fill="#081319"/></g>`:''}
+ <g transform="translate(0 ${top}) scale(${F*(p.hookRatio??1)})">
  ${[-1,1].map(k=>`<g transform="scale(${k},1)">
  <path id="loop${k}" d="M2-10C33-4 44-46 13-48C-5-50-15-22 6-23Q14-24 16-30M16-8Q30-19 43-12L50-3H5Z" fill="none" stroke="#081011" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>
  <use href="#loop${k}" stroke-width="11" style="stroke:url(#edge)"/>
@@ -4497,7 +4605,8 @@ const ranges={
    ['porosity','鋳造時の空隙率',0,12,.05,'%'],['grain','結晶粒の代表径',.05,4,.05,'mm'],['sling','吊り金具の等価径',1,160,1,'mm']],
  logParams:[['hit','打つ高さ（下端から）',1,85,.01,'%'],['angle','振り上げ角度',0,90,1,'°'],['mass','撞木の重さ（木部）',.1,500,.1,'kg'],['hardware','金具の重さ',0,100,.1,'kg'],['span','撞木の長さ',30,500,1,'cm'],['length','吊り紐の長さ',10,500,1,'m']],
  woodParams:[['woodDensity','木の密度',80,1400,1,'kg/m³'],['woodE','繊維方向のヤング率',.1,40,.1,'GPa'],['hard','圧縮強さ',1,180,1,'MPa'],['cleave','繊維に直交する引張強さ',.1,20,.1,'MPa'],['woodBend','曲げ強さ',.5,220,.5,'MPa']],
- listenerParams:[['azimuth','聴く方角（打点から）',0,180,1,'°'],['distance','聴く距離',.5,100,.5,'m'],['micHeight','受音点の高さ',.05,3,.01,'m']]
+ listenerParams:[['azimuth','聴く方角（打点から）',0,180,1,'°'],['distance','聴く距離',.5,100,.5,'m'],['micHeight','受音点の高さ',.05,3,.01,'m'],
+   ['clearance','鐘口と床の隙間',5,300,1,'cm'],['wellDiameter','床のくぼみの直径',0,350,1,'cm'],['wellDepth','くぼみの深さ',0,175,1,'cm']]
 };
 
 const fields=Object.values(ranges).flat(),ids=elements.map(e=>e[0]);
@@ -4539,7 +4648,7 @@ function editMixture(p,key,value){
    lossPPM:limit(p.lossPPM*b.loss/a.loss,10,5000),dents:[],rubble:[]};
 }
 function withValue(p,key,value){
- if(key==='form')return {...p,contour:null,...shapeOf(value,p.diameter),crownPct:defaults.crownPct,returnPct:defaults.returnPct,skirt:0,dents:[],rubble:[]};
+ if(key==='form')return {...p,contour:null,surveyLine:false,hookRatio:1,pipeOD:0,pipeID:0,...shapeOf(value,p.diameter),crownPct:defaults.crownPct,returnPct:defaults.returnPct,skirt:0,dents:[],rubble:[]};
  if(key==='metal')return estimates({...p,...recipe(value),dents:[],rubble:[]});
  if(key==='wood')return {...p,...woods[value],wear:cleanWood()};
  if(ids.includes(key))return editMixture(p,key,value);
@@ -4747,6 +4856,8 @@ function independentBells(){
    return [label,D,H,.23*H,T,stock,kg];
  }
  return {
+   shinShape:spec('真如堂（寸法のみ）',171,285,'edo',0),
+   shin:spec('真如堂（約3.1 t）',171,285,'edo',3100),
    kawagoeShape:spec('川越・時の鐘（寸法のみ）',76,182,'modern',0),
    kawagoe:spec('川越・時の鐘（750 kg）',76,182,'modern',750),
    peace:spec('平和の鐘（広島）',100,170,'modern',1200),
@@ -4793,7 +4904,7 @@ const validationSections=[
  ["称名寺",644,55,89.6,19.6,6.2,[[561.6,37.6],[579.8,32.1],[602.0,30.5],[607.9,22.5],[597.6,21.8],[579.0,17.2],[555.6,13.5],[516.8,13.5],[467.0,12.1]]],
  ["金剛三昧院",527,58,71.8,19.1,6.0,[[429.6,42.8],[449.1,34.8],[475.7,30.6],[491.4,17.9],[493.8,13.7],[476.8,12.6],[456.3,12.7],[429.7,11.1],[397.1,10.3]]],
  ["弘法寺",486,49,65.7,13.0,4.0,[[414.0,32.7],[432.9,24.4],[458.0,17.7],[468.2,8.4],[459.1,6.1],[436.6,6.8],[416.3,7.4],[392.8,7.2],[366.2,6.8]]],
- ['聖徳大王神鐘',2227,203,261,83.6,31.5,museumReadings()]
+ ['聖徳大王神鐘',2227,203,261,85.6,31.5,museumReadings()]
 ].map(([name,D,T,H,h,cap,readings])=>({name,D,T,H,h,cap,readings}));
 // Additional comparisons, excluded from the inference tables. Fukuroi
 // Fig. 25-2 and Table 1. The last bell's date follows the plate.
@@ -4803,7 +4914,15 @@ const castSections=[
  ["願泉寺",694,75.8,88.8,23.3,7.27,[[561.0,64.1],[600.7,48.2],[642.0,26.8],[662.5,16.5],[659.4,17.3],[634.1,16.6],[599.2,14.7],[553.4,12.8],[503.2,14.3]]],
  ["千光寺（1225年）",621,60.6,83.0,21.2,6.1,[[531.5,37.8],[553.7,31.6],[579.8,26.2],[589.2,19.8],[579.8,20.6],[555.1,19.8],[526.4,19.8],[488.4,20.9],[444.8,19.8]]]
 ].map(([name,D,T,H,h,cap,readings])=>({name,D,T,H,h,cap,readings}));
-const allCases=validationSections.concat(castSections);
+// Separate from the eight drawings behind stockRatio. Fukuroi, Fig. 25.
+// The (1223) caption differs from Table 1. See RESONANCE-CHECK.md.
+const checkSections=[
+ ["泉福寺",462,45,59.5,12.7,4.5,[[393.8,28.8],[408.0,21.7],[421.1,21.2],[429.2,11.6],[426.2,10.1],[401.9,12.9],[382.7,14.1],[354.5,12.6],[320.1,14.6]]],
+ ["長宝寺",624,60.6,88.5,20.6,6.97,[[518.3,49.9],[538.8,38.9],[562.3,33.0],[576.3,15.8],[571.1,14.7],[543.2,15.0],[515.4,16.9],[475.7,18.4],[430.2,17.6]]],
+ ["健福寺",473,42,68.0,22.7,3.1,[[401.9,30.0],[409.3,27.4],[416.8,26.3],[423.1,17.8],[418.6,12.8],[394.5,14.3],[380.5,13.9],[361.8,11.0],[326.4,11.3]]],
+ ["屋島寺",649,65,82.2,20.3,6.6,[[541.7,42.0],[563.8,32.9],[582.3,24.6],[595.6,19.6],[596.7,17.8],[570.9,16.8],[538.2,14.8],[497.2,14.3],[452.6,13.8]]]
+].map(([name,D,T,H,h,cap,readings])=>({name,D,T,H,h,cap,readings}));
+const allCases=validationSections.concat(castSections,checkSections);
 function validationParams(i,fit){
  const j=i+surveys.length;
  return fit?fromDrawing(j):estimateSection(drawingInputs(j),null,0);
@@ -4821,6 +4940,7 @@ function fromDrawing(i){
  // Stop the coarse solver extending the cylindrical lip above the
  // first gauge. Leave part of the drawing residual for line uncertainty.
  q.lipScale=Math.min(q.lipScale,Math.max(20,.032*(1-crownPart(q))*q.height*1000/q.wall));
+ q.surveyLine=true;
  q.contour=gaugeCurve(q,surveyAt(i).readings,.84,.84);
  return q;
 }
@@ -4829,7 +4949,8 @@ function drawingInputs(i){
  const extra=allCases[i-surveys.length];
  if(extra){
    const p=dimensions(.1*D,extra.H,extra.h,T,'lowTin',0,extra.cap);
-   if(extra===validationSections.at(-1))return estimates({...p,loopPct:7380/292.5,cu:859,sn:141,zn:0});
+   if(extra===validationSections.at(-1))return estimates({...p,clearance:50,wellDiameter:182.1,wellDepth:32,
+     hookRatio:523/738,pipeOD:.230,pipeID:.148,loopPct:7380/292.5,cu:859,sn:141,zn:0});
    return p;
  }
  const [H,h,cap]=drawingSizes[i];
@@ -4982,11 +5103,11 @@ function caseHint(){
  if(key.startsWith('prior-')||Number(key)>=surveys.length){
    const i=key.startsWith('prior-')?Number(key.slice(6)):Number(key)-surveys.length;
    $('sectionHint').textContent=(key.startsWith('prior-')?'9点の断面を伏せ、基本寸法だけで推定します。':'9点を入力した復元です。推定と切り替えて比較できます。')+
-    (i===validationSections.length-1?'韓国の鐘です。音管など和鐘と異なる構造は近似し、初期推定には重量18.9 tを使いません。':'袋井市報告書の図25-2から読み取った概算です。');
+    (i===validationSections.length-1?'床との隙間50 cm、くぼみの深さ32 cm、音筒と吊り部を含む近似です。18.9 tは重量照合時に使用します。':'袋井市報告書の図25から読み取った概算です。');
    return;
  }
  $('sectionHint').textContent=fieldInputs[key]?
-   ({kawagoeShape:'口径76 cm、総高182 cmから推定。重量を指定した条件と切り替えて試奏できます。',kawagoe:'明治期の時鐘。口径76 cm、総高182 cm、参考重量750 kg。材質・撞き方・録音位置は推定です。',peace:'屋外の鐘の口径・総高・重量から推定。2006年と2014年の2録音で照合。',hondoji:'文化財の総高と口径を使用。市の録音と同じ個体かは未確認です。',senso:'2014年の収録と比較。',ueno:'録音と調査対象の同一性は未確認です。',kongou:'博物館にある先代の鐘の600 kgから口厚を推定。録音された個体は未確認です。',nikko:'収録寺院は不明で、輪王寺の寸法を仮定しました。'})[key]+'素材と撞木は推定です。':
+   ({shinShape:'真如堂の直径171 cm、総高285 cmから推定。約3.1 tの条件と比較できます。',shin:'真如堂の寸法と公表重量から、未知の縁厚を推定。打点と総高の内訳も仮定です。',kawagoeShape:'口径76 cm、総高182 cmから推定。重量を指定した条件と切り替えて試奏できます。',kawagoe:'明治期の時鐘。口径76 cm、総高182 cm、参考重量750 kg。材質・撞き方・録音位置は推定です。',peace:'屋外の鐘の口径・総高・重量から推定。2006年と2014年の2録音で照合。',hondoji:'文化財の総高と口径を使用。市の録音と同じ個体かは未確認です。',senso:'2014年の収録と比較。',ueno:'録音と調査対象の同一性は未確認です。',kongou:'博物館にある先代の鐘の600 kgから口厚を推定。録音された個体は未確認です。',nikko:'収録寺院は不明で、輪王寺の寸法を仮定しました。'})[key]+'素材と撞木は推定です。':
    '実測図の内径・肉厚を9か所で読み、編集できる断面に近似します。材質や撞木は仮定です。';
 }
 sectionPicker.onchange=caseHint;
@@ -5017,6 +5138,11 @@ function emptyGauge(){
 }
 gauges.oninput=invalidateGauge;
 $('gaugeEmpty').onclick=emptyGauge;
+$('gaugeNoWall').onclick=()=>{
+ invalidateGauge();
+ for(const [,wall] of gaugeBoxes)wall.value='';
+ $('gaugeResult').textContent='外径を残しました。重量を指定すると肉厚を推定します。';
+};
 $('gaugeFill').onclick=()=>{
  invalidateGauge();
  const key=studyCase;
@@ -5106,6 +5232,7 @@ function displaySection(p,b){
  const patch=b?.footprint;
  const g=p.stockCheck;
  $('sectorReadout').textContent='打点の高さでの周方向の肉厚 '+(thick*Math.min(...ring)).toFixed(1)+'〜'+(thick*Math.max(...ring)).toFixed(1)+' mm。'+
+   (b?.air?.freqs?.length>=2?'空洞の共鳴 '+b.air.freqs.slice(0,2).map(f=>f.toFixed(1)).join(' / ')+' Hz。':'')+
    (patch?'推定接触面は縦 '+(2000*patch.rz).toFixed(1)+' × 横 '+(2000*patch.rt).toFixed(1)+' mm。':'')+
    (g?.kg&&b&&Math.abs(b.bellMass-g.final)<.01?'記載重量との差 '+(100*(g.final/g.kg-1)).toFixed(1)+'%。':'');
  const label=studyCase?templePicker.options[0].textContent:temples[templeIndex]?.name||'手動設定';

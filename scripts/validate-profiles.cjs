@@ -46,7 +46,7 @@ assert.equal(next.extra.length,5);
 assert.deepEqual(next.match([{freq:100},{freq:200},{freq:300}],[{freq:101},{freq:299}]),[[100,101],[200,null],[300,299]]);
 // Reserve the original 8 in both engines. Old code has no separate case
 // reader, so append only AFTER construction of its fixed geometry priors.
-for(const r of next.extra){
+if(!prev.extra)for(const r of next.extra){
  prev.surveys.push(r);
  prev.drawingSizes.push([r.H,r.h,r.cap]);
 }

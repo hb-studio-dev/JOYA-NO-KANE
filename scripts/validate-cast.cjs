@@ -50,13 +50,13 @@ assert.equal(next.cast.length,3);
 assert.equal(prev.extra.length,5);
 // Extend only the old, evaluation-only drawing selector, never the set
 // used by surveyMedian. Old last-item special case is Korean so keep it last.
-prev.extra.splice(4,0,...next.cast);
+if(!prev.cast)prev.extra.splice(4,0,...next.cast);
 const spec=next.fieldInputs.kawagoe;
 prev.fieldInputs.kawagoe=spec;
 for(const [stage,a] of [['before',prev],['after',next]]){
  const tests=[];
  for(const [j,r] of next.cast.entries()){
-   const i=j+(a===prev?4:5);
+   const i=j+(a===prev&&!prev.cast?4:5);
    const basic=a.validationParams(i,false);
    const fit=a.validationParams(i,true);
    const row=[...score(a,basic,r),...score(a,fit,r)];
@@ -109,7 +109,7 @@ render(next,next.observed({...args,kg:0}).forward,'after','gaugedOnly');
 // Change only the nine corrections in the previous acoustic solver,
 // keeping its cap, lip, material, microphone and impact unchanged.
 // The Korean drawing was moved to the end of the old test selector.
-const last=prev.extra.length-1;
+const last=prev.cast?4:prev.extra.length-1;
 const fitted=prev.validationParams(last,true);
 for(const [key,od,wall] of [['coarse',0,0],['outer',1,0],['wall',0,1],['both',1,1]]){
  const contour=fitted.contour.map(([d,t])=>[od*d,wall*t]);
