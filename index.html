@@ -5556,6 +5556,12 @@ sourceLink.onclick=handOffAudio;
 refreshReference();
 
 
+// Preserve the original indices shared by the solver, measurement tables and media.
+const presetIds=temples.map((_,i)=>i).filter(i=>originals[i] || videoSources[i]);
+function presetOption(i){
+ const r=temples[i];
+ return new Option(r.name+'（'+r.city+'）',String(i));
+}
 const templePicker=$('templeSelect');
 let studyCase='';
 const sectionPicker=$('sectionCase');
@@ -5754,11 +5760,11 @@ $('sectionLab').ontoggle=refreshSection;
 for(const [start,end,label] of [[0,3,'三大梵鐘'],[3,temples.length,'各地の梵鐘']]){
  const group=document.createElement('optgroup');
  group.label=label;
- for(let i=start;i<end;i++){
-   const r=temples[i];
-   group.append(new Option(r.name+'（'+r.city+'）',String(i)));
+ for(const i of presetIds){
+   if(i<start||i>=end)continue;
+   group.append(presetOption(i));
  }
- templePicker.append(group);
+ if(group.childElementCount)templePicker.append(group);
 }
 // A path in physical input space. Never mix two renderings. Interpolate
 // the two measured heights as lengths and the thickness at the upper
@@ -5813,8 +5819,8 @@ function resetPath(){
  cancelScan();activePosition=null;
  const next=targetPicker.value;
  targetPicker.replaceChildren();
- for(const [i,r] of temples.entries())if(i!==templeIndex)targetPicker.append(new Option(r.name+'（'+r.city+'）',String(i)));
- targetPicker.value=next&&temples[Number(next)]&&Number(next)!==templeIndex?next:String(templeIndex===0?1:0);
+ for(const i of presetIds)if(i!==templeIndex)targetPicker.append(presetOption(i));
+ if(next&&presetIds.includes(Number(next))&&Number(next)!==templeIndex)targetPicker.value=next;
  position.value='0';showPathLabels();
  $('chionMass').hidden=templeIndex!==0;
  const ref=recordMass[templeIndex];
@@ -8013,9 +8019,9 @@ if(location.protocol==='file:')$('offline').parentElement.hidden=true;
 fillControls();landscape();
 const opening=new URLSearchParams(location.search);
 const requested=opening.get('temple');
-const preset=temples.findIndex((r,i)=>r.name===requested||({0:'chion',12:'zojoji',13:'eikan',14:'hawaii'})[i]===requested);
+const preset=presetIds.find(i=>temples[i].name===requested||({0:'chion',12:'zojoji',13:'eikan',14:'hawaii'})[i]===requested);
 const trialKey=opening.get('field')==='em'?String(surveys.length+4):opening.get('field');
-if(preset>=0){
+if(preset!==undefined){
  templePicker.value=String(preset);
  chooseTemple();
 }else if(labMode&&Object.hasOwn(fieldOptions,trialKey)){
