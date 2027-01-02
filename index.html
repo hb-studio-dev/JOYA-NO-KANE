@@ -3119,7 +3119,14 @@ function describe(p){
      shapes.set(key,solveShape(p,m,refinement+1));
    }
  }
- const {skin,modes,rows}=shapes.get(key);
+ const shape=shapes.get(key),{skin,modes,rows}=shape;
+ // Radiation depends on shell geometry, mode and exact frequency, plus
+ // the source and receiver positions. Reuse only identical integrals.
+ // Keep a single field per shell, even during long slider gestures.
+ const fieldKey=JSON.stringify([b.sourceHeight,rimHeight(p),p.distance,p.micHeight,p.courtWidth,p.azimuth,p.legacyField]);
+ const previous=shape.fieldKey===fieldKey?shape.field:null;
+ const radiationField=new Map();
+ shape.fieldKey=fieldKey;shape.field=radiationField;
  const air=airColumn(p);
  b.air={litres:air.litres,well:air.well,extension:air.extension,opening:air.opening,vents:air.vents,freqs:air.modes.map(a=>a.freq)};
 
@@ -3171,7 +3178,10 @@ function describe(p){
      if(freq>=SR*.43||freq<.1||weight<=1e-12)continue;
      const taper=confidence*rollOff(freq/SR,.4,.43);
      const at=projection*taper*(q.n>10?1-rollOff(freq,300,510):1);
-     const rad=radiation(q,skin,freq,p,b),drag=rad.drag;
+     let rays=radiationField.get(q);
+     if(!rays){rays=new Map();radiationField.set(q,rays)}
+     const rad=previous?.get(q)?.get(freq)??radiation(q,skin,freq,p,b),drag=rad.drag;
+     rays.set(freq,rad);
      const rowKey=q.n+'-'+q.branch;
      if(q.n>=2&&q.n<=6&&q.branch>=0&&q.branch<=3&&!overtones[rowKey]){
        const values=samplesAt.map(a=>atHeight(q,a));
@@ -3892,14 +3902,33 @@ function addMode(parts,out,c,mode,amp,phase=0){
  parts.push({y0,y1,rc,rr,offset:n,end:Math.ceil(life*SR*1.48)});
 }
 function runModes(parts,out,offset){
- for(const part of parts){
-   if(part.end<=offset)continue;
-   let {y0,y1,rc,rr}=part;
-   const end=Math.min(out.length,part.end-offset);
-   for(let n=offset===0?part.offset:0;n<end;n++){
-     const y=rc*y1-rr*y0;out[n]+=y;y0=y1;y1=y;
+ // Advance two independent oscillators per iteration. The original
+ // Float32 bus rounds after EACH addition, even between paired modes.
+ const active=parts.filter(q=>q.end>offset);
+ function finish(q,start){
+   let {y0,y1,rc,rr}=q;
+   const end=Math.min(out.length,q.end-offset);
+   for(let i=start;i<end;i++){
+     const y=rc*y1-rr*y0;out[i]+=y;y0=y1;y1=y;
    }
-   part.y0=y0;part.y1=y1;
+   q.y0=y0;q.y1=y1;
+ }
+ for(let j=0;j<active.length;j+=2){
+   const a=active[j],b=active[j+1],start=offset?0:a.offset;
+   if(!b){finish(a,start);break}
+   if(!offset&&b.offset!==start){finish(a,start);finish(b,b.offset);continue}
+   const end=Math.min(out.length,Math.min(a.end,b.end)-offset);
+   const ar=a.rc,as=a.rr,br=b.rc,bs=b.rr;
+   let a0=a.y0,a1=a.y1,b0=b.y0,b1=b.y1;
+   for(let i=start;i<end;i++){
+     const x=ar*a1-as*a0,y=br*b1-bs*b0;
+     out[i]=Math.fround(out[i]+x)+y;
+     a0=a1;a1=x;b0=b1;b1=y;
+   }
+   a.y0=a0;a.y1=a1;b.y0=b0;b.y1=b1;
+   if(end<out.length){
+     finish(a,Math.max(start,end));finish(b,Math.max(start,end));
+   }
  }
 }
 
@@ -3989,21 +4018,23 @@ class PeakGuard{
    this.speed=1-Math.exp(-1/(.14*rate));this.i=0;
  }
  process(l,r,L,R,scale=1){
-   const n=this.l.length;
+   const {l:delayL,r:delayR,gains,speed}=this,n=delayL.length;
+   let {i,current,previous,release,sum}=this;
    for(let k=0;k<L.length;k++){
-     const i=this.i,a=(l?.[k]||0)*scale,b=(r?.[k]||0)*scale;
+     const a=(l?.[k]||0)*scale,b=(r?.[k]||0)*scale;
      const peak=Math.max(Math.abs(a),Math.abs(b));
-     if(peak>PEAK_LIMIT)this.current=Math.min(this.current,PEAK_LIMIT/peak);
+     if(peak>PEAK_LIMIT)current=Math.min(current,PEAK_LIMIT/peak);
      // Current and preceding window cover every sample still in the delay.
-     this.release=Math.min(this.current,this.previous,this.release+(1-this.release)*this.speed);
-     this.sum+=this.release-this.gains[i];this.gains[i]=this.release;
-     const gain=this.sum/n;
-     L[k]=this.l[i]*gain;R[k]=this.r[i]*gain;
-     this.l[i]=a;this.r[i]=b;
-     if(++this.i===n){
-       this.previous=this.current;this.current=1;this.i=0;
+     release=Math.min(current,previous,release+(1-release)*speed);
+     sum+=release-gains[i];gains[i]=release;
+     const gain=sum/n;
+     L[k]=delayL[i]*gain;R[k]=delayR[i]*gain;
+     delayL[i]=a;delayR[i]=b;
+     if(++i===n){
+       previous=current;current=1;i=0;
      }
    }
+   this.i=i;this.current=current;this.previous=previous;this.release=release;this.sum=sum;
  }
 }
 function strikeGain(dry,fx,offAxis){
@@ -4156,13 +4187,12 @@ function stereoBlock(space,input,base,len){
  for(let i=0;i<len;i+=128)space.process(input,left,right,(base+i)/SR,i,Math.min(128,len-i));
  return {left,right};
 }
-function* sourceBlocks(p,live=false,body=null,bellOnly=false){
+function prepareSources(p,body,bellOnly){
  p=forStrike(p);
  const {b,c,before,events,world}=strikeSolution(p,body),n=Math.ceil(duration(b,c)*SR);
  const {bell,timber}=motionCurves(b,c,n/SR);
  const origin=(!bellOnly&&events.length)?{x:before.hitRadius+(c.snap?before.wood.span*.5:0),y:events[0].height,ground:0}:null;
  const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,micHeight:p.micHeight,courtWidth:p.courtWidth,early:p.early,origin};
- const space=live?null:new SoundField(SR,scene);
  const images=[],groundDelta=new Float32Array(BLOCK);
  const wallModes=[[],[]],sides=[new Float32Array(BLOCK),new Float32Array(BLOCK)];
  const parts=[],dry=new Float32Array(BLOCK),reflections=[],offAxis=new Float32Array(BLOCK);
@@ -4187,17 +4217,21 @@ function* sourceBlocks(p,live=false,body=null,bellOnly=false){
    runModes(temp,buf,0);
    for(let i=0;i<n0;i++)dry[i]+=buf[i]*Math.min(1,(n0-i)/12);
  }
+ const buses=[[parts,dry],[reflections,offAxis],[images,groundDelta],[wallModes[0],sides[0]],[wallModes[1],sides[1]]];
+ return {b,c,n,timber,events,world,scene,buses};
+}
+function* sourceBlocks(p,live=false,body=null,bellOnly=false,prepared=null){
+ const {b,c,n,timber,events,world,scene,buses}=prepared||prepareSources(p,body,bellOnly);
+ const space=live?null:new SoundField(SR,scene);
+ const [[,dry],[,offAxis],[,groundDelta],[,left],[,right]]=buses;
+ const sides=[left,right];
  let gain;
  for(let base=0;base<n;base+=BLOCK){
    const len=Math.min(n-base,BLOCK);
-   if(base){dry.fill(0);offAxis.fill(0);groundDelta.fill(0)}
-   for(let j=0;j<2;j++){
-     if(base)sides[j].fill(0);
-     runModes(wallModes[j],sides[j],base);
+   if(base||!prepared)for(const [modes,out] of buses){
+     if(base)out.fill(0);
+     runModes(modes,out,base);
    }
-   runModes(images,groundDelta,base);
-   runModes(reflections,offAxis,base);
-   runModes(parts,dry,base);
    const fx=(base||bellOnly)?null:eventAudio(events,world,scene);
    if(!base)gain=strikeGain(dry,fx,offAxis);
    for(const channel of fx?[dry,offAxis,groundDelta,...sides,...fx]:[dry,offAxis,groundDelta,...sides]){
@@ -4216,8 +4250,8 @@ function* sourceBlocks(p,live=false,body=null,bellOnly=false){
 
 // Streaming measures the room once at the initial listening position.
 // Subsequent blocks retain the trim, even when the listener moves.
-function* render(p,live=false,body=null,bellOnly=false){
- const source=sourceBlocks(p,live,body,bellOnly);
+function* render(p,live=false,body=null,bellOnly=false,prepared=null){
+ const source=sourceBlocks(p,live,body,bellOnly,prepared);
  const guard=live?null:new PeakGuard(SR);
  let gain;
  for(const block of source){
@@ -7496,33 +7530,126 @@ function exportAudio(p,show,bellOnly){
    worker.postMessage({export:p,bellOnly});
  })
 }
-function chunkPlayer(p,live,first,fail){
+// Spectrum needs the entire first block for the playback loudness trim.
+// Distribute independent propagation paths, never individual modes within
+// a sum. Each path retains exactly the same Float32 accumulation order.
+function spectrumRenderer(){
+ const lanes=[];
+ let stream,serial,work;
+ function mix(batch){
+   for(const [modes,channel] of batch)runModes(modes,channel,0);
+ }
+ function publish(){
+   const block=stream.next().value;
+   if(!block)return;
+   block.serial=serial;
+   postMessage(block,[block.left.buffer,block.right.buffer]);
+ }
+ function finish(){
+   const {seed,p}=work;
+   work=null;
+   stream=render(p,false,null,false,seed);
+   publish();
+ }
+ function accept(index,id,buses){
+   if(!work||serial!==id)return;
+   work.done[index]=true;work.groups[index]=buses;
+   if(--work.remaining===0){
+     work.seed.buses=work.groups.flat();
+     finish();
+   }
+ }
+ function setup(){
+   const cores=navigator.hardwareConcurrency||2;
+   if(!self.Worker||cores<3)return;
+   const code=runModes.toString()+'\n'+mix.toString()+
+     '\nself.onmessage=({data})=>{mix(data.buses);postMessage(data,data.buses.map(b=>b[1].buffer))}';
+   const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+   try{
+     for(let i=0;i<Math.min(4,cores-2);i++){
+       const lane=new Worker(url);
+       lane.onmessage=({data})=>accept(i,data.id,data.buses);
+       lane.onerror=e=>{
+         e.preventDefault();lane.terminate();lanes[i]=null;
+         if(!work||work.done[i])return;
+         const batch=work.groups[i];
+         mix(batch);accept(i,serial,batch);
+       };
+       lanes.push(lane);
+     }
+   }catch{/* Use the serial path when nested workers are unavailable. */}
+   finally{URL.revokeObjectURL(url)}
+ }
+ setup();
+ self.onmessage=({data})=>{
+   if(data.stop){work=stream=null;serial=0;return}
+   if(!data.start){if(stream&&serial===data.serial)publish();return}
+   const p=data.start;
+   serial=data.serial;stream=null;
+   const seed=prepareSources(p,data.body,false);
+   const [direct,scatter,ground,left,right]=seed.buses;
+   const groups=lanes.length===4?[[direct],[scatter],[ground],[left],[right]]:
+     lanes.length===3?[[direct],[scatter],[ground],[left,right]]:
+     lanes.length===2?[[direct],[scatter],[ground,left,right]]:
+     lanes.length===1?[[direct,scatter],[ground,left,right]]:[seed.buses];
+   work={seed,p,groups,remaining:groups.length,done:[]};
+   for(let i=0;i<groups.length;i++){
+     const buses=groups[i];
+     if(lanes[i])lanes[i].postMessage({id:serial,buses});
+     else{mix(buses);accept(i,serial,buses)}
+   }
+ };
+}
+// Keep the compiled renderer between edits, with one bounded idle slot.
+// The request number also rejects messages already queued on cancellation.
+let idleRenderer=null,rendererTimer=0,rendererSerial=0;
+function takeRenderer(){
+ const worker=idleRenderer||engineWorker('('+spectrumRenderer.toString()+')()');
+ clearTimeout(rendererTimer);idleRenderer=null;
+ return worker;
+}
+function parkRenderer(worker){
+ worker.onmessage=worker.onerror=null;
+ worker.postMessage({stop:true});
+ clearTimeout(rendererTimer);idleRenderer?.terminate();
+ idleRenderer=worker;
+ rendererTimer=setTimeout(()=>{idleRenderer?.terminate();idleRenderer=null},20000);
+}
+function chunkPlayer(p,live,first,fail,accelerate=false){
  const body=latest?.key===keyOf(p)?{before:latest.result.before,body:latest.result.body}:null;
- const worker=engineWorker();
+ const worker=accelerate?takeRenderer():engineWorker();
+ const serial=accelerate?++rendererSerial:0;
+ let released=false;
+ function release(broken=false){
+   if(!worker||released)return;
+   released=true;
+   if(accelerate&&!broken)parkRenderer(worker);
+   else worker.terminate();
+ }
  let local,closed=false,done=false,queued=0;
  const next=()=>{
-  if(closed||done||queued>=3)return;
+  if(closed||done||queued>=(accelerate?2:3))return;
   queued++;
   if(local)setTimeout(()=>{if(!closed)try{accept(local.next().value)}catch(e){fail(e)}},0);
-  else worker.postMessage(queued===1&&!started?{start:p,live,body}:{next:true});
+  else worker.postMessage(queued===1&&!started?{start:p,live,body,serial}:{next:true,serial});
  };
  let started=false;
  function accept(block){
    if(closed)return;
    started=true;done=block.last;
-   if(done)worker?.terminate();
+   if(done)release();
    try{first(block);next()}catch(e){fail(e)}
  }
  if(worker){
-   worker.onmessage=({data})=>accept(data);
+   worker.onmessage=({data})=>{if(!accelerate||data.serial===serial)accept(data)};
    worker.onerror=e=>{
-    e.preventDefault();worker.terminate();
+    e.preventDefault();release(true);
     if(started){fail(e);return}
     queued=0;local=render(p,live,body);next();
    }
  }else local=render(p,live,body);
  next();
- return {free(){queued--;next()},close(){closed=true;worker?.terminate()}};
+ return {free(){queued--;next()},close(){closed=true;release()}};
 }
 // Mobile playback buffers the full stereo stream before starting.
 // Native Web Audio handles playback, with no script on the audio thread.
@@ -7542,7 +7669,7 @@ function changedInputs(){
  if(pending){++epoch;pending=false;message('')}
  if(preparedHit&&preparedHit.key!==JSON.stringify(forStrike(current)))preparedHit=null;
 }
-function prepareHit(p,complete,fail){
+function prepareHit(p,complete,fail,accelerate=false){
  const key=JSON.stringify(p);
  clearTimeout(prepareTimer);
  if(preparing?.key===key){
@@ -7591,7 +7718,7 @@ function prepareHit(p,complete,fail){
        }
        job.stream.free();
      }
-   },failure);
+   },failure,accelerate);
  }catch(e){failure(e)}
 }
 // Do not precompute every slider step, start an AudioContext without a
@@ -9459,6 +9586,14 @@ const spectrumView=(()=>{
    worker?.terminate();worker=null;
  }
  function cancel(){
+   // An exact prefix can be shown immediately on a return gesture.
+   // Save it before filling the unmeasured part with the previous strike.
+   if(requested&&incoming?.through){
+     const count=Math.min(128,incoming.through);
+     prefixes.delete(requested);
+     prefixes.set(requested,{ticks:durationTicks,frames:incoming.data.slice(0,count*stride)});
+     if(prefixes.size>8)prefixes.delete(prefixes.keys().next().value);
+   }
    revision++;requested='';closeStream();
    if(!incoming)return;
    // An interrupted pass is a display background only. Never cache it
@@ -9474,10 +9609,11 @@ const spectrumView=(()=>{
    side.classList.toggle('progress',progress);
    if(status.textContent!==text)status.textContent=text;
  }
- // Retain only finished spectra, bounded by both count and storage.
- const recent=new Map();
+ // Completed spectra are bounded by bytes. Keep at most 8 short
+ // prefixes separately (about 3 MiB), keyed by the complete strike.
+ const recent=new Map(),prefixes=new Map();
  function remember(key){
-   recent.delete(key);recent.set(key,{ticks:durationTicks,rows});
+   prefixes.delete(key);recent.delete(key);recent.set(key,{ticks:durationTicks,rows});
    const bytes=()=>Array.from(recent.values()).reduce((n,x)=>n+x.rows.byteLength,0);
    while(recent.size>3||bytes()>20*1024*1024)recent.delete(recent.keys().next().value);
  }
@@ -9503,9 +9639,19 @@ const spectrumView=(()=>{
      empty('振り幅が足りず、鐘に届きません');return false;
    }
    requested=key;
-   report(rows?'解析中':'一打を解析中…',true,!!rows);
+   const saved=prefixes.get(key);
+   if(saved){
+     beginPass(saved.ticks);
+     incoming.data.set(saved.frames);incoming.through=saved.frames.length/stride;
+   }
+   report(rows||saved?'解析中':'一打を解析中…',true,!!(rows||saved));
    if(latest?.key===key)model(p);
    return true;
+ }
+ function beginPass(ticks){
+   incoming={data:new Float32Array((ticks*2+1)*stride),through:0};
+   shown='';grid=null;
+   rangeEnd(ticks);
  }
  function model(params){
    const p=forStrike(params),key=keyOf(p);
@@ -9515,18 +9661,19 @@ const spectrumView=(()=>{
    // streaming renderer can synthesize the next block during the FFT.
    if(preRender&&!preparedHit&&!preparing&&!pending&&!swing&&!voices.length&&
       !reference&&!previewVoice&&!document.hidden&&window.Worker&&window.AudioBuffer){
-     prepareHit(p,()=>{},()=>{});
+     prepareHit(p,()=>{},()=>{},true);
    }
    function receive({part,start,ticks,done,last}){
      if(token!==revision)return;
-     if(!start){
-       incoming={data:new Float32Array((ticks*2+1)*stride),through:0};
-       shown='';grid=null;
-       rangeEnd(ticks);
+     if(!start&&!incoming)beginPass(ticks);
+     if(!incoming||ticks!==durationTicks||start>incoming.through){failed(p);return}
+     // Replaying a known prefix for the renderer's state must not
+     // rewind either the visible boundary or the progress indicator.
+     const end=start+part.length/stride;
+     if(end>incoming.through){
+       incoming.data.set(part.subarray((incoming.through-start)*stride),incoming.through*stride);
+       incoming.through=end;
      }
-     if(!incoming||start!==incoming.through){failed(p);return}
-     incoming.data.set(part,start*stride);
-     incoming.through+=part.length/stride;
      if(last){
        closeStream();
        rows=incoming.data;incoming=null;requested='';shown=key;
@@ -9562,7 +9709,7 @@ const spectrumView=(()=>{
      const pending=preparing?.key===key?preparing:null;
      if(!done&&!pending){
        // Warm-up can be interrupted by Stop. Resume at the first missing block.
-       source=chunkPlayer(p,false,send,()=>{if(token===revision)failed(p)});
+       source=chunkPlayer(p,false,send,()=>{if(token===revision)failed(p)},true);
        return;
      }
      const buffer=(done||pending).buffer;
