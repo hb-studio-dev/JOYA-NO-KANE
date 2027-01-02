@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>梵鐘 — Bonshō</title>
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon.png">
+<link rel="icon" type="image/svg+xml" sizes="any" href="./favicon.svg">
 <style>
 :root{--bg:#0b141b;--card:#101e26;--line:#ffffff1d;--bright:#f1e9d9;--text:#e1e6e5;--sub:#a1b2ba;--gold:#e9c38a;--gold2:#c9a875;--mincho:"Hiragino Mincho ProN","Yu Mincho",YuMincho,"Noto Serif CJK JP",serif;--num:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans CJK JP",sans-serif;-webkit-font-smoothing:antialiased}button,input{font:inherit;color:inherit;accent-color:var(--gold)}button,a{touch-action:manipulation}button{display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;cursor:pointer;border:1px solid transparent;border-radius:8px;background:none;padding:0;-webkit-tap-highlight-color:transparent;transition:background-color .16s,border-color .16s,color .16s}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #eed099;outline-offset:4px}button:disabled{opacity:.42;cursor:default}button:not(:disabled):active{filter:brightness(.88)}svg{display:block}svg.ico{width:20px;height:20px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
@@ -525,7 +527,7 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 <symbol id="mutedIcon" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3ZM16 9l6 6m-6 0 6-6"/></symbol>
 </defs></svg>
 <header><div class="top">
-<h1><svg class="mark" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55"><circle cx="22" cy="22" r="20.4"/><path d="M6 28c14-1 5-18 16-18s2 17 16 18M10 31h24M14 27c6-3 2-13 8-13s2 10 8 13M22 6v4"/><circle cx="22" cy="23" r="1.8" fill="currentColor"/></svg>梵鐘<small>BONSHŌ</small></h1>
+<h1><svg class="mark" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.55"><circle cx="22" cy="22" r="20.4"/><path d="M6 28c14-1 5-18 16-18s2 17 16 18M10 31h24M14 27c6-3 2-13 8-13s2 10 8 13M22 6v4"/><circle cx="22" cy="23" r="1.8" fill="currentColor"/></svg>梵鐘 <small>BONSHO</small></h1>
 <div class="vol"><button id="mute" class="mute" aria-label="消音" title="消音"><svg class="ico"><use href="#volumeIcon"/></svg></button><input id="volume" type="range" min="0" max="100" value="75" aria-label="再生音量"><output id="level" for="volume">75%</output></div>
 <div class="topTools"><button id="save" class="ghost" title="次の一打に含める音を選んで保存" aria-haspopup="dialog" aria-controls="wavDialog"><svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>WAV保存</span></button>
 <button id="info" aria-label="使い方" title="使い方"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.5" stroke-width="2.1"/></svg></button></div>
