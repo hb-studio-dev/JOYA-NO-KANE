@@ -512,6 +512,46 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
  #viewTools:has(#orbitTools:not([hidden]))~:is(#wear,#warning){top:45px;max-width:calc(100% - 16px)}
  #viewTools:has(#orbitTools:not([hidden]))~#wear:not([hidden])+#warning{top:85px}
 }
+/* Keep the playing controls in place on either side of the instrument. */
+#instrumentFaces,#bellFace{display:flex;flex-direction:column;position:relative;min-height:0;flex:1 1 auto}
+#instrumentFaces{border-radius:inherit}
+#bellFace[inert]{visibility:hidden;pointer-events:none}
+#spectrumOpen,#spectrumClose{
+ position:absolute;z-index:3;left:17px;top:17px;height:36px;border-radius:9px;font-size:13px;
+ border:1px solid #ebc38180;background:#0c1820df;color:var(--gold);padding:0 12px;gap:8px
+}
+#spectrumOpen:hover,#spectrumClose:hover{background:#283137;border-color:var(--gold)}
+:is(#spectrumOpen,#spectrumClose) svg{width:17px;height:17px}
+#bellFace #wear,#bellFace #warning{top:62px;max-width:calc(100% - 32px)}
+#bellFace #wear:not([hidden])+#warning{top:105px}
+#spectrumSide{position:absolute;inset:0;background:radial-gradient(ellipse at 45% 54%,#152d38,#091720 74%);overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}
+#spectrumCanvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-3px}
+#spectrumCanvas:active{cursor:grabbing}
+#spectrumCanvas:focus-visible{outline:2px solid var(--gold)}
+#spectrumSide[aria-busy=true] canvas{opacity:.22}
+#spectrumLegend{position:absolute;top:17px;right:17px;height:36px;display:flex;align-items:center;gap:9px;color:#c2d2da;font-size:12px;pointer-events:none}
+#spectrumLegend i{width:clamp(50px,7vw,125px);height:5px;border-radius:3px;background:linear-gradient(to right,#273b60,#a84265,#eb5738,#ffae3e,#fff7c7)}
+#spectrumStatus{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);max-width:94%;color:#f2d6a8;background:#0b1822ed;border:1px solid #d9b17b42;border-radius:10px;padding:10px 17px;text-align:center;font-size:14px;pointer-events:none}
+#spectrumStatus:empty{display:none}
+#spectrumSide[aria-busy=true] #spectrumStatus:before{display:inline-block;vertical-align:-2px;content:"";width:12px;height:12px;border:2px solid #edc08042;border-top-color:var(--gold);border-radius:50%;margin-right:10px;animation:specBusy 1s linear infinite}
+@keyframes specBusy{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#spectrumSide[aria-busy=true] #spectrumStatus:before{animation:none}}
+.hasSpectrum #editHint{display:none}
+#spectrumHint{font-size:13px;line-height:1.5;text-align:center;color:#a6bbc3;margin-top:6px;min-height:1.5em}
+#spectrumHint strong{font-weight:500;color:var(--gold)}
+#recordCredit:not([hidden])~#spectrumHint,body.labMode #spectrumHint{display:none}
+@media(max-width:1120px){
+ #spectrumOpen,#spectrumClose{left:9px;top:9px;height:31px;font-size:12px;padding:0 9px;gap:5px}
+ :is(#spectrumOpen,#spectrumClose) svg{width:15px;height:15px}
+ #spectrumLegend{top:9px;right:12px;height:31px;font-size:11px;gap:6px}
+ #bellFace #wear,#bellFace #warning{top:47px;max-width:calc(100% - 18px)}
+ #bellFace #wear:not([hidden])+#warning{top:88px}
+ #spectrumStatus{font-size:12px;padding:7px 10px}
+}
+@media(max-width:880px){#spectrumHint{font-size:12px;margin:2px 0}}
+@media(max-width:600px),(min-width:881px) and (max-width:1010px){#spectrumHint{font-size:11px}}
+@media(max-width:384px){#spectrumOpen svg{display:none}#spectrumOpen{padding:0 7px}#spectrumLegend i{width:42px}}
+@media(max-width:345px){#cutaway svg{display:none}#viewTools,#orbitTools{gap:3px}#viewTools button{min-width:28px;padding:0 5px}}
 </style></head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -534,6 +574,9 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 </div></header>
 <main>
 <section class="instrument" aria-label="梵鐘の試奏">
+<div id="instrumentFaces">
+<div id="bellFace">
+<button type="button" id="spectrumOpen" aria-controls="spectrumSide" title="現在の設定で3Dスペクトログラムを表示"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19v-5m4 5V8m5 11V3m5 16V9m4 10v-7" stroke-width="2"/></svg>Spectrum</button>
 <div id="viewTools" role="group" aria-label="鐘の表示">
 <div id="orbitTools" hidden>
 <button type="button" id="farView" aria-label="縮小" title="縮小"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -560,6 +603,14 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
  </g>
 </svg>
 <div id="inset" hidden></div><div id="notice" role="status"></div></div>
+</div>
+<div id="spectrumSide" role="region" aria-label="現在の設定の3Dスペクトログラム" hidden>
+ <button type="button" id="spectrumClose" aria-controls="bellFace"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h18"/></svg>鐘に戻る</button>
+ <canvas id="spectrumCanvas" tabindex="0" aria-label="一打の3Dスペクトログラム。横軸は周波数、奥から手前に8秒間、縦軸は強さ。ドラッグか矢印で回転、ダブルクリックか0で視点を戻す"></canvas>
+ <div id="spectrumLegend" aria-hidden="true">−90 <i></i> 0 dBFS</div>
+ <div id="spectrumStatus" role="status"></div>
+</div>
+</div>
 <canvas id="scope" aria-hidden="true"></canvas>
 <div class="readout" aria-live="off">
 <div class="meter"><span>楕円振動</span><div><b id="freq">—</b><small>Hz</small></div></div>
@@ -571,6 +622,7 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
  <span id="recordLicense"> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>（音量調整）</span>
 </div>
 <div id="editHint"></div>
+<div id="spectrumHint" hidden>ドラッグで回転　・　奥から手前へ <strong>0〜8秒</strong></div>
 <div id="transportSpace"><div class="transport"><button id="strike" class="strike" aria-keyshortcuts="Space"><svg class="ico"><use href="#hitIcon"/></svg><span>鐘を撞く</span></button>
 <button type="button" class="referenceControl" id="refButton" hidden>▶ 実録音</button>
 <button type="button" class="referenceControl" id="refLink" aria-haspopup="dialog" aria-controls="videoDialog" hidden>▶ 実録映像</button>
@@ -7258,6 +7310,7 @@ function showResult(p,d){
  $('detailValues').textContent=`${b.s.name}・${b.m.name}　鐘の質量は約 ${b.bellMass.toFixed(1)} kg、吊り下げた鐘の揺れの周期は約 ${(TAU/Math.sqrt(b.omega2)).toFixed(2)} 秒。計算した鐘の部分音は ${d.spectrum.filter(v=>!v.wood&&!v.air).length} 成分です。`;
 }
 function schedulePreview(){
+ spectrumView.changed();
  clearTimeout(analysisTimer);
  const key=keyOf(current),rev=++version;
  if(latest?.key===key){showResult(current,latest.result);warmHit();return}
@@ -7332,7 +7385,7 @@ function update(key){
 }
 // A playback worker produces four seconds at a time. Queue at most three
 // chunks per strike. Export runs separately and never takes the audio thread.
-function engineWorker(){
+function engineWorker(handler){
  if(!window.Worker)return null;
  const impl=`
  let stream;
@@ -7362,7 +7415,7 @@ function engineWorker(){
    const chunk=stream.next().value;
    if(chunk)postMessage(chunk,[chunk.left,...(chunk.offAxis?[chunk.offAxis]:[]),...(chunk.groundDelta?[chunk.groundDelta]:[]),...(chunk.sides||[]),...(chunk.fx||[]),...(chunk.right?[chunk.right]:[])].map(v=>v.buffer));
  };`;
- const url=URL.createObjectURL(new Blob([$('dsp').textContent,impl],{type:'text/javascript'}));
+ const url=URL.createObjectURL(new Blob([$('dsp').textContent,handler||impl],{type:'text/javascript'}));
  try{return new Worker(url)}catch{return null}finally{URL.revokeObjectURL(url)}
 }
 function exportAudio(p,show,bellOnly){
@@ -7459,6 +7512,7 @@ function prepareHit(p,complete,fail){
      trackPeaks(job,r);
      job.buffer.copyToChannel(r.left,0,r.base);
      job.buffer.copyToChannel(r.right,1,r.base);
+     job.available=r.base+r.right.length;
      if(r.last){
        job.stream.close();preparing=null;
        const hit={key,buffer:job.buffer,first:job.first};
@@ -7809,6 +7863,7 @@ async function play(){
      swing={p,b,start,impact,damage,wear,events,world,timber,curve:scene.curve,key,lift};
      released=null;
      renderMotion(ctx.currentTime);queueMotion(swing);v.start=swing.impact;
+     v.spectrumKey=keyOf(p);
      if(buffer){
        // A strike with irreversible changes can be consumed only once.
        if(damage||wear||world)preparedHit=null;
@@ -7901,6 +7956,7 @@ function renderMotion(t){
 function frame(){
  frameId=0;
  const t=ctx?.currentTime||0;
+ spectrumView.follow(t);
  if(swing&&t>=swing.impact){
    impactTime=swing.impact;applyDent(swing);
    motions.push(swing);released=swing;swing=null;state();
@@ -8928,6 +8984,285 @@ const stage3D=(()=>{
  };
 })();
 
+// Spectrum uses the current physical state and the instrument's renderer.
+// It never starts audio or commits simulated damage.
+const spectrumView=(()=>{
+ const card=document.querySelector('.instrument'),front=$('bellFace'),side=$('spectrumSide');
+ const canvas=$('spectrumCanvas'),open=$('spectrumOpen'),close=$('spectrumClose'),status=$('spectrumStatus');
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const bound=(v,a,b)=>Math.min(b,Math.max(a,v));
+ let active=false,turning=false,revision=0,timer=0,worker=null,raf=0;
+ let requested='',shown='',bins=null,cursor=-1,drag=null;
+ let yaw=23,pitch=24;
+// The Fourier transform packs the left and right channels into one complex signal.
+// The two mirrored powers sum to twice the combined channel power.
+function analyzeSpectrum({p,body,pcm}) {
+  const length=8*SR+8192;
+  const [left,right]=pcm||[new Float32Array(length),new Float32Array(length)];
+  if(!pcm){
+    // Render the same one-strike stereo output as the instrument, before master volume.
+    for(const block of render(p,false,body)){
+      const {base}=block;
+      left.set(block.left.subarray(0,length-base),base);
+      right.set(block.right.subarray(0,length-base),base);
+      if(base+block.left.length>=length)break;
+    }
+  }
+  const N=16384, step=3000, width=N/4+1, count=129;
+  const result=new Float32Array(count*width);
+  const w=new Float64Array(N),rev=new Uint16Array(N),re=new Float64Array(N),im=new Float64Array(N);
+  const cosine=new Float64Array(N/2),sine=new Float64Array(N/2);
+  let sum=0;
+  for(let i=0;i<N;i++){
+    sum+=w[i]=0.5-0.5*Math.cos(TAU*i/N);
+    rev[i]=(rev[i>>1]>>1)|((i&1)<<13);
+    if(i<N/2){cosine[i]=Math.cos(TAU*i/N);sine[i]=-Math.sin(TAU*i/N)}
+  }
+  const scale=1/(sum*sum);
+  for(let frame=0;frame<count;frame++){
+    const begin=frame*step-N/2;
+    for(let j=0;j<N;j++){
+      const i=begin+j,k=rev[j];
+      re[k]=i<0||i>=left.length?0:w[j]*left[i];
+      im[k]=i<0||i>=right.length?0:w[j]*right[i];
+    }
+    for(let span=2;span<=N;span*=2){
+      const half=span>>1, stride=N/span;
+      for(let k=0;k<N;k+=span){
+        for(let j=k,r=0;j<k+half;j++,r+=stride){
+          const m=j+half, a=cosine[r]*re[m]-sine[r]*im[m], b=sine[r]*re[m]+cosine[r]*im[m];
+          re[m]=re[j]-a;im[m]=im[j]-b;re[j]+=a;im[j]+=b;
+        }
+      }
+    }
+    for(let k=0;k<width;k++){
+      const m=(N-k)%N;
+      const pow=(re[k]*re[k]+im[k]*im[k]+re[m]*re[m]+im[m]*im[m])*scale;
+      if(!Number.isFinite(pow)) throw Error('signal');
+      result[frame*width+k]=Math.max(-140,10*Math.log10(pow+1e-16));
+    }
+  }
+  return result;
+}
+
+ // Render a logarithmic waterfall back to front. Keep each frequency
+ // interval's peak so narrow, upper partials survive small displays.
+ const steps=128, stride=4097, binHz=SR/16384;
+ const freqAt=u=>20*600**u;
+ const xAt=f=>Math.log(f/20)/Math.log(600);
+ const sample=(start,end,row)=>{
+   if(end-start>=1){
+     let peak=-140;
+     for(let i=Math.ceil(start);i<=Math.floor(end);i++)peak=Math.max(peak,bins[row+i]);
+     return peak;
+   }
+   const x=(start+end)*.5,i=Math.floor(x),a=bins[row+i];
+   return a+(bins[row+Math.min(stride-1,i+1)]-a)*(x-i);
+ };
+ let grid=null,backdrop=null;
+ function project(count){
+   if(grid?.bins===bins&&grid.count===count)return grid.values;
+   const values=new Float32Array((count+1)*(steps+1));
+   for(let j=0;j<=count;j++){
+     const lo=freqAt(Math.max(0,j-.5)/count)/binHz;
+     const hi=Math.min(stride-1,freqAt(Math.min(count,j+.5)/count)/binHz);
+     for(let t=0;t<=steps;t++)values[t*(count+1)+j]=bound(1+sample(lo,hi,t*stride)/90,0,1);
+   }
+   grid={bins,count,values};
+   return values;
+ }
+ function draw(){
+   raf=0;
+   const w=canvas.clientWidth,h=canvas.clientHeight;
+   if(!active||side.hidden||!w||!h)return;
+   const ratio=Math.min(2,devicePixelRatio||1);
+   const width=Math.round(w*ratio),height=Math.round(h*ratio);
+   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+   const g=canvas.getContext('2d');
+   g.setTransform(ratio,0,0,ratio,0,0);
+   g.clearRect(0,0,w,h);
+   const compact=w<530||h<350,short=h<255,margin=compact?34:53;
+   const top=w<530||innerWidth<=1120?54:76,bottom=h-(compact?24:33);
+   const az=yaw*Math.PI/180,el=pitch*Math.PI/180,aspect=1.83;
+   const ca=Math.cos(az),sa=Math.sin(az),sp=Math.sin(el),cp=Math.cos(el);
+   const sx=(w-2*margin)/(ca*aspect+sa),sy=(bottom-top)/((ca+sa*aspect)*sp+.96*cp);
+   const xx=sx*ca*aspect,xt=-sx*sa,xy=sy*sa*aspect*sp,ty=sy*ca*sp;
+   const amp=sy*.96*cp,ox=margin-xt,oy=top+amp;
+   const point=(u,t,y=0)=>[ox+xx*u+xt*t,oy+xy*u+ty*t-amp*y];
+   const count=Math.max(300,Math.min(1024,w));
+   const values=bins?project(count):null;
+   const tag=[width,height,yaw,pitch,compact,top].join('/');
+   g.lineJoin='round';g.lineCap='round';g.textBaseline='middle';
+   g.font=(compact?10:12)+'px -apple-system,Arial,sans-serif';
+   const line=(a,b,color)=>{
+     g.beginPath();g.moveTo(...a);g.lineTo(...b);g.lineWidth=.85;g.strokeStyle=color;g.stroke();
+   };
+   const label=(text,x,y,align='center')=>{g.fillStyle='#afc3cc';g.textAlign=align;g.fillText(text,x,y)};
+   const edge='#49616e',dim='#2b414e';
+   function ridge(t,focus){
+     const x=ox+xt*t/steps,y=oy+ty*t/steps,offset=t*(count+1);
+     g.beginPath();
+     for(let j=0;j<=count;j++){
+       const u=j/count;
+       g.lineTo(x+xx*u,y+xy*u-amp*values[offset+j]);
+     }
+     if(focus){
+       g.strokeStyle='#fff7dd';g.lineWidth=compact?1.15:1.55;g.stroke();
+       return;
+     }
+     const slope=xy/xx,v=amp/(1+slope*slope);
+     const gradient=g.createLinearGradient(x,y,x+v*slope,y-v);
+     for(const [k,c] of [[0,'#172c45'],[.15,'#483967'],[.32,'#ab4263'],[.5,'#eb5738'],[.7,'#ff9931'],[.9,'#ffe08c'],[1,'#fffbd0']])gradient.addColorStop(k,c);
+     g.globalAlpha=.76;g.strokeStyle=gradient;g.lineWidth=compact?.8:1.1;g.stroke();
+     if(t%8===0){g.globalAlpha=.22;g.strokeStyle='#fcd9ac';g.lineWidth=.8;g.stroke()}
+     g.lineTo(x+xx,y+xy);g.lineTo(x,y);g.closePath();
+     g.globalAlpha=compact?.28:.215;g.fillStyle=gradient;g.fill();g.globalAlpha=1;
+   }
+   if(backdrop&&backdrop.tag===tag&&backdrop.data===values){
+     g.drawImage(backdrop.image,0,0,w,h);
+   }else{
+     const levels=amp<38?[0,1]:[0,1/3,2/3,1];
+     for(const y of levels){
+       const [x,b]=point(0,0,y);line([x,b],point(1,0,y),dim);
+       label(Math.round(90*(y-1)),x-6,b,'right');
+     }
+     const ticks=compact?[20,100,500,2000,10000]:[20,50,100,200,500,1000,2000,5000,10000];
+     for(const f of ticks){
+       const u=xAt(f),[x,y]=point(u,1);
+       line(point(u,0),point(u,0,1),'#243b47');line(point(u,0),[x,y],edge);
+       line([x,y],[x,y+4],edge);
+       label(f>=1000?f/1000+'k':f,x,y+(compact?13:16));
+     }
+     const [fx,fy]=point(1,1);
+     label('Hz',fx+(compact?16:24),fy+(compact?13:16),'left');
+     for(const t of [0,2,4,6,8]){
+       const a=point(0,t/8),b=point(1,t/8);
+       line(a,b,t===0||t===8?edge:dim);
+       if(t%4===0||ty>50)label(t+' s',b[0]+7,b[1],'left');
+     }
+     line(point(0,0),point(0,0,1),edge);line(point(0,0),point(0,1),edge);line(point(1,0),point(1,1),edge);
+     if(!values)return;
+     const step=short?4:compact?2:1;
+     for(let t=0;t<=steps;t+=step)ridge(t,false);
+     const image=backdrop?.image||document.createElement('canvas');
+     image.width=width;image.height=height;
+     image.getContext('2d').drawImage(canvas,0,0);
+     backdrop={tag,data:values,image};
+   }
+   if(cursor>=0&&values){
+     line(point(0,cursor/steps),point(1,cursor/steps),'#f1f7fe80');
+     ridge(cursor,true);
+   }
+ }
+
+ function paint(){if(active&&!raf)raf=requestAnimationFrame(draw)}
+ function cancel(){
+   clearTimeout(timer);revision++;requested='';
+   worker?.terminate();worker=null;
+ }
+ function report(text,busy=false){
+   side.setAttribute('aria-busy',String(busy));
+   status.textContent=text;
+ }
+ function changed(delay=240){
+   if(!active)return;
+   const p=forStrike(current),key=keyOf(p);
+   if(key===requested)return;
+   cancel();cursor=-1;
+   if(key===shown&&bins){report('');paint();return}
+   if(!descent(p).v){
+     bins=grid=backdrop=null;shown='';
+     report('振り幅が足りず、鐘に届きません');paint();return;
+   }
+   const token=revision;
+   requested=key;
+   report('一打を解析中…',true);paint();
+   timer=setTimeout(()=>{
+     if(token!==revision)return;
+     const length=8*SR+8192;
+     const cached=preparedHit?.key===key?preparedHit.buffer:
+       preparing?.key===key&&preparing.available>=length?preparing.buffer:null;
+     const pcm=cached?[0,1].map(i=>cached.getChannelData(i).slice(0,length)):null;
+     const body=!pcm&&latest?.key===key?{before:latest.result.before,body:latest.result.body}:null;
+     const job={p,body,pcm};
+     const finish=data=>{
+       if(token!==revision)return;
+       worker?.terminate();worker=null;requested='';
+       bins=data;shown=data?key:'';
+       grid=backdrop=null;
+       report(!data?'この設定では解析できません':data.every(v=>v<-130)?'音がありません':'');
+       paint();
+     };
+     const fallback=()=>{
+       if(token!==revision)return;
+       try{finish(analyzeSpectrum(job))}catch{finish(null)}
+     };
+     const run=analyzeSpectrum.toString()+'\nself.onmessage=({data})=>{try{const bins=analyzeSpectrum(data);postMessage(bins,[bins.buffer])}catch{postMessage(null)}}';
+     worker=engineWorker(run);
+     if(!worker){fallback();return}
+     worker.onmessage=e=>finish(e.data);
+     worker.onerror=e=>{e.preventDefault();fallback()};
+     try{worker.postMessage(job)}catch{fallback()}
+   },delay);
+ }
+ function follow(time){
+   if(!active)return;
+   const voice=voices.at(-1);
+   const elapsed=time-(voice?.start??Infinity);
+   const next=voice&&!voice.dead&&voice.spectrumKey===shown&&elapsed>=0&&elapsed<=8&&!requested?Math.round(elapsed*16):-1;
+   if(next!==cursor){cursor=next;paint()}
+ }
+ function rotate(a,b){
+   yaw=bound(a,0,60);pitch=bound(b,8,65);paint();
+ }
+ canvas.onpointerdown=e=>{
+   if(drag||e.button!==0)return;
+   canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,yaw,pitch,id:e.pointerId};
+ };
+ canvas.onpointermove=e=>{
+   if(drag?.id===e.pointerId)rotate(drag.yaw+(e.clientX-drag.x)*.22,drag.pitch+(drag.y-e.clientY)*.24);
+ };
+ canvas.onlostpointercapture=()=>{drag=null};
+ canvas.ondblclick=()=>rotate(23,24);
+ canvas.onkeydown=e=>{
+   const move={ArrowLeft:[-4,0],ArrowRight:[4,0],ArrowUp:[0,4],ArrowDown:[0,-4]}[e.key];
+   if(move){e.preventDefault();rotate(yaw+move[0],pitch+move[1])}
+   if(e.key==='0')rotate(23,24);
+ };
+ // Swap faces edge-on. Only one copy of the transport and scene exists.
+ // No persistent transform: the short-screen player can still pin to the viewport.
+ async function flip(show){
+   if(turning||show===active)return;
+   turning=true;
+   const animate=card.animate&&!reduced.matches;
+   const sign=show?-1:1;
+   const pose=a=>'perspective(2200px) rotateY('+a+'deg) scale('+(a ? .955 : 1)+')';
+   const turn=async(a,b,easing)=>{
+     if(!animate)return;
+     const animation=card.animate([{transform:pose(a)},{transform:pose(b)}],{duration:290,easing});
+     try{await animation.finished}catch{}
+   };
+   const from=show?open:close,to=show?close:open;
+   if(show){active=true;changed(0)}
+   await turn(0,sign*90,'cubic-bezier(.44,0,.78,.46)');
+   const focus=document.activeElement===from;
+   active=show;
+   if(!show){cancel();drag=null;cursor=-1}
+   front.inert=show;side.hidden=!show;
+   card.classList.toggle('hasSpectrum',show);
+   $('spectrumHint').hidden=!show;
+   if(show){follow(ctx?.currentTime||0);paint()}
+   if(focus)to.focus({preventScroll:true});
+   await turn(-sign*90,0,'cubic-bezier(.22,.54,.56,1)');
+   turning=false;
+ }
+ open.onclick=()=>flip(true);
+ close.onclick=()=>flip(false);
+ new ResizeObserver(paint).observe(canvas);
+ return {changed,follow};
+})();
+
+
 if(location.protocol==='file:')$('offline').parentElement.hidden=true;
 fillControls();landscape();
 const opening=new URLSearchParams(location.search);
@@ -8942,5 +9277,6 @@ if(preset!==undefined){
 }else update();
 vol();state();size();
 new ResizeObserver(size).observe($('scene'));window.addEventListener('scroll',pin,{passive:true});
+if(opening.get('view')==='spectrum')$('spectrumOpen').click();
 
 </script></body></html>
