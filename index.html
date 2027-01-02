@@ -485,6 +485,31 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 :is(#bodyParams,#metalParams,#woodParams) .value{flex-wrap:wrap;gap:2px 5px}
 :is(#bodyParams,#metalParams,#woodParams) output{margin-left:auto}
 @media(max-width:480px){.tune .value output{font-size:13px}.controls .groupHead h2{font-size:16px}.controls .groupHead{gap:4px}}
+
+#solid,#depthLayer,#rigOverlay{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none;z-index:1}
+.scene.solid{touch-action:none;cursor:grab}
+.scene.solid.orbiting{cursor:grabbing}
+.solid #solid,.solid #depthLayer,.solid #rigOverlay{display:block}
+.solid #machine{visibility:hidden}
+.solid #machine [data-handle]{pointer-events:none}
+#rigOverlay [data-handle]{pointer-events:all;touch-action:none;cursor:ns-resize}
+#rigOverlay [data-handle=distance]{cursor:ew-resize}
+#viewTools,#orbitTools{display:flex;align-items:center;gap:6px}
+#viewTools{position:absolute;top:17px;right:17px;z-index:3}
+#viewTools button{position:static;justify-content:center;display:inline-flex;align-items:center;min-width:36px;height:36px;border:1px solid #c5dae147;border-radius:9px;padding:0 9px;color:#d7e2e1;font-size:13px;background:#0c1820d9}
+#viewTools button:hover,#viewTools button[aria-pressed=true]{border-color:#d6b674;color:var(--gold)}
+#viewTools svg{width:17px;height:17px}
+#viewTools:has(#orbitTools:not([hidden]))~:is(#wear,#warning){max-width:max(145px,calc(100% - 320px))}
+@media(max-width:880px),(min-width:881px) and (max-width:1120px){
+ #viewTools{top:9px;right:9px}
+ #viewTools,#orbitTools{gap:4px}
+ #viewTools button{min-width:31px;height:31px;padding:0 6px;font-size:12px}
+ #viewTools svg{width:15px;height:15px}
+}
+@media(max-width:540px){
+ #viewTools:has(#orbitTools:not([hidden]))~:is(#wear,#warning){top:45px;max-width:calc(100% - 16px)}
+ #viewTools:has(#orbitTools:not([hidden]))~#wear:not([hidden])+#warning{top:85px}
+}
 </style></head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -507,11 +532,31 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 </div></header>
 <main>
 <section class="instrument" aria-label="梵鐘の試奏">
+<div id="viewTools" role="group" aria-label="鐘の表示">
+<div id="orbitTools" hidden>
+<button type="button" id="farView" aria-label="縮小" title="縮小"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+<button type="button" id="nearView" aria-label="拡大" title="拡大"><svg class="ico" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+<button type="button" id="homeView" aria-label="視点を戻す" title="視点を戻す"><svg class="ico" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg></button>
+</div>
+<button type="button" id="viewMode">3D</button>
 <button id="cutaway" type="button" aria-pressed="false" title="鐘の右半分の断面を表示"><svg class="ico" viewBox="0 0 24 24"><path d="M12 2v20M9 5C4 6 5 13 3 19h6M15 5c5 1 4 8 6 14h-6m1-6 2-2m-2 6 3-3"/></svg>断面表示</button>
+</div>
 <div id="wear" hidden><span id="wearValue"></span><button id="repair">損傷を戻す</button></div><div id="warning" role="status"></div>
 <div class="scene" role="button" tabindex="0" aria-label="鐘を撞く" id="scene">
 <svg id="land" viewBox="0 0 820 510" preserveAspectRatio="none" aria-hidden="true"></svg>
 <svg id="machine" viewBox="0 0 820 510" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+<canvas id="solid" aria-hidden="true"></canvas>
+<canvas id="depthLayer" aria-hidden="true" hidden></canvas>
+<svg id="rigOverlay" aria-hidden="true">
+ <defs><radialGradient id="sparkColor"><stop stop-color="#fff9d8"/><stop offset=".28" stop-color="#ffce66" stop-opacity=".77"/><stop offset="1" stop-color="#ffc75b" stop-opacity="0"/></radialGradient></defs>
+ <circle id="spark3d" fill="url(#sparkColor)" opacity="0"/>
+ <g id="viewer3d"></g>
+ <g id="impact3d">
+  <circle r="9" fill="#08131d99" stroke="#ffdb8e" stroke-width="1"/>
+  <circle r="4" fill="#ffdb8e"/>
+  <circle r="16" fill="transparent" data-handle="hit"/>
+ </g>
+</svg>
 <div id="inset" hidden></div><div id="notice" role="status"></div></div>
 <canvas id="scope" aria-hidden="true"></canvas>
 <div class="readout" aria-live="off">
@@ -945,7 +990,7 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 <h3>鐘の音を聴き比べる</h3>
 <p>サンプルがある鐘では、録音や映像の音と「鐘を撞く」で鳴らすモデリング音を聴き比べられます。</p>
 <h3>パラメータで音を変える</h3>
-<p>鐘の形や材質、撞木の重さ、打つ位置などを自由に調整して、音色や余韻を変えられます。</p>
+<p>鐘の形や材質、撞木の重さ、打つ位置などを自由に調整して、音色や余韻を変えられます。3Dではドラッグで視点を回せます。打撃後の鐘の変形は、見やすいように拡大してゆっくり表示します。</p>
 <h3>ランダマイズ</h3>
 <p>「すべてランダム」で設定をまとめて変えられます。サイコロを押すと、その項目だけが変わります。</p>
 <div class="guideLink"><a href="./bonsho-model.html" target="_blank" rel="noopener noreferrer" title="新しいタブで開く">物理モデリングについて<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>
@@ -4539,6 +4584,7 @@ function paintGuide(){
  let k=guideKey,marks='';
  const cut=cross||['wall','bodyRatio','belly','waistGauge','bowGauge','lipScale','returnPct','roofRatio','shoulder','crownPct'].includes(k);
  $('sectionPath').style.display=cut?'':'none';
+ stage3D.refresh(cut);
  const label=(x,y,text)=>{
    const width=Array.from(text).reduce((a,ch)=>a+(ch.charCodeAt(0)>255?17:10.5),19);
    return `<g transform="translate(${x} ${y}) scale(${Math.max(1,(innerWidth<600 ? .66 : .81)/diagram.pixelScale)})"><rect x="${-width/2}" y="-15" width="${width}" height="30" rx="6" fill="#0b171ef5" stroke="#fedca3" stroke-width="1"/><text y="6" text-anchor="middle" fill="#ffe4b4" font-family="sans-serif" font-size="17">${text}</text></g>`;
@@ -4627,7 +4673,7 @@ function paintGuide(){
  };
  const field=fields.find(f=>f[0]===k);
  const hint=descriptions[k]||(ids.includes(k)?'合金中の'+field[1]+'の割合':field?.[1]);
- $('editHint').textContent=hint||'金色の点を上下に、人を左右にドラッグ';
+ $('editHint').textContent=hint||(stage3D.enabled?'ドラッグで回転　・　金色の点で打点、人で距離を調整':'金色の点を上下に、人を左右にドラッグ');
  $('editHint').classList.toggle('active',!!hint);
  if(metalKey||k==='form'){
    marks+='<rect clip-path="url(#profile)" x="'+(-Math.max(R,radius(0),radius(.5)))+'" y="'+top+'" width="'+2*Math.max(R,radius(0),radius(.5))+'" height="'+diagram.H+'" fill="#ffcc72" opacity=".18"/>';
@@ -4713,6 +4759,7 @@ function cacheLayer(node,defs,bounds){
  image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
 function cacheArt(){
+ if(stage3D.enabled){clearTimeout(snapshotTimer);return}
  clearTimeout(snapshotTimer);
  snapshotTimer=setTimeout(()=>{
    const {W,H,F,rh,top,R}=diagram,defs=$('machine').querySelector('defs');
@@ -4815,7 +4862,7 @@ function drawBell(p){
  const hit=hitPoint(p),ty=bottom-hit.above*100*scale,L=p.length*scale;
  const w=timberOf(p),W=w.span*100*scale,rh=w.radius*100*scale;
  const arrival=-Math.asin(GAP*100/p.length),ground=bottom+rimHeight(p)*100*scale;
- diagram={y:ty,L,W,rh,cx,R,H,top,bottom,pivot,sy,radius,crown,px,p:{...p},ty,angle:toRad(p.angle),scale,F,ground,arrival};
+ diagram={pattern,mid,y:ty,L,W,rh,cx,R,H,top,bottom,pivot,sy,radius,crown,px,p:{...p},ty,angle:toRad(p.angle),scale,F,ground,arrival};
  diagram.x=strikerFace(diagram,0,ty);
  const tint=blendColor([['#f8c085',1400-p.woodDensity],['#773e20',p.woodDensity]]);
 
@@ -4927,10 +4974,10 @@ function floorArt({ground,cx}){
 // Compress the horizontal distance across the marked break only.
 const listenerBase=()=>Math.max(1.33,Math.max(diagram.p.upper,diagram.p.middle,diagram.p.diameter)/200+.5);
 const listenerSpan=d=>listenerBase()+.98*Math.log(d/.5)/Math.log(200);
-function listenerArt(d){
+function listenerArt(d,pixelScale=diagram.pixelScale){
  const {cx,ground,scale}=diagram,s=scale,x=cx-listenerSpan(d)*100*s;
  const mid=(x+cx)/2,y=ground+20;
- const size=Math.max(17,(innerWidth<600?10:13)/(diagram.pixelScale||.6));
+ const size=Math.max(17,(innerWidth<600?10:13)/(pixelScale||.6));
  return `<ellipse cx="${x}" cy="${ground+1}" rx="${25*s}" ry="4" fill="#050d13" opacity=".76"/>
  <g transform="translate(${x} ${ground}) scale(${s})" stroke-linejoin="round">
   <path d="M-12-88L10-88Q14-75 12-64L15-43L11-8L13-5L23-2V0H6L4-4L3-34L-5-58Z" fill="#101e28" stroke="#95a9ad" stroke-width=".55"/>
@@ -5032,11 +5079,16 @@ function fitInstrument(){
 function handles(){
  const scene=$('scene'),machine=$('machine');
  let drag=null,skipClick=false;
- const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(machine.getScreenCTM().inverse());
+ const point=e=>stage3D.enabled?stage3D.point(e):new DOMPoint(e.clientX,e.clientY).matrixTransform(machine.getScreenCTM().inverse());
  scene.addEventListener('pointerdown',e=>{
+   if(drag||e.button!==0)return;
    skipClick=false;
    const k=e.target.dataset.handle;
-   if(!k||e.button!==0)return;
+   if(!k&&stage3D.enabled){
+     drag={id:e.pointerId,k:'view',x:e.clientX,y:e.clientY};
+     scene.setPointerCapture(e.pointerId);return;
+   }
+   if(!k)return;
    e.preventDefault();skipClick=true;
    if(k==='hit'&&(swing||pending))return;
    const pt=point(e);
@@ -5046,13 +5098,19 @@ function handles(){
  });
  scene.addEventListener('pointermove',e=>{
    if(!drag||drag.id!==e.pointerId)return;
+   if(drag.k==='view'){
+     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+     if(!skipClick&&Math.hypot(dx,dy)<5)return;
+     skipClick=true;stage3D.rotate(dx,dy);
+     drag.x=e.clientX;drag.y=e.clientY;return;
+   }
    const pt=point(e),{k}=drag;
    const val=k==='hit'?limit(+(drag.hit-(pt.y-drag.pt.y)/diagram.H*100).toFixed(2),1,85):
      limit(Math.round(200**((drag.d-(pt.x-drag.pt.x)/(diagram.scale*100)-listenerBase())/.98))*.5,.5,100);
    if(current[k]!==val){current=withValue(current,k,val);update(k)}
  });
- scene.addEventListener('lostpointercapture',()=>{drag=null});
- scene.onclick=e=>{if(!skipClick&&!e.target.dataset.handle)play();skipClick=false};
+ scene.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId){drag=null;stage3D.end()}});
+ scene.onclick=e=>{if(!drag&&!skipClick&&!e.target.dataset.handle)play();skipClick=false};
 }
 
 'use strict';
@@ -6976,6 +7034,7 @@ function showParts(p,world=null,impact=0){
  const bodies=world?.bodies||[...p.rubble,...(p.wear.pose||[])];
  const snapped=bodies.some(a=>a.cord);
  const face=world?.face??p.wear.face??0;
+ stage3D.parts(bodies,world,impact,face,snapped);
  const x=snapped?diagram.x-160*face:diagram.cx;
  layer.setAttribute('transform',`translate(${x} ${diagram.ground})`);
  const draw=makeActors(layer,bodies);
@@ -7085,6 +7144,7 @@ function applyDent(s){
    current={...current,rubble:s.world.rest};
    showParts(current,s.world,s.impact);
  }
+ stage3D.damage(current,metal);
  review(s.world,s.impact);
  const b=basics(current);
  damageView(current);highlights(current,b);schedulePreview();
@@ -7846,6 +7906,7 @@ function frame(){
      if(!$('ripples').firstChild)$('ripples').innerHTML=`<circle cx="${diagram.x}" cy="${diagram.y}" r="16" fill="url(#contactGlow)" opacity=".58" stroke="none"/>`;
    }else if($('ripples').firstChild)$('ripples').replaceChildren();
  }
+ stage3D.paint(t);
  plot();
  if(swing||(voices.length&&(labMode||t-impactTime<40)))startFrame();
 }
@@ -8191,6 +8252,642 @@ $('runBatch').onclick=async()=>{
  }catch(e){fail(e.name==='Error'?e.message:'録音を読み込めませんでした。短いWAVでお試しください。')}
 };
 
+
+// A depth-tested 3D instrument in metres, +y downward and +x toward the striker.
+// Keep the standalone HTML usable with WebGL disabled, including offline.
+const stage3D=(()=>{
+ const canvas=$('solid'),screen=canvas.getContext('2d'),scene=$('scene'),overlay=$('rigOverlay');
+ const {sin,cos,sqrt,abs,max,min,hypot}=Math,tau=TAU,pi=PI;
+ const lowMotion=matchMedia('(prefers-reduced-motion: reduce)');
+ const matte=1,edge=2,cutFace=3,inner=4,wood=5,endgrain=6,rope=7,iron=8,scar=9;
+ const cache=document.createElement('canvas'),ctx2=cache.getContext('2d');
+ let active=true,cam=-.48,pitch=-.155,zoom=1,request=0,base=null,view=null,metal=null;
+ let shell,log,cut=false,broken=null,lastRender=-1;
+ let dirty=true,rotating=false,disabled=false;
+ const clamp=limit;
+ // Indexed grids with smoothly averaged normals. The third coordinate is depth,
+ // including on the striker ends, suspension, interior, and broken pieces.
+ function mesh(){
+  const vertices=[],indices=[];
+  function grid(nx,ny,fn,part,rev=false,loop=false){
+   const start=vertices.length,N=nx+1;
+   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++)vertices.push(fn(i/nx,j/ny,i,j));
+   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+    const k=start+j*N+i,v=vertices[k];
+    const l=vertices[i?k-1:loop?k+nx-1:k],r=vertices[i<nx?k+1:loop?k-nx+1:k];
+    const t=vertices[j?k-N:k],b=vertices[j<ny?k+N:k];
+    const ax=r[0]-l[0],ay=r[1]-l[1],az=r[2]-l[2],bx=b[0]-t[0],by=b[1]-t[1],bz=b[2]-t[2];
+    const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx;
+    const scale=(rev?-1:1)/(sqrt(x*x+y*y+z*z)||1);
+    const tex=v[3]||0;
+    v[3]=x*scale;v[4]=y*scale;v[5]=z*scale;v[6]=part;v[7]=tex;
+    if(i<nx&&j<ny)indices.push(k,k+1,k+N,k+1,k+N+1,k+N);
+   }
+  }
+  function pack(){
+   const length=vertices.length,a=new Float32Array(length*8);
+   for(let i=0;i<length;i++)a.set(vertices[i],8*i);
+   return {a,tris:Uint32Array.from(indices),colors:new Float32Array(length*3)};
+  }
+  return {grid,pack};
+ }
+ // Match the FEM section, casting variation and temple relief dimensions.
+ function bell(p,open,pattern){
+  const {grid,pack}=mesh(),H=p.height/100,R=p.diameter/200,cap=H*crownPart(p),run=sideLength(p);
+  const {h,wire}=headStock(p,1),N=open?40:80;
+  const angle=u=>open?pi*(.5+u):tau*u;
+  const ring=(r,y,a)=>[r*sin(a),y,r*cos(a)];
+  const width=t=>widthAt(p,clamp(t,0,1))/200;
+  const rows=section(p,1);
+  const innerWall=rows.map(([r,y,ri])=>y<cap-1e-7?null:stockSlice(p,clamp((y-cap)/run,0,1),r,r-ri,128));
+  function vertex(u,j,inside){
+   const [r,y,ri,yi]=rows[j],theta=angle(u);
+   const ratio=innerWall[j]?.[Math.round((theta-pi*.5)*128/tau+128)&127]??1;
+   return ring(inside?r-(r-ri)*ratio:r,inside?yi:y,theta);
+  }
+  const last=rows.length-1;
+  for(const side of [false,true])grid(N,last,(u,v,i,j)=>vertex(u,j,side),side?inner:matte,side,!open);
+  grid(N,1,(u,v)=>vertex(u,last,v),edge,false,!open);
+  if(open)for(const side of [0,1])grid(1,last,(u,v,i,j)=>vertex(side,j,u),cutFace,!!side);
+  const band=min(.0001*p.wall,.013*R,.0095*run);
+  const rowsN=pattern?.rows||4,cols=pattern?.cols||8;
+  const seat=pattern&&templeOriginal?templeOriginal.hit/100:.34;
+  const hit=clamp((H*(1-seat)-cap)/run,0,1);
+  const disk=min(width(hit)*.26,.097*H,R*(pattern?.seat||p.diameter*.216)/p.diameter);
+  const pt=pattern?.plain ? .26 : .34,stud=min(.37*(pt-.05)*run/(rowsN+1),.46*width(0)/cols);
+  // Place bands on the surface, never spanning the open cut.
+  for(const t of [.017,.05,pt,pt+.023,hit-disk/run,hit,hit+disk/run,.89,.955,.996]){
+   if(t<=0||t>=1)continue;
+   grid(N,4,(u,v)=>{
+    const k=t+2.1*band/run*(v-.5);
+    return ring(width(k)+band*(sin(pi*v)-.09),cap+run*k,angle(u));
+   },edge,false,!open);
+  }
+  for(let m=0;m<4;m++){
+   if(open&&(m===0||m===3))continue;
+   for(const offset of [.067,.933]){
+    grid(4,20,(u,v)=>{
+     const a=(m+offset)*pi/2+(u-.5)*1.85*band/width(v);
+     return ring(width(v)+band*(.93*sin(pi*u)-.09),cap+run*v,a);
+    },edge);
+   }
+   for(let j=0;j<rowsN;j++)for(let k=0;k<cols;k++){
+    const t=.05+(pt-.05)*(j+1)/(rowsN+1),a=(m+.137+.726*k/(cols-1))*pi/2;
+    const y=cap+run*t,r=width(t);
+    grid(8,4,(u,v)=>{
+     const d=(v-.5)*pi*.98,s=stud*cos(d),z=r+s*(.5+.5*cos(u*tau)),x=s*sin(u*tau);
+     return [z*sin(a)+x*cos(a),y+stud*sin(d),z*cos(a)-x*sin(a)];
+    },edge,false,true);
+   }
+  }
+  for(const a of open?[pi]:[0,pi*.5,pi,pi*1.5]){
+
+   const petals=pattern?.petals||10;
+   const profile=[[.001,3.3],[.23,3.2],[.32,1.7],[.60,1.7],[.76,.9],[.84,1.9],[.955,1.35],[1,-.25]];
+   grid(petals*6,profile.length-1,(u,v,i,j)=>{
+    const [part,z0]=profile[j],theta=u*tau,d=disk*part;
+    const dy=d*sin(theta),x=d*cos(theta),r=width(hit+dy/run);
+    const z=sqrt(max(0,r*r-x*x))+band*(z0+(j===3?cos(petals*theta)*.9:0));
+    return [z*sin(a)+x*cos(a),cap+run*hit+dy,z*cos(a)-x*sin(a)];
+   },edge,true,true);
+  }
+  // Double bronze loops and their saddle.
+  for(const side of [-1,1]){
+   grid(36,10,(u,v)=>{
+    const a=u*tau,b=v*tau,r=.306*h+wire*cos(b);
+    return [side*.251*h+r*cos(a),-.50*h+r*sin(a),wire*sin(b)];
+   },edge,true,true);
+   grid(16,8,(u,v)=>{
+    const t=pi*(v-.5)*.996,r=cos(t);
+    return [side*.4*h+r*.22*h*sin(u*tau),-.185*h+.16*h*sin(t),r*.149*h*cos(u*tau)];
+   },edge,false,true);
+  }
+  grid(36,6,(u,v)=>[.74*h*sin(u*tau)*(.88+sin(pi*v)*.12),wire*(v*1.75-1.53),.28*h*cos(u*tau)*(.88+sin(pi*v)*.12)],edge,false,true);
+  const obj=pack(),a=obj.a;
+  obj.form=new Float32Array(a.length/8*6);
+  obj.H=H;obj.cap=cap;obj.R=R;obj.h=h;
+  const rnd=randomSource(501);
+  for(let i=0,j=0;i<a.length;i+=8,j+=6){
+   const y=a[i+1],theta=Math.atan2(a[i],a[i+2]),r=hypot(a[i],a[i+2]);
+   a[i+7]=.053*sin(theta*7+y*8)+.04*sin(theta*24-y*3)+.09*(rnd()-.5);
+   obj.form[j]=sin(theta);obj.form[j+1]=cos(theta);
+   if(y>=cap)for(const d of p.dents){
+    const off=1-sin(theta),dist=(y-d.z)**2+2*off*r*r;
+    const shift=min(.88*r,(d.depth+(d.broken?d.plug:0))*Math.exp(-.5*dist/max(1e-9,d.size**2)));
+    a[i]-=shift*sin(theta);a[i+2]-=shift*cos(theta);
+    if(dist<(d.plug||0)**2||shift>.15*d.size)a[i+6]=scar;
+   }
+  }
+  return obj;
+ }
+ // Cylindrical timber including end grain, iron hoops and rope lashings.
+ function striker(length,r,density,half=0,wear=null){
+  const {grid,pack}=mesh(),rng=randomSource(705),rings=48;
+  const grain=Array.from({length:rings},()=>.13*(rng()-.5));
+  function offset(u,end){
+   if(half&&end===(half===1?1:0))return .19*r*(sin(u*7*tau)+.4*cos(u*13*tau));
+   return end?0:-r*.32;
+  }
+  grid(rings,9,(u,v,i)=>{
+   const t=u*tau,fractured=half&&v===(half===1?1:0);
+   const xx=v*length+(fractured?offset(u,v):0);
+   return [xx,r*sin(t),r*cos(t),grain[i%rings]+.05*sin(9*t+v*5)+(500-density)/2950];
+  },wood,true,true);
+  for(const side of [0,1]){
+   grid(rings,12,(u,v)=>{
+    const d=max(.0001,v)*r,s=side?1:-1;
+    const loss=side===0&&wear?.chips?max(0,cos(3*tau*u))*.11*r*v:0;
+    const fractured=half&&side===(half===1?1:0);
+    const x=length*side+(fractured?offset(u,side)*v:!side?offset(u,0)*sqrt(1-v*v)+loss:0);
+    return [x,d*sin(u*tau),d*cos(u*tau),.09*cos(v*6*pi)+.016*sin(u*tau*7)+s*.03];
+   },endgrain,!side,true);
+  }
+  for(const f of [.05,.235,.77,.95]){
+   if(half===1&&f>.5||half===2&&f<.5)continue;
+   const x=length*(half?f*2-(half-1):f),binding=f>.1&&f<.9;
+   const w=min(.065,length*.047,r*.48);
+   grid(rings,10,(u,v)=>{
+    const rad=r+min(v*20,1,(1-v)*20)*w*(.15+.056*sin(v*8*pi));
+    return [x+w*(v-.5),rad*sin(u*tau),rad*cos(u*tau),.12*sin(v*8*pi)];
+   },binding?rope:iron,true,true);
+  }
+  return pack();
+ }
+ function chip(q){
+  const {grid,pack}=mesh();
+  grid(9,5,(u,v)=>{
+   const t=(v-.5)*pi*.99,r=q.r*cos(t)*(1+.16*cos(3*u*tau));
+   return [r*sin(u*tau),q.r*sin(t),.7*r*cos(u*tau)];
+  },q.mat.wood?wood:edge,false,true);
+  return pack();
+ }
+ // Static mesh buffers. Only the orbit, pose and four modal coefficients
+ // need to change during a normal strike. Share lighting with the CPU path.
+ function hardware(){
+  const layer=$('depthLayer');
+  const gl=layer.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',failIfMajorPerformanceCaveat:true});
+  if(!gl)return null;
+  const prog=gl.createProgram();
+  function compile(type,code){
+   const shader=gl.createShader(type);
+   gl.shaderSource(shader,code);gl.compileShader(shader);gl.attachShader(prog,shader);gl.deleteShader(shader);
+  }
+  compile(gl.VERTEX_SHADER,`#version 300 es
+   layout(location=0) in vec3 vertex;
+   layout(location=1) in vec3 light;
+   layout(location=2) in vec2 radial;
+   layout(location=3) in vec4 mode;
+   uniform vec4 orbit,screen,pose,pivot,weight;
+   uniform float middle,accent;
+   out vec3 shade;
+   void main(){
+    float d=dot(mode,weight);
+    vec3 v=vertex-vec3(pivot.xy,0.);
+    v.xz+=radial*d;
+    vec2 p=pose.xy+mat2(pose.z,pose.w,-pose.w,pose.z)*v.xy;
+    vec2 xz=mat2(orbit.x,-orbit.y,orbit.y,orbit.x)*vec2(p.x,v.z);
+    vec2 yz=mat2(orbit.z,-orbit.w,orbit.w,orbit.z)*vec2(p.y-middle,xz.y);
+    gl_Position=vec4(screen.xy+screen.zw*vec2(xz.x,yz.x),-yz.y/128.,1.);
+    float strength=min(.42,abs(d)*accent);
+    shade=(light+strength*(d>0.?vec3(85.,60.,3.):vec3(-28.,60.,113.)))/255.;
+   }`);
+  compile(gl.FRAGMENT_SHADER,`#version 300 es
+   precision highp float;
+   in vec3 shade;
+   out vec4 color;
+   void main(){
+    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    color=vec4(shade+(grain-.5)*.051,1.);
+   }`);
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){gl.deleteProgram(prog);return null}
+  gl.useProgram(prog);gl.enable(gl.DEPTH_TEST);
+  const u={};
+  for(const name of ['orbit','screen','pose','pivot','weight','middle','accent'])u[name]=gl.getUniformLocation(prog,name);
+  const buffers=new Map();
+  function begin(){
+   const {A,B,P,T,unit,cx,cy,w,h,middle}=view;
+   if(layer.width!==canvas.width||layer.height!==canvas.height){layer.width=canvas.width;layer.height=canvas.height}
+   gl.viewport(0,0,layer.width,layer.height);
+   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   gl.uniform4f(u.screen,2*cx/w-1,1-2*cy/h,2*unit/w,-2*unit/h);
+   gl.uniform4f(u.orbit,A,B,P,T);gl.uniform1f(u.middle,middle);
+   for(const b of buffers.values())b.used=false;
+  }
+  function render(obj,x,y,C,S,ax,ay,flex,lit){
+   let b=buffers.get(obj);
+   if(!b){
+    b={vao:gl.createVertexArray(),all:[]};
+    buffers.set(obj,b);gl.bindVertexArray(b.vao);
+    const upload=(data,target=gl.ARRAY_BUFFER)=>{
+     const v=gl.createBuffer();b.all.push(v);
+     gl.bindBuffer(target,v);gl.bufferData(target,data,gl.STATIC_DRAW);return v;
+    };
+    const attribute=(index,n,stride,offset=0)=>{
+     gl.vertexAttribPointer(index,n,gl.FLOAT,false,stride,offset);
+     gl.enableVertexAttribArray(index);
+    };
+    upload(obj.a);attribute(0,3,32);
+    b.color=upload(obj.colors);attribute(1,3,12);
+    if(obj.form){
+     b.form=upload(obj.form);b.body=obj.body;
+     attribute(2,2,24);attribute(3,4,24,8);
+    }
+    upload(obj.tris,gl.ELEMENT_ARRAY_BUFFER);
+   }else{
+    gl.bindVertexArray(b.vao);
+    if(lit){gl.bindBuffer(gl.ARRAY_BUFFER,b.color);gl.bufferSubData(gl.ARRAY_BUFFER,0,obj.colors)}
+    if(b.body!==obj.body){
+     gl.bindBuffer(gl.ARRAY_BUFFER,b.form);gl.bufferSubData(gl.ARRAY_BUFFER,0,obj.form);b.body=obj.body;
+    }
+   }
+   b.used=true;
+   gl.uniform4f(u.pose,x,y,C,S);gl.uniform4f(u.pivot,ax,ay,0,0);
+   gl.uniform1f(u.accent,obj.R?10/obj.R:0);
+   if(flex)gl.uniform4fv(u.weight,flex);else gl.uniform4f(u.weight,0,0,0,0);
+   gl.drawElements(gl.TRIANGLES,obj.tris.length,gl.UNSIGNED_INT,0);
+  }
+  function finish(){
+   for(const [obj,b] of buffers)if(!b.used){
+    for(const v of b.all)gl.deleteBuffer(v);
+    gl.deleteVertexArray(b.vao);buffers.delete(obj);
+   }
+  }
+  layer.addEventListener('webglcontextlost',()=>{
+   gpu=null;layer.hidden=true;refresh();
+  });
+  layer.hidden=false;
+  return {begin,render,finish};
+ }
+ let gpu=null;
+ try{gpu=hardware()}catch{/* Software rendering remains available. */}
+
+ // Compact software rasterizer. The depth test also handles a striker which
+ // crosses in front of or behind the bell as the camera orbits.
+ let W=0,H=0,image,depth,pixels,noise;
+ function allocate(w,h){
+  W=w;H=h;cache.width=W;cache.height=H;
+  image=ctx2.createImageData(W,H);pixels=image.data;depth=new Float32Array(W*H);
+  noise=new Float32Array(W*H);
+  const random=randomSource(604);
+  for(let i=0;i<noise.length;i++)noise[i]=(random()+random()-1)*12;
+ }
+ function raster(p,tri){
+  for(let i=0;i<tri.length;i+=3){
+   const a=tri[i]*6,b=tri[i+1]*6,c=tri[i+2]*6;
+   const x=p[a],y=p[a+1],bx=p[b]-x,by=p[b+1]-y,cx=p[c]-x,cy=p[c+1]-y,area=bx*cy-cx*by;
+   if(abs(area)<.00001)continue;
+   const x0=max(0,Math.ceil(x+min(0,bx,cx))),x1=min(W-1,Math.floor(x+max(0,bx,cx)));
+   const y0=max(0,Math.ceil(y+min(0,by,cy))),y1=min(H-1,Math.floor(y+max(0,by,cy)));
+   if(x0>x1||y0>y1)continue;
+   const ux=cy/area,uy=-cx/area,vx=-by/area,vy=bx/area;
+   for(let row=y0;row<=y1;row++){
+    let u=(x0-x)*ux+(row-y)*uy,v=(x0-x)*vx+(row-y)*vy;
+    for(let col=x0,k=row*W+x0;col<=x1;col++,k++,u+=ux,v+=vx){
+     const w=1-u-v;
+     if(w<-.0001||u<-.0001||v<-.0001)continue;
+     const z=w*p[a+2]+u*p[b+2]+v*p[c+2];
+     if(z<=depth[k])continue;
+     depth[k]=z;
+     const h=noise[k],idx=4*k;
+     pixels[idx]=w*p[a+3]+u*p[b+3]+v*p[c+3]+h;
+     pixels[idx+1]=w*p[a+4]+u*p[b+4]+v*p[c+4]+h;
+     pixels[idx+2]=w*p[a+5]+u*p[b+5]+v*p[c+5]+h;
+     pixels[idx+3]=255;
+    }
+   }
+  }
+ }
+ function pow12(t){const c=t*t*t;return c*c*c*c}
+ function light(obj,A,B,P,T,C,S){
+  if(obj.A===A&&obj.B===B&&obj.T===T&&abs(obj.S-S)<.009&&abs(obj.C-C)<.009)return false;
+  Object.assign(obj,{A,B,T,C,S});
+  const {a,colors}=obj;
+  for(let i=0,j=0;i<a.length;i+=8,j+=3){
+   const side=a[i+3]*C-a[i+4]*S,up=a[i+3]*S+a[i+4]*C,nd=a[i+5]*A-side*B;
+   const nx=side*A+a[i+5]*B,ny=up*P+T*nd,nz=P*nd-up*T;
+   const kind=a[i+6],pat=a[i+7];
+   const sun=max(0,-nx*.69-ny*.53+nz*.49),rim=max(0,.85*nx-.33*ny+.39*nz);
+   const spec=pow12(max(0,-nx*.41-.245*ny+.877*nz));
+   const shine=(spec*(.69+1.18*spec)+1.28*pow12(rim))*68;
+   const fresnel=(1-abs(nz))**2;
+   let red,green,blue;
+   if(kind===cutFace){
+    red=245;green=190;blue=104;
+   }else if(kind===scar){
+    red=59;green=43;blue=38;
+   }else if(kind>=wood){
+    const brightness=.38+.70*sun+.39*rim+pat-.14*ny;
+    const k=kind===iron ? .32 : kind===endgrain ? .84 : kind===rope ? 1.18 : 1;
+    red=196*k*brightness+shine*.26;green=129*k*brightness+shine*.29;blue=73*k*brightness+shine*.25+fresnel*21;
+   }else{
+    const trim=kind===edge,k=kind===inner ? .30 : trim ? 1.14 : 1;
+    const key=(.33+.71*sun+.32*rim+pat)*k,light=shine*k+fresnel*(kind===inner?17:68);
+    red=(metal[0]+(trim?47:0))*key+light+pat*47;
+    green=(metal[1]+(trim?20:0))*key+.95*light;
+    blue=(metal[2]-(trim?8:0))*key+.75*light-pat*41;
+   }
+   colors[j]=red;colors[j+1]=green;colors[j+2]=blue;
+  }
+  return true;
+ }
+ function draw(obj,ox,oy,rot,anchorX=0,anchorY=0,flex=null){
+  const {a,colors,form}=obj,C=cos(rot),S=sin(rot);
+  const {A,B,P,T,unit,cx,cy,middle}=view;
+  const lit=light(obj,A,B,P,T,C,S);
+  if(gpu){gpu.render(obj,ox,oy,C,S,anchorX,anchorY,flex,lit);return}
+  const pos=obj.pos??=new Float32Array(obj.a.length/8*6);
+  const u=unit*W/view.w,v=unit*H/view.h,lx=cx*W/view.w,ly=cy*H/view.h;
+  for(let i=0,j=0;i<a.length;i+=8,j+=6){
+   let x=a[i]-anchorX,y=a[i+1]-anchorY,z=a[i+2],d=0;
+   if(flex){
+    d=form[j+2]*flex[0]+form[j+3]*flex[1]+form[j+4]*flex[2]+form[j+5]*flex[3];
+    x+=d*form[j];z+=d*form[j+1];
+   }
+   const xx=ox+x*C-y*S,yy=oy+x*S+y*C-middle,zz=z*A-xx*B;
+   pos[j]=lx+(xx*A+z*B)*u;pos[j+1]=ly+(yy*P+zz*T)*v;pos[j+2]=zz*P-yy*T;
+   const k=j/2,strength=d?min(.42,abs(d)*10/obj.R):0;
+   pos[j+3]=colors[k]+strength*(d>0?85:-28);
+   pos[j+4]=colors[k+1]+strength*60;
+   pos[j+5]=colors[k+2]+strength*(d>0?3:113);
+  }
+  raster(pos,obj.tris);
+ }
+ function displacement(b,obj){
+  // Nine signed FEM samples along each meridian, rotated around the strike
+  // axis. Use the low bending branches; other modes remain in the audio.
+  const f=obj.form,a=obj.a;
+  for(let i=0,j=0;i<a.length;i+=8,j+=6){
+   const z=(obj.H-a[i+1])/(obj.H-obj.cap),theta=Math.atan2(a[i+2],a[i]);
+   let k=0;while(k<stations.length-2&&stations[k+1]<z)k++;
+   const u=clamp((z-stations[k])/(stations[k+1]-stations[k]),0,1);
+   for(let n=2;n<=5;n++){
+    const shape=b.sections[n]?.values;
+    const val=shape?shape[k]+(shape[k+1]-shape[k])*u:0;
+    f[j+n]=cos(theta*n)*val*clamp((1-z)/.05,0,1)*min(obj.R,hypot(a[i],a[i+2]));
+   }
+  }
+  obj.body=b;
+ }
+ function vibration(t){
+  if(lowMotion.matches||!motions.length)return null;
+  const levels=[0,0,0,0];
+  let playing=false;
+  for(const m of motions){
+   const age=t-m.impact;
+   if(age<0||age>9)continue;
+   const b=m.b;
+   if(!m.bending){
+    const modes=b.list.filter(q=>q.n>=2&&q.n<=5&&q.branch===0&&!q.wood&&q.freq>0);
+    // Impulsive excitation: modal velocity scales with the contact
+    // projection. Displacement adds the inverse angular frequency.
+    const weights=modes.map(q=>abs(q.drive||q.point||0)/q.freq);
+    const total=weights.reduce((s,x)=>s+x,0)||1;
+    const fundamental=modes.find(q=>q.n===2)?.freq||b.f||50;
+    const speed=min(.045,1.48/fundamental,5.5/max(1,...modes.map(q=>q.freq)));
+    m.bending=modes.map((q,i)=>({index:q.n-2,weight:weights[i]/total,rate:tau*q.freq*speed,alpha:q.alpha}));
+   }
+   if(!swing&&shell.body!==b&&m===motions.at(-1))displacement(b,shell);
+   const gain=.084*min(1,sqrt(b.speed/1.7))*Math.exp(-.42*age);
+   for(const q of m.bending){
+    levels[q.index]-=gain*q.weight*sin(q.rate*age)*Math.exp(-q.alpha*age);
+   }
+   playing=true;
+  }
+  return playing?levels.map(v=>clamp(v,-.09,.09)):null;
+ }
+ function position(x,y,z=0){
+  const {cx,cy,unit,A,B,P,T,middle}=view;
+  return [cx+(x*A+z*B)*unit,cy+((y-middle)*P+(z*A-x*B)*T)*unit];
+ }
+ function layout(){
+  const p=base.p,w=scene.clientWidth,h=scene.clientHeight;
+  const {H}=shell,ground=H+rimHeight(p),top=-shell.h;
+  const A=cos(cam),B=sin(cam),P=cos(pitch),T=sin(pitch);
+  const fullW=max(p.upper,p.middle,p.diameter)*.005;
+  const span=base.W/160,rad=base.rh/160;
+  const far=(base.x-base.cx+GAP*160+base.L*sin(base.angle))/160+span;
+  const hitY=(base.y-base.top)/160;
+  const lift=hitY-base.L/160*(cos(base.arrival)-cos(base.angle));
+  const left=min(-fullW,far*A-rad),right=max(fullW,far*A+rad);
+  const baseY=ground*P,lo=min(top*P-.16*shell.h,shell.cap*P-fullW*abs(T),lift*P-far*B*T-rad,baseY-max(1.7,p.micHeight)*P);
+  const hi=max(baseY,H*P+abs(T)*fullW,hitY*P+rad,hitY*P-far*B*T+rad);
+  const topPad=w<=520?38:52,bottomPad=w<=520?32:47;
+  const unit=max(.5,min((w-30)/(right-left+1.89),(h-topPad-bottomPad)/max(.3,hi-lo)))*zoom;
+  // Keep the bell in the frame as the viewer zooms in, even if the
+  // long end of the striker leaves the frame.
+  const cx=w/2-min(unit,unit/zoom)*(left+right-1.58)/2;
+  const middle=(hi+lo)/(2*P),cy=(h+topPad-bottomPad)/2;
+  view={A,B,P,T,w,h,unit,middle,cx,cy,ground,hitY,far,left,right,rad,span};
+  view.floor=position(0,ground)[1];
+  const dpr=min(max(1.45,devicePixelRatio||1),2,1350/w,1250/h);
+  const cw=Math.round(w*dpr),ch=Math.round(h*dpr);
+  if(cw!==canvas.width||ch!==canvas.height){canvas.width=cw;canvas.height=ch}
+  screen.setTransform(cw/w,0,0,ch/h,0,0);
+  overlay.setAttribute('viewBox','0 0 '+w+' '+h);
+  const space=listenerSpan(p.distance)-listenerBase();
+  const x=cx+(left-.48-space)*unit,s=unit*P/160;
+  const dx=base.cx-listenerSpan(p.distance)*160;
+  const art=listenerArt(p.distance,s);
+  $('viewer3d').innerHTML='<g transform="translate('+x+' '+view.floor+') scale('+s+') translate('+(-dx)+' '+(-base.ground)+')">'+art+'</g>';
+  $('viewer3d').style.display=x<12?'none':'';
+  dirty=false;
+ }
+ function deck(){
+  const c=screen,{unit:U,w,h,floor:y,cx}=view;
+  c.clearRect(0,0,w,h);
+  const depth=max(9,.145*U),gradient=c.createLinearGradient(0,y-depth,0,h);
+  gradient.addColorStop(0,'#35484e');gradient.addColorStop(.37,'#172b33');gradient.addColorStop(1,'#0c1820');
+  c.fillStyle=gradient;c.fillRect(0,y-depth,w,max(0,h-y+depth));
+  c.strokeStyle='#8ca3a97a';c.lineWidth=1;c.beginPath();c.moveTo(0,y-depth);c.lineTo(w,y-depth);c.stroke();
+  for(let i=0;i<8;i++){
+   const py=y-depth+(.04+i*.156+i*i*.032)*U;
+   c.fillStyle='#09151b8f';c.fillRect(0,py,w,1);c.fillStyle='#bfd7d224';c.fillRect(0,py+1,w,1);
+  }
+  const r=U*shell.R;
+  c.save();c.translate(cx,y);c.scale(r,max(2,.115*r));const shadow=c.createRadialGradient(0,0,0,0,0,1.39);
+  shadow.addColorStop(0,'#00050cee');shadow.addColorStop(.55,'#02091096');shadow.addColorStop(1,'#06111500');
+  c.fillStyle=shadow;c.fillRect(-1.4,-1.4,2.8,2.8);c.restore();
+ }
+ function line(a,b,width,stroke){
+  screen.beginPath();screen.moveTo(a[0],a[1]);screen.lineTo(b[0],b[1]);screen.lineWidth=width;screen.strokeStyle=stroke;screen.stroke();
+ }
+ function cord(x,y,xx,yy,steel=false){
+  const from=position(x,y),to=position(xx,yy),far=[from[0],-2];
+  const w=clamp(view.unit*(steel ? .042 : .028),1.65,7);
+  line(far,from,w+1,'#152125');line(far,from,w*.52,'#b39365');
+  line(from,to,w+1.1,'#271f16');line(from,to,w*.79,steel?'#6d817f':'#c99760');
+  screen.setLineDash([w*.7,w*.66]);line(from,to,w*.49,steel?'#d8d4bc':'#ffe3a6');screen.setLineDash([]);
+  screen.beginPath();screen.arc(...from,w*1.22,0,tau);screen.fillStyle='#493629';screen.fill();screen.strokeStyle='#bd9f6a';screen.lineWidth=1;screen.stroke();
+ }
+
+ // Keep the coordinates and phase of the existing rigid-body solver.
+ const debris=new WeakMap();
+ function fragment(q){
+  if(!debris.has(q))debris.set(q,q.cord?
+   striker(q.mat.L,q.r,base.p.woodDensity,q.cord.dx<0?1:2):chip(q));
+  return debris.get(q);
+ }
+ function pieces(time){
+  if(!broken)return false;
+  const {bodies,world,impact,face,snapped}=broken;
+  const age=world?clamp(time-impact,0,PIECE_END):PIECE_END;
+  const shift=snapped?(base.x-base.cx)/160-face:0,frame=age*PIECE_RATE;
+  const j=3*Math.floor(frame),f=frame%1;
+  let parted=false;
+  for(const q of bodies){
+   if(q.t>age)continue;
+   const sample=k=>q.path[j+k]*(1-f)+(q.path[j+k+3]??q.path[j+k])*f;
+   const x=shift+(q.path?sample(0):q.x),y=view.ground+(q.path?sample(1):q.y);
+   const angle=q.path?sample(2):q.angle;
+   if(q.cord){
+    parted=true;
+    cord(shift+q.cord.x,view.ground+q.cord.y,x+q.cord.dx*cos(angle),y+q.cord.dx*sin(angle));
+   }
+   draw(fragment(q),x,y,angle,q.cord?q.mat.L/2:0);
+  }
+  return parted;
+ }
+ function beam(t,turn){
+  let angle=timberAngle(t);
+  const strike=swing||released;
+  if(strike&&motions.length&&abs(t-strike.impact)<.22){
+   const q=t-strike.impact,face=strikerFace(base,turn-swingAt(strike.curve,q),base.y);
+   if(Number.isFinite(face))angle=Math.asin(clamp(sin(angle)+(.5+.5*cos(pi*q/.22))*(face-base.x)/base.L,-.99,.99));
+  }
+  const a=pose(angle,turn);
+  const x=(a.base-base.cx)/160,y=(a.v-base.top)/160;
+  const xx=x+a.dx/160,yy=y+a.dy/160;
+  if(!swing&&!released){
+   screen.beginPath();
+   for(let j=0;j<=32;j++){
+    const k=base.arrival+(a.a-base.arrival)*j/32;
+    screen.lineTo(...position(x+a.L*sin(k)/160,y+a.L*cos(k)/160));
+   }
+   screen.lineWidth=guideKey==='angle'?2:1;
+   screen.setLineDash([4,4]);screen.strokeStyle='#ffe5a789';screen.stroke();screen.setLineDash([]);
+  }
+  for(const f of [.235,.77])cord(x+view.span*f,y,xx+view.span*f,yy);
+  draw(log,xx,yy,0);
+ }
+ function marker(t,turn,pivot){
+  const r=edgeAt(base,base.y)/160,h=view.hitY-pivot;
+  const pt=position(r*cos(turn)-h*sin(turn),pivot+r*sin(turn)+h*cos(turn));
+  const age=t-impactTime;
+  const mark=$('impact3d'),flash=$('spark3d');
+  mark.setAttribute('transform','translate('+pt.join(' ')+')');
+  mark.style.display=swing||released&&age<.56?'none':'';
+  if(released&&age>=0&&age<.24&&!lowMotion.matches){
+   flash.setAttribute('cx',pt[0]);flash.setAttribute('cy',pt[1]);
+   flash.setAttribute('r',11+age*85);flash.setAttribute('opacity',1-age/.24);
+  }else flash.setAttribute('opacity',0);
+ }
+ function render(t,force=false){
+  if(!active||!diagram||dirty&&(!scene.clientWidth||!scene.clientHeight))return;
+  const interval=swing||t-impactTime<1.5 ? .014 : t-impactTime<9 ? .029 : .05;
+  if(!force&&!dirty&&t-lastRender<interval&&!(lastRender<impactTime&&impactTime<=t))return;
+  lastRender=t;
+  if(base!==diagram||!shell){
+   base=diagram;
+   const p=base.p;
+   shell=bell(p,cut,base.pattern);
+   metal=base.mid.match(/[a-f0-9]{2}/gi).map(c=>parseInt(c,16));
+   log=striker(base.W/160,base.rh/160,p.woodDensity,0,base.visualWear||p.wear);
+   dirty=true;
+  }
+  if(dirty)layout();
+  let turn=0;
+  for(const m of motions)turn+=swingAt(m.curve,t-m.impact);
+  // Prime the deformation field on the way down so the contact frame
+  // normally needs only the time-dependent modal weights.
+  if(swing?.world)for(const q of swing.world.bodies)fragment(q);
+  if(swing&&shell.body!==swing.b&&!lowMotion.matches)displacement(swing.b,shell);
+  const flex=vibration(t),pivot=(base.pivot-base.top)/160;
+  const live=rotating||swing||flex||broken?.world&&t-broken.impact<PIECE_END;
+  const ratio=live?min(1,740/canvas.width,620/canvas.height):1;
+  const w=Math.round(canvas.width*ratio),h=Math.round(canvas.height*ratio);
+  if(gpu)gpu.begin();
+  else{
+   if(w!==W||h!==H)allocate(w,h);
+   pixels.fill(0);depth.fill(-Infinity);
+  }
+  deck();
+  cord(0,pivot-shell.h*.43,0,pivot,true);
+  draw(shell,0,pivot,turn,0,pivot,flex);
+  if(!pieces(t))beam(t,turn);
+  if(gpu)gpu.finish();
+  else{
+   ctx2.putImageData(image,0,0);
+   screen.drawImage(cache,0,0,view.w,view.h);
+  }
+  marker(t,turn,pivot);
+ }
+ function paint(t,force=false){
+  try{render(t,force)}
+  catch(error){
+   console.error('3D display:',error);
+   if(gpu){gpu=null;$('depthLayer').hidden=true;refresh();return}
+   disabled=true;toggle(false);
+  }
+ }
+ function refresh(open=cut){
+  if(open!==cut){shell=null;cut=open}
+  dirty=true;
+  if(active&&!request)request=requestAnimationFrame(()=>{
+   request=0;paint(ctx?.currentTime||0,true);
+  });
+ }
+ function reset(){
+  cam=-.48;pitch=-.155;zoom=1;refresh();
+ }
+ function adjust(dx,dy,factor=1){
+  cam+=dx;pitch=clamp(pitch+dy,-1.18,1.18);zoom=clamp(zoom*factor,.72,2.1);refresh();
+ }
+ function toggle(on){
+  active=on&&!disabled;
+  scene.classList.toggle('solid',active);
+  $('orbitTools').hidden=!active;
+  $('viewMode').textContent=active?'2D':'3D';
+  $('viewMode').hidden=disabled;
+  $('viewMode').title=active?'2D表示に切り替える':'3D表示に切り替える';
+  $('cutaway').title=active?'鐘の手前半分を切って断面を表示':'鐘の右半分の断面を表示';
+  if(base)paintGuide();
+  refresh();
+ }
+ $('viewMode').onclick=()=>toggle(!active);
+ $('homeView').onclick=reset;
+ $('nearView').onclick=()=>adjust(0,0,1.16);
+ $('farView').onclick=()=>adjust(0,0,1/1.16);
+ scene.addEventListener('keydown',e=>{
+  if(!active||e.altKey||e.ctrlKey||e.metaKey)return;
+  const steps={ArrowLeft:[-.14,0],ArrowRight:[.14,0],ArrowUp:[0,-.11],ArrowDown:[0,.11],'+':[0,0,1.16],'-':[0,0,1/1.16]};
+  if(e.key==='0')reset();
+  else if(Object.hasOwn(steps,e.key))adjust(...steps[e.key]);
+  else return;
+  e.preventDefault();
+ });
+ toggle(true);
+ return {
+  get enabled(){return active},
+  refresh,paint,
+  parts(bodies,world,impact,face,snapped){broken={bodies,world,impact,face,snapped};refresh()},
+  damage(p,metalChanged){
+   if(!diagram)return;
+   // Keep the pre-impact wear snapshot for the next strike's contact
+   // calculation. A broken shaft does not itself change the bell mesh.
+   diagram.visualWear=p.wear;
+   if(metalChanged)shell=null;
+   else if(!p.wear.snapped)log=striker(diagram.W/160,diagram.rh/160,p.woodDensity,0,p.wear);
+   refresh();
+  },
+  point(e){return new DOMPoint(e.clientX*160/view.unit,e.clientY*160/(view.unit*view.P))},
+  rotate(dx,dy){
+   rotating=true;scene.classList.add('orbiting');
+   adjust(dx*.009,dy*.007);
+  },
+  end(){if(rotating){rotating=false;scene.classList.remove('orbiting');refresh()}}
+ };
+})();
 
 if(location.protocol==='file:')$('offline').parentElement.hidden=true;
 fillControls();landscape();
