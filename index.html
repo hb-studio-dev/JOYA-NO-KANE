@@ -7314,7 +7314,7 @@ function spectrumAtEar(p,b,d){
  const peaks=entries.filter(q=>q.amplitude>0&&q.freq>=10).slice(0,3);
  $('peaks').textContent=peaks.length?'強い順　'+peaks.map(q=>q.freq.toFixed(1)+' Hz').join(' / '):'この条件では発音しません。';
 }
-let analysisTimer,inspector,version=0,waiting=false,latest=null;
+let analysisTimer,inspector,version=0,waiting=false,queuedInspection=null,latest=null;
 const keyOf=p=>JSON.stringify(p);
 function showResult(p,d){
  updateComparison(p,d);
@@ -7363,35 +7363,45 @@ function showResult(p,d){
    row('直接音が届くまで',(Math.hypot(p.distance,b.sourceHeight-p.micHeight)/.343).toFixed(1)+' ms');
  $('detailValues').textContent=`${b.s.name}・${b.m.name}　鐘の質量は約 ${b.bellMass.toFixed(1)} kg、吊り下げた鐘の揺れの周期は約 ${(TAU/Math.sqrt(b.omega2)).toFixed(2)} 秒。計算した鐘の部分音は ${d.spectrum.filter(v=>!v.wood&&!v.air).length} 成分です。`;
 }
-function schedulePreview(base,field){
- const dragging=spectrumView.changed(base,field);
- clearTimeout(analysisTimer);
+function schedulePreview(base){
+ const immediate=spectrumView.changed(base);
+ clearTimeout(analysisTimer);queuedInspection=null;
  const key=keyOf(current),rev=++version;
  if(latest?.key===key){showResult(current,latest.result);warmHit();return}
  updateComparison(current,null);
  $('freq').textContent='…';$('calcState').textContent='解析中…';$('warning').textContent='';
  $('peaks').textContent='';$('numbers').setAttribute('aria-busy','true');$('partials').replaceChildren();
- if(dragging)return;
- analysisTimer=setTimeout(()=>{
-   const p=current;
-   if(waiting){inspector?.terminate();inspector=null}
+ const p=current;
+ // Keep the solver warm. If input outruns it, the next job is always
+ // the newest setting. Never publish a superseded result.
+ function finish(result){
+   waiting=false;
+   if(rev===version){
+     latest={key,result};showResult(p,result);spectrumView.model(p);warmHit();
+   }else queuedInspection?.();
+ }
+ function local(){
+   try{finish(inspect(p))}catch(e){
+     waiting=false;spectrumView.failed(p);
+     if(templeIndex>=0)$('cmpValues').innerHTML='<tr><td colspan="4">計算できません</td></tr>';$('calcState').textContent='計算できません';$('freq').textContent='—';
+     $('warning').textContent='形状の計算限界';console.error(e);
+   }
+ }
+ function run(){
+   if(waiting){queuedInspection=run;return}
+   queuedInspection=null;
    inspector??=engineWorker();
-   const accept=result=>{
-     if(rev!==version)return;
-     waiting=false;latest={key,result};showResult(current,result);spectrumView.model(p,result);warmHit();
-   };
-   const local=()=>{
-     try{accept(inspect(p))}catch(e){
-       waiting=false;if(templeIndex>=0)$('cmpValues').innerHTML='<tr><td colspan="4">計算できません</td></tr>';$('calcState').textContent='計算できません';$('freq').textContent='—';
-       $('warning').textContent='形状の計算限界';console.error(e);
-     }
-   };
    if(!inspector){local();return}
    waiting=true;
-   inspector.onmessage=e=>accept(e.data);
-   inspector.onerror=e=>{e.preventDefault();inspector.terminate();inspector=null;local()};
+   inspector.onmessage=e=>finish(e.data);
+   inspector.onerror=e=>{
+     e.preventDefault();inspector.terminate();inspector=null;
+     if(rev===version)local();else finish(null);
+   };
    inspector.postMessage({inspect:p});
- },95);
+ }
+ if(immediate&&window.Worker)run();
+ else analysisTimer=setTimeout(run,95);
 }
 
 let refresh=0;
@@ -7420,7 +7430,7 @@ function update(key){
  }
  const b=basics(current);
  $('speed').textContent=b.v.toFixed(2);$('energy').textContent=b.energy.toFixed(b.energy<1000?1:0);
- materialView(current,b);schedulePreview(b,key);
+ materialView(current,b);schedulePreview(b);
  if(labMode)refreshSection();
  highlights(current,b);
  if(key)showGuide(key);else hideGuide();
@@ -9048,17 +9058,16 @@ const spectrumView=(()=>{
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const bound=(v,a,b)=>Math.min(b,Math.max(a,v));
  const overlay=$('spectrumCursor'),pen=overlay.getContext('2d');
- let active=false,turning=false,revision=0,timer=0,worker=null,raf=0,clock=0;
+ let active=false,turning=false,revision=0,timer=0,worker=null,source=null,raf=0,clock=0;
  let requested='',shown='',drag=null,yaw=23,pitch=24,trace=null,hasLine=false;
  // UI time is in integer tenths. Each tick covers two analysis hops.
  let durationTicks=0,lo=0,hi=0;
- let rows=null,grid=null,preview=null,basisModel=null,draft=null;
- let measuredTicks=0,candidate=null,surface=null,transition=null;
+ let rows=null,grid=null,incoming=null;
+ function paint(){if(active&&!raf)raf=requestAnimationFrame(draw)}
 
- // Consume four seconds at a time, keeping the overlap between FFT windows.
- // A prepared mobile strike can supply the same stereo blocks on demand.
- function* analyzeSpectrum({p,body,buffered}){
-   const stream=buffered?null:render(p,false,body);
+ // The renderer produces the same 48 kHz stereo PCM as a strike.
+ // Run the windowed FFT in parallel, retaining the overlap between blocks.
+ function spectrumAnalyzer(emit){
    const N=16384,hop=SR/20,stride=769;
    const left=new Float32Array(BLOCK+N),right=new Float32Array(BLOCK+N);
    const w=new Float64Array(N),rev=new Uint16Array(N),re=new Float64Array(N),im=new Float64Array(N);
@@ -9071,13 +9080,14 @@ const spectrumView=(()=>{
    }
    const scale=1/(sum*sum);
    let frame=0,offset=0;
-   for(;;){
-     const block=buffered?(yield {read:offset}):stream.next().value;
+   return block=>{
+     if(block.base!==offset)throw Error("PCM order");
      const {n,base,last}=block,len=block.left.length;
      left.set(block.left,N);right.set(block.right,N);
      const ticks=Math.ceil(n*10/SR),start=frame;
      const end=last?ticks*2+1:Math.floor((base+len-N/2)/hop)+1;
      const part=new Float32Array((end-start)*stride);
+     let sent=start,stamp=performance.now();
      for(;frame<end;frame++){
        const begin=frame*hop-base+N/2;
        for(let j=0;j<N;j++){
@@ -9108,268 +9118,19 @@ const spectrumView=(()=>{
          if(!Number.isFinite(peak))throw Error('signal');
          part[(frame-start)*stride+j]=Math.max(-140,10*Math.log10(peak*scale+1e-16));
        }
+       // Publish completed windows during a block, without waiting for
+       // all four seconds or dispatching a message for every FFT bin.
+       const next=frame+1,done=next===end;
+       if(done||performance.now()-stamp>=16){
+         const packet=part.subarray((sent-start)*stride,(next-start)*stride);
+         const data=sent===start&&done?packet:packet.slice();
+         emit({part:data,start:sent,ticks,done,last:done&&last});
+         sent=next;stamp=performance.now();
+       }
      }
-     yield {part,start,ticks,last};
-     if(last)return;
      offset+=len;
      left.copyWithin(0,len,len+N);right.copyWithin(0,len,len+N);
-   }
- }
- // Bound the queue to one segment, including when the browser has no workers.
- function spectrumStep(state,message){
-   if(message.job)state.source=analyzeSpectrum(message.job);
-   return state.source.next(message.block).value;
- }
-
- // Keep the solved modes paired with their own STFT throughout a gesture.
- // A new solution refines the deformation, never the reference it started from.
- function model(p,d){
-   const key=keyOf(forStrike(p));
-   if(!active)return;
-   if(key!==requested){
-     if(key===shown&&rows&&!basisModel){
-       basisModel={p:{...p},d};remember(key,measuredTicks);
-     }
-     return;
-   }
-   draft=null;
-   candidate={p:{...p},d};
-   showModes(p,d.before,d,false);
- }
- // Between solves, hold the previous mode shapes fixed and estimate the
- // change in bending frequency from h/r² * sqrt(E/rho). Re-evaluate
- // material loss and propagation for the actual slider position.
- function estimate(p,b){
-   const {p:old,d}=basisModel,ref=d.before;
-   const form=calibration(p),prior=calibration(old);
-   const speed=Math.sqrt((b.m.E/b.m.rho)/(ref.m.E/ref.m.rho));
-   const timber=(b.wood.wave/b.wood.span)/(ref.wood.wave/ref.wood.span);
-   const radial=stations.map(z=>{
-     const t=1-z;
-     return (thicknessAt(p,t)/thicknessAt(old,t))*sq(widthAt(old,t)/widthAt(p,t));
-   });
-   // Hertz contact duration is proportional to (M² / (K² v))^(1/5).
-   // Use its ratio to shift the previous contact spectrum until solved.
-   const pulse=x=>{
-     const compliance=1/x.wood.mass+sq(x.arm)/x.I;
-     return (sq(1/(compliance*hertz(x,x.hitRadius).k))/Math.max(.001,x.v))**.2;
    };
-   const seconds=d.seconds*pulse(b)/pulse(ref);
-   const at=(shape,z)=>{
-     let i=0;
-     while(i<stations.length-2&&stations[i+1]<z)i++;
-     return shape[i]+(shape[i+1]-shape[i])*bound((z-stations[i])/(stations[i+1]-stations[i]),0,1);
-   };
-   const ratio=new Map();
-   function bend(q){
-     const id=q.n+'-'+q.branch;
-     if(!ratio.has(id)){
-       const shape=ref.overtones[id]?.values;
-       let num=0,den=0;
-       for(let i=0;i<stations.length;i++){
-         const mass=shape?sq(shape[i]):1;
-         num+=mass*sq(radial[i]);den+=mass;
-       }
-       const tuning=q.branch===0?(form.scale[q.n]||1)/(prior.scale[q.n]||1):form.axial/prior.axial;
-       const axial=Math.max(0,q.branch);
-       const aspect=x=>sq(q.n/x.diameter)+sq(axial/x.height);
-       const length=axial?aspect(p)/aspect(old):1;
-       ratio.set(id,speed*tuning*Math.sqrt(num/(den||1))*length);
-     }
-     return ratio.get(id);
-   }
-   const polarization=new Map();
-   function split(q){
-     if(q.wood||q.air||!q.n||p.uneven===old.uneven&&p.castAngle===old.castAngle)return 1;
-     if(!polarization.has(q.n)){
-       const ratio=x=>pairs(x,q.n,0).reduce((v,m)=>v+m.weight*m.ratio,0);
-       polarization.set(q.n,ratio(p)/ratio(old));
-     }
-     return polarization.get(q.n);
-   }
-   const spectrum=d.spectrum.map(q=>{
-     const scale=q.wood?timber:q.air?old.height/p.height:bend(q)*split(q);
-     const freq=q.freq*scale;
-     let life=q.life;
-     if(!q.wood&&!q.air){
-       const overtone=ref.overtones[q.n+'-'+q.branch];
-       const mode={...q,affected:0,support:overtone?.support||0,headSpeed:0};
-       const a=dissipation(old,ref.m,mode,TAU*q.freq,0,prior).alpha;
-       const z=dissipation(p,b.m,mode,TAU*freq,0,form).alpha;
-       const residual=Math.max(0,Math.log(1000)/life-a);
-       const support=overtone?.budget?.support||0;
-       const mount=.5*TAU*q.freq*support*(sq((p.sling??32)/(old.sling??32))-1);
-       life=Math.log(1000)/(Math.max(0,residual+mount)+z);
-     }
-     let gain=Math.hypot(1,q.freq*d.seconds)/Math.hypot(1,freq*seconds);
-     const shape=ref.overtones[q.n+'-'+q.branch]?.values;
-     if(shape&&old.hit!==p.hit){
-       gain*=Math.hypot(.02,at(shape,p.hit/100))/Math.hypot(.02,at(shape,old.hit/100));
-     }
-     const angle=(p.azimuth-old.azimuth)*Math.PI/180;
-     const view=q.n&&!q.air&&!q.wood?Math.cos(q.n*angle):1;
-     return {...q,freq,life,direct:q.direct*gain*view,scattered:q.scattered*gain,
-       ground:q.ground.map(x=>x*gain),walls:q.walls?.map(x=>x*gain)};
-   });
-   showModes(p,b,{spectrum,time:d.time},true);
- }
-
- // Match doublets within the same physical family, not by loudness: the
- // order of the two peaks can change as the listener or the striker moves.
- function partials(p,b,d){
-   const groups=new Map();
-   let power=0;
-   for(const q of listenerModes(p,b,d)){
-     if(!(q.freq>0&&q.life>0&&Number.isFinite(q.freq+q.amplitude)))continue;
-     const id=q.wood?'wood':q.air?'air':q.n+':'+q.branch;
-     if(!groups.has(id))groups.set(id,[]);
-     groups.get(id).push(q);
-     if(q.freq>=20&&q.freq<=12000)power+=sq(q.amplitude);
-   }
-   const entries=new Map(),rms=Math.sqrt(power)||1;
-   for(const [id,list] of groups){
-     list.sort((a,b)=>a.freq-b.freq);
-     list.forEach((q,i)=>entries.set(id+':'+i,{
-       x:xAt(q.freq),freq:q.freq,level:q.amplitude/rms,slope:60/q.life
-     }));
-   }
-   return entries;
- }
- function showModes(p,b,d,quick){
-   const next=partials(p,b,d);
-   if(!quick)candidate.partials=next;
-   if(!basisModel)basisModel=candidate;
-   if(!basisModel)return;
-   const {p:old,d:ref}=basisModel;
-   const source=basisModel.partials??=partials(old,ref.before,ref);
-   preview={source,next,quick};
-   report('概算',true,true);
-   if(!quick||!durationTicks)rangeEnd(Math.ceil(Math.ceil(d.time*SR)*10/SR));
- }
- // A smooth displacement field over log frequency. Every bin, including
- // the valleys and the broadband attack, travels with its nearby modes.
- // Weight decay separately so a short transient cannot erase a long tail.
- function displacement(source,next,count){
-   const n=128,knots=Array.from({length:n+1},()=>({dx:0,gain:0,before:0,after:0,weight:0,tail:0}));
-   for(const [id,a] of source){
-     const b=next.get(id);
-     if(!b||a.x<-.12||a.x>1.12||a.level<1e-7)continue;
-     const shift=bound(b.x-a.x,-.48,.48);
-     const gain=bound(20*Math.log10((b.level+1e-7)/(a.level+1e-7)),-24,24);
-     const width=Math.max(.015,binHz/(a.freq*Math.log(600)));
-     const power=Math.sqrt(a.level),sustain=1/(1+sq(a.slope/12));
-     for(let k=0;k<=n;k++){
-       const w=power/sq(1+sq((k/n-a.x)/width)),node=knots[k];
-       node.dx+=w*shift;node.gain+=w*gain;node.weight+=w;
-       node.before+=w*sustain*a.slope;node.after+=w*sustain*b.slope;node.tail+=w*sustain;
-     }
-   }
-   // Keep neighbouring frequencies ordered even for very large gestures.
-   for(let k=0;k<=n;k++){
-     const node=knots[k];
-     node.x=k/n+node.dx/(node.weight||1);
-     if(k)node.x=Math.max(knots[k-1].x+.25/n,node.x);
-     node.gain/=node.weight||1;
-     node.before/=node.tail||1;node.after/=node.tail||1;
-   }
-   const columns=[];
-   for(let j=0,k=0;j<=count;j++){
-     const x=j/count;
-     while(k<n-1&&knots[k+1].x<x)k++;
-     const a=knots[k],b=knots[k+1],u=bound((x-a.x)/(b.x-a.x),0,1);
-     const at=bound((k+u)*count/n,0,count),i=Math.min(count-1,Math.floor(at));
-     const edge=bound(1-Math.max(0,a.x-x,x-b.x)*35,0,1);
-     columns.push({i,f:at-i,edge,gain:a.gain+u*(b.gain-a.gain),
-       before:a.before+u*(b.before-a.before),after:a.after+u*(b.after-a.after)});
-   }
-   return columns;
- }
- // Map from the immutable measured levels every time, never from the
- // previous animated frame. Reversing a gesture does not blur narrow peaks.
- function deform(base){
-   const {count,levels,detail}=base;
-   const columns=displacement(preview.source,preview.next,count);
-   const values=new Float32Array(levels.length);
-   function line(input,out,offset,t){
-     const original=(base.lo+(base.hi-base.lo)*t/steps)/10;
-     const seconds=(lo+(hi-lo)*t/steps)/10;
-     for(let j=0;j<=count;j++){
-       const c=columns[j],i=offset+c.i;
-       const db=input[i]+c.f*(input[i+1]-input[i]);
-       const delta=c.gain+bound(c.before*original-c.after*seconds,-32,24);
-       out[offset+j]=c.edge*heightAt(db+delta*bound((db+140)/40,0,1));
-     }
-   }
-   for(let t=0;t<=steps;t++)line(levels,values,t*(count+1),t);
-   return {count,values,detail:detail.map(s=>{
-     const row=new Float32Array(count+1);
-     line(s.levels,row,0,s.t);
-     return {t:s.t,line:row};
-   })};
- }
- // Before the first stereo buffer exists, approximate the Hann main lobe
- // and its 18 dB/octave skirts on the very same display lattice.
- function initialMesh(count){
-   const values=new Float32Array((count+1)*(steps+1));
-   const frequencies=Float32Array.from({length:count+1},(_,j)=>20*600**(j/count));
-   const skirt=new Float32Array(count+1);
-   for(const q of preview.next.values()){
-     if(q.level<1e-6||q.x<-.05||q.x>1.05)continue;
-     const level=-14+20*Math.log10(q.level),width=Math.hypot(binHz,q.slope/(TAU*8.686));
-     for(let j=0;j<=count;j++)skirt[j]=30*Math.log10(1+.62*sq((frequencies[j]-q.freq)/width));
-     for(let t=0;t<=steps;t++){
-       const tick=lo+(hi-lo)*t/steps;
-       if(tick>=durationTicks)break;
-       const db=level-q.slope*tick/10+20*Math.log10(Math.min(1,(durationTicks-tick)/15));
-       if(db<=-140)break;
-       const offset=t*(count+1);
-       for(let j=0;j<=count;j++){
-         if(skirt[j]<db+140)values[offset+j]=Math.max(values[offset+j],heightAt(db-skirt[j]));
-       }
-     }
-   }
-   return {count,values,detail:[]};
- }
- // Interpolate the heights themselves (including the last 50 ms sections).
- // If input resumes mid-transition, start from the actual on-screen surface.
- function mesh(count,step){
-   const source=preview||rows;
-   if(surface?.count!==count||surface.step!==step)surface=transition=null;
-   if(surface?.source!==source||surface.lo!==lo||surface.hi!==hi){
-     const base=rows&&project(count,step);
-     const target=!base?initialMesh(count):preview?deform(base):base;
-     const sameWindow=surface&&surface.lo===lo&&(surface.hi===hi||surface.full&&hi===durationTicks);
-     if(sameWindow&&!reduced.matches){
-       transition={from:surface.frame,target,start:performance.now(),mix:0};
-     }else transition=null;
-     surface={source,count,step,lo,hi,full:hi===durationTicks,frame:target};
-   }
-   if(transition){
-     const {from,target,start,mix}=transition;
-     const ms=performance.now()-start;
-     const u=preview?.quick?Math.min(1,.72+ms/160):Math.min(1,mix+.18,(ms+16)/(preview?240:390));
-     if(u>=1){
-       transition=null;surface.frame=target;
-     }else{
-       transition.mix=u;
-       const f=preview?.quick?u:u*u*(3-2*u);
-       const blend=(a,b)=>{
-         const v=new Float32Array(b.length);
-         for(let i=0;i<b.length;i++)v[i]=a[i]+(b[i]-a[i])*f;
-         return v;
-       };
-       const detail=target.detail.map(({t,line},i)=>{
-         const prev=from.detail[i];
-         const offset=Math.floor(t)*(count+1);
-         const a=prev?.line||from.values.subarray(offset,offset+count+1);
-         return {t:prev?prev.t+(t-prev.t)*f:t,line:blend(a,line)};
-       });
-       surface.frame={values:blend(from.values,target.values),detail};
-       paint();
-     }
-   }
-   if(!transition&&!requested&&rows&&side.getAttribute('aria-busy')==='true')report('');
-   return surface.frame;
  }
 
  const steps=128,stride=769,binHz=SR/16384;
@@ -9390,37 +9151,43 @@ const spectrumView=(()=>{
  // Display the peak over each time and frequency cell. When zoomed in,
  // interpolate between neighbouring frames, without re-running the solver.
  function project(count,skip){
-   // Project the measured reference once. Pin a manual window to seconds
-   // and map an open-ended window to the full length of the reference.
-   const end=hi===durationTicks?measuredTicks:Math.min(measuredTicks,hi);
-   const start=lo<end?lo:Math.floor(lo*end/hi);
-   return projectRows(count,skip,start,end);
- }
- function projectRows(count,skip,lo,hi){
    const last=hi*2;
-   if(grid?.count===count&&grid.skip===skip&&grid.lo===lo&&grid.hi===hi)return grid;
-   const levels=new Float32Array((count+1)*(steps+1)).fill(-140);
-   const values=new Float32Array((count+1)*(steps+1)),slice=new Float32Array(stride);
+   let next=Infinity;
+   const reuse=grid?.count===count&&grid.skip===skip&&grid.lo===lo&&grid.hi===hi;
+   const through=incoming?incoming.through:durationTicks*2+1;
+   if(reuse&&grid.through===through)return grid;
+   const values=reuse?grid.values:new Float32Array((count+1)*(steps+1));
+   const slice=new Float32Array(stride);
    const dx=(hi-lo)*2/steps;
    // Frequency peaks must not hold an earlier, louder portion of the
    // signal across the final fade. Retain real short-time levels there.
-   const full=hi===measuredTicks;
+   const full=hi===durationTicks;
    const tail=full?Math.max(0,steps-Math.ceil(30/dx)):steps+1;
    const left=[],right=[];
    for(let j=0;j<=count;j++){
      left.push(bandAt(Math.max(0,j-.5)/count));
      right.push(bandAt(Math.min(count,j+.5)/count));
    }
-   function writeSlice(target,raw,offset,center,span){
-     if(span>=1){
-       const start=Math.max(lo*2,Math.ceil(center-.5*span)),end=Math.min(last,Math.floor(center+.5*span));
-       slice.set(rows.subarray(start*stride,(start+1)*stride));
-       for(let i=start+1;i<=end;i++){
-         for(let j=0;j<stride;j++)slice[j]=Math.max(slice[j],rows[i*stride+j]);
+
+   // A ridge can span many windows. Replace it once, only when all of
+   // them are available. Until then, use the preceding measurement at
+   // the same time in seconds, even if the new ring lasts longer.
+   function writeSlice(target,offset,center,span,visible=true){
+     const start=span>=1?Math.max(lo*2,Math.ceil(center-.5*span)):Math.floor(center);
+     const end=Math.min(last,span>=1?Math.floor(center+.5*span):Math.ceil(center));
+     if(visible&&end>=through)next=Math.min(next,end+1);
+     if(reuse&&(end<grid.through||end>=through))return;
+     const input=incoming&&end<through?incoming.data:rows;
+     if(!input||start*stride>=input.length)return;
+     const limit=Math.min(end,input.length/stride-1);
+     if(span>=1||start===limit){
+       slice.set(input.subarray(start*stride,(start+1)*stride));
+       for(let i=start+1;i<=limit;i++){
+         for(let j=0;j<stride;j++)slice[j]=Math.max(slice[j],input[i*stride+j]);
        }
      }else{
-       const i=Math.floor(center),k=Math.min(i+1,last),a=center-i;
-       for(let j=0;j<stride;j++)slice[j]=(1-a)*rows[i*stride+j]+a*rows[k*stride+j];
+       const a=center-start;
+       for(let j=0;j<stride;j++)slice[j]=(1-a)*input[start*stride+j]+a*input[end*stride+j];
      }
      for(let j=0;j<=count;j++){
        const start=left[j],end=right[j];
@@ -9431,27 +9198,28 @@ const spectrumView=(()=>{
          const x=(start+end)*.5,k=Math.floor(x);
          db=slice[k]+(slice[Math.min(stride-1,k+1)]-slice[k])*(x-k);
        }
-       raw[offset+j]=db;target[offset+j]=heightAt(db);
+       target[offset+j]=heightAt(db);
      }
    }
+   const fine=full?Math.max(steps-12,steps-Math.ceil(15*steps/(hi-lo))):steps+1;
    for(let t=0;t<=steps;t++){
      // No future samples remain at the end of the buffer. Do not extend
      // the centred FFT's past half-window beyond the actual sound.
      if(full&&t===steps)break;
      const span=t>=tail?0:(t%skip===0?dx*skip:dx);
-     writeSlice(values,levels,t*(count+1),lo*2+t*dx,span);
+     writeSlice(values,t*(count+1),lo*2+t*dx,span,t%skip===0||t>=fine);
    }
    // Draw the measured 50 ms slices across the final fade even when a
    // single screen row would cover several seconds.
-   const detail=[];
+   const detail=reuse?grid.detail:[];
    if(full&&dx>1){
      for(let i=last-30;i<last;i++){
-       const line=new Float32Array(count+1),raw=new Float32Array(count+1);
-       writeSlice(line,raw,0,i,0);
-       detail.push({t:(i-lo*2)/dx,line,levels:raw});
+       const line=reuse?detail[i-last+30].line:new Float32Array(count+1);
+       writeSlice(line,0,i,0);
+       if(!reuse)detail.push({t:(i-lo*2)/dx,line});
      }
    }
-   return grid={count,skip,lo,hi,values,levels,detail};
+   return grid={count,skip,lo,hi,through,next,values,detail,fine};
  }
  // Composite the translucent ridges in one reusable layer. Hundreds of
  // separately stroked and filled gradient paths stall software canvases.
@@ -9475,7 +9243,6 @@ const spectrumView=(()=>{
    raf=0;
    const w=canvas.clientWidth,h=canvas.clientHeight;
    if(!active||side.hidden||!w||!h)return;
-   if(draft){const {p,base}=draft;draft=null;estimate(p,base)}
    const ratio=Math.min(2,devicePixelRatio||1);
    const width=Math.round(w*ratio),height=Math.round(h*ratio);
    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
@@ -9495,9 +9262,9 @@ const spectrumView=(()=>{
    const amp=sy*.96*cp,ox=margin-xt,oy=top+amp;
    const point=(u,t,y=0)=>[ox+xx*u+xt*t,oy+xy*u+ty*t-amp*y];
    const count=Math.max(300,Math.min(1024,w));
-   if(!rows&&!preview)return;
+   if(!rows&&!incoming)return;
    const step=short?4:compact?2:1;
-   const {values,detail}=mesh(count,step);
+   const {values,detail,fine}=project(count,step);
    g.lineJoin='round';g.lineCap='round';g.textBaseline='middle';
    g.font=(compact?10:12)+'px -apple-system,Arial,sans-serif';
    const line=(a,b,color)=>{
@@ -9604,7 +9371,6 @@ const spectrumView=(()=>{
    }
    line(point(0,0),point(0,0,1),edge);line(point(0,0),point(0,1),edge);line(point(1,0),point(1,1),edge);
    // Preserve the last 1.5 seconds even on a compact screen.
-   const fine=hi===durationTicks?Math.max(steps-12,steps-Math.ceil(15*steps/(hi-lo))):steps+1;
    for(let t=0;t<=steps;t++){
      if(detail?.length&&t>=detail[0].t)break;
      if(t%step===0||t>=fine)ridge(t);
@@ -9621,7 +9387,7 @@ const spectrumView=(()=>{
  const timeBox=$('spectrumTime'),track=$('spectrumTrack'),all=$('spectrumAll');
  const from=$('spectrumFrom'),to=$('spectrumTo'),low=$('spectrumLow'),high=$('spectrumHigh');
  function syncRange(keep=null){
-   const enabled=!!durationTicks&&!!(rows||preview);
+   const enabled=!!durationTicks&&!!(rows||incoming);
    timeBox.hidden=!enabled;
    for(const input of [from,to,low,high,all])input.disabled=!enabled;
    if(!enabled)return;
@@ -9688,145 +9454,136 @@ const spectrumView=(()=>{
  };
  track.onlostpointercapture=()=>{scrub=null};
 
- function paint(){if(active&&!raf)raf=requestAnimationFrame(draw)}
- // Range input can arrive more slowly than the solver debounce on busy
- // devices. Defer both solves until the captured pointer is released.
- let held=null,pendingEdit=null;
- document.addEventListener('pointerdown',e=>{
-   if(active&&e.button===0&&e.target.type==='range'&&fields.some(([id])=>id===e.target.id)){
-     held={field:e.target.id,pointer:e.pointerId};
-   }
- },true);
- function release(e){
-   if(!held||e.pointerId!=null&&held.pointer!==e.pointerId)return;
-   held=null;
-   if(!pendingEdit)return;
-   const {base,field}=pendingEdit;
-   pendingEdit=null;requested='';
-   schedulePreview(base,field);
- }
- window.addEventListener('pointerup',release,true);
- window.addEventListener('pointercancel',release,true);
- window.addEventListener('blur',release);
- function cancel(){
-   clearTimeout(timer);draft=candidate=pendingEdit=null;revision++;requested='';
+ function closeStream(){
+   clearTimeout(timer);source?.close();source=null;
    worker?.terminate();worker=null;
  }
+ function cancel(){
+   revision++;requested='';closeStream();
+   if(!incoming)return;
+   // An interrupted pass is a display background only. Never cache it
+   // under the new settings or write into a previously cached array.
+   const {data,through}=incoming,offset=through*stride;
+   data.fill(-140,offset);
+   if(rows&&offset<rows.length)data.set(rows.subarray(offset,data.length),offset);
+   rows=data;incoming=null;shown='';
+   if(grid)grid.through=durationTicks*2+1;
+ }
  function report(text,busy=false,progress=false){
-   side.setAttribute('aria-busy',String(busy));
+   if(side.getAttribute('aria-busy')!==String(busy))side.setAttribute('aria-busy',String(busy));
    side.classList.toggle('progress',progress);
    if(status.textContent!==text)status.textContent=text;
  }
- // Keep recent exact spectra for switching back and forth. The bound
- // applies to the retained FFT arrays, including the currently shown one.
+ // Retain only finished spectra, bounded by both count and storage.
  const recent=new Map();
- function remember(key,ticks){
-   recent.set(key,{ticks,rows,basis:basisModel});
+ function remember(key){
+   recent.delete(key);recent.set(key,{ticks:durationTicks,rows});
    const bytes=()=>Array.from(recent.values()).reduce((n,x)=>n+x.rows.byteLength,0);
    while(recent.size>3||bytes()>20*1024*1024)recent.delete(recent.keys().next().value);
  }
- function measured(key,ticks,data,basis){
-   requested='';shown=key;rows=data;measuredTicks=ticks;
-   basisModel=basis;preview=grid=draft=candidate=null;
-   if(rows.every(v=>v<=-140))report('音がありません');
-   else report('',true,true);
-   remember(key,ticks);rangeEnd(ticks);
- }
  function empty(reason){
-   preview=rows=grid=surface=transition=null;shown='';
+   cancel();rows=grid=null;shown='';
    report(reason);syncRange();paint();
  }
- function changed(base,field){
-   if(!active)return;
+ function failed(p){
+   if(active&&keyOf(forStrike(p))===requested)empty('この設定では解析できません');
+ }
+ function changed(base){
+   if(!active)return false;
    const p=forStrike(current),key=keyOf(p);
-   if(key===requested)return !!pendingEdit;
+   if(key===requested)return true;
    cancel();clearCursor();
-   if(key===shown&&rows&&!preview&&!transition){report('');follow();paint();return}
+   if(key===shown&&rows){report('');follow();return false}
    const cached=recent.get(key);
    if(cached){
-     measured(key,cached.ticks,cached.rows,cached.basis);return;
+     shown=key;rows=cached.rows;grid=null;
+     report('');rangeEnd(cached.ticks);remember(key);return false;
    }
    if(!(base||descent(p)).v){
-     empty('振り幅が足りず、鐘に届きません');return;
+     empty('振り幅が足りず、鐘に届きません');return false;
    }
-   const token=revision;
    requested=key;
-   // Coalesce input to one deformation per display frame. While the
-   // solver catches up, retain the complete last measured waterfall.
-   if(latest?.key===key)model(p,latest.result);
-   else if(base&&basisModel){
-     draft={p,base};report('概算',true,true);paint();
-     if(held&&held.field===field){
-       pendingEdit={base,field};
-       return true;
-     }
-   }else report(rows||preview?'更新中':'一打を解析中…',true,!!(rows||preview));
-   function fail(){
-     if(token!==revision)return;
-     cancel();empty('この設定では解析できません');
+   report(rows?'解析中':'一打を解析中…',true,!!rows);
+   if(latest?.key===key)model(p);
+   return true;
+ }
+ function model(params){
+   const p=forStrike(params),key=keyOf(p);
+   if(!active||key!==requested||worker||source)return;
+   const token=revision;
+   // Share the existing strike preparation on mobile. On desktop the
+   // streaming renderer can synthesize the next block during the FFT.
+   if(preRender&&!preparedHit&&!preparing&&!pending&&!swing&&!voices.length&&
+      !reference&&!previewVoice&&!document.hidden&&window.Worker&&window.AudioBuffer){
+     prepareHit(p,()=>{},()=>{});
    }
-   function start(useBuffer,useWorker){
+   function receive({part,start,ticks,done,last}){
      if(token!==revision)return;
-     const buffered=useBuffer&&(preparedHit?.key===key||preparing?.key===key);
-     const body=!buffered&&latest?.key===key?{before:latest.result.before,body:latest.result.body}:null;
-     const job={p,body,buffered},local={};
-     const run=analyzeSpectrum.toString()+'\n'+spectrumStep.toString()+
-       '\nconst state={}; self.onmessage=({data})=>{try{const m=spectrumStep(state,data); postMessage(m,m.part?[m.part.buffer]:[])}catch{postMessage(null)}}';
-     worker=useWorker?engineWorker(run):null;
-     function send(message){
-       if(token!==revision)return;
-       if(worker){
-         const b=message.block;
-         try{worker.postMessage(message,b?[b.left.buffer,b.right.buffer]:[])}catch{fail()}
-       }else timer=setTimeout(()=>{
-         if(token!==revision)return;
-         try{receive(spectrumStep(local,message))}catch{fail()}
-       },0);
+     if(!start){
+       incoming={data:new Float32Array((ticks*2+1)*stride),through:0};
+       shown='';grid=null;
+       rangeEnd(ticks);
      }
-     function read(base){
-       if(token!==revision)return;
-       const done=preparedHit?.key===key?preparedHit:null;
-       const pending=preparing?.key===key?preparing:null;
-       if(!done&&!pending){
-         // An interrupted warm-up must not leave a partial analysis hanging.
-         worker?.terminate();start(false,useWorker);return;
-       }
-       const buffer=(done||pending).buffer;
-       if(!buffer||(!done&&!(pending.available>=base+BLOCK))){
-         timer=setTimeout(()=>read(base),45);return;
-       }
-       const n=buffer.length,end=Math.min(base+BLOCK,n);
-       const copy=i=>buffer.getChannelData(i).slice(base,end);
-       send({block:{base,n,last:end===n,left:copy(0),right:copy(1)}});
+     if(!incoming||start!==incoming.through){failed(p);return}
+     incoming.data.set(part,start*stride);
+     incoming.through+=part.length/stride;
+     if(last){
+       closeStream();
+       rows=incoming.data;incoming=null;requested='';shown=key;
+       if(rows.every(v=>v<=-140))report('音がありません');
+       else{remember(key);report('')}
+       paint();return;
      }
-     let pendingRows=null;
-     function receive(data){
-       if(token!==revision)return;
-       if(!data){fail();return}
-       if(data.read!=null){read(data.read);return}
-       const {part,start,ticks,last}=data;
-       if(!start)pendingRows=new Float32Array((ticks*2+1)*stride);
-       pendingRows.set(part,start*stride);
-       if(last){
-         worker?.terminate();worker=null;
-         measured(key,ticks,pendingRows,candidate);return;
-       }
-       send({});
+     const percent=Math.floor(100*incoming.through/(ticks*2+1));
+     report('解析中 '+percent+'%',true,true);
+     // Several FFT packets may belong to just one visible ridge.
+     if(!grid||incoming.through>=grid.next)paint();
+     if(done){
+       if(source)source.free();
+       else read();
      }
-     if(worker){
-       worker.onmessage=e=>receive(e.data);
-       worker.onerror=e=>{
-         e.preventDefault();
-         if(token!==revision)return;
-         worker?.terminate();start(false,false);
-       };
-     }
-     send({job});
    }
-   // Coalesce the expensive, full-length render until the gesture settles.
-   // The whole surface continues to respond independently of this pass.
-   const delay=preRender&&!preparedHit&&!preparing?610:field?260:0;
-   timer=setTimeout(()=>start(true,true),delay);
+   // Bound the PCM queue with the same backpressure as playback.
+   let base=0,local=null;
+   function send(block){
+     if(token!==revision)return;
+     if(block.base<base){source.free();return}
+     const {n,last,left,right}=block;
+     const message={base,n,last,left,right};
+     base+=left.length;
+     try{
+       if(worker)worker.postMessage(message,[left.buffer,right.buffer]);
+       else local(message);
+     }catch{failed(p)}
+   }
+   function read(){
+     if(token!==revision)return;
+     const done=preparedHit?.key===key?preparedHit:null;
+     const pending=preparing?.key===key?preparing:null;
+     if(!done&&!pending){
+       // Warm-up can be interrupted by Stop. Resume at the first missing block.
+       source=chunkPlayer(p,false,send,()=>{if(token===revision)failed(p)});
+       return;
+     }
+     const buffer=(done||pending).buffer;
+     if(!buffer||(!done&&pending.available<base+BLOCK)){
+       timer=setTimeout(read,20);return;
+     }
+     const n=buffer.length,end=Math.min(base+BLOCK,n);
+     const copy=i=>buffer.getChannelData(i).slice(base,end);
+     send({base,n,last:end===n,left:copy(0),right:copy(1)});
+   }
+   worker=engineWorker(spectrumAnalyzer.toString()+
+     '\nconst processBlock=spectrumAnalyzer(m=>postMessage(m,[m.part.buffer]));self.onmessage=e=>processBlock(e.data);');
+   if(worker){
+     worker.onmessage=e=>receive(e.data);
+     worker.onerror=e=>{
+       e.preventDefault();
+       if(token!==revision)return;
+       closeStream();base=0;local=spectrumAnalyzer(receive);read();
+     };
+   }else local=spectrumAnalyzer(receive);
+   read();
  }
  function clearCursor(){
    if(hasLine)pen.clearRect(0,0,overlay.width,overlay.height);
@@ -9835,12 +9592,12 @@ const spectrumView=(()=>{
  function follow(){
    if(!active||clock)return;
    const voice=voices.at(-1);
-   if(!voice||voice.dead||voice.spectrumKey!==(requested||shown)||!trace){
+   if(!voice||voice.dead||voice.spectrumKey!==(incoming?requested:shown)||!trace){
      clearCursor();return;
    }
    const seconds=ctx.currentTime-voice.start;
    clearCursor();
-   if(seconds>hi/10)return;
+   if(seconds>hi/10||incoming&&seconds*20>=incoming.through)return;
    if(seconds>=lo/10)trace(bound((seconds*10-lo)*steps/(hi-lo),0,steps));
    clock=requestAnimationFrame(()=>{clock=0;follow()});
  }
@@ -9896,7 +9653,7 @@ const spectrumView=(()=>{
  open.onclick=()=>flip(true);
  close.onclick=()=>flip(false);
  new ResizeObserver(paint).observe(canvas);
- return {changed,follow,model};
+ return {changed,follow,model,failed};
 })();
 
 
