@@ -7364,13 +7364,14 @@ function showResult(p,d){
  $('detailValues').textContent=`${b.s.name}・${b.m.name}　鐘の質量は約 ${b.bellMass.toFixed(1)} kg、吊り下げた鐘の揺れの周期は約 ${(TAU/Math.sqrt(b.omega2)).toFixed(2)} 秒。計算した鐘の部分音は ${d.spectrum.filter(v=>!v.wood&&!v.air).length} 成分です。`;
 }
 function schedulePreview(base,field){
- spectrumView.changed(base,field);
+ const dragging=spectrumView.changed(base,field);
  clearTimeout(analysisTimer);
  const key=keyOf(current),rev=++version;
  if(latest?.key===key){showResult(current,latest.result);warmHit();return}
  updateComparison(current,null);
  $('freq').textContent='…';$('calcState').textContent='解析中…';$('warning').textContent='';
  $('peaks').textContent='';$('numbers').setAttribute('aria-busy','true');$('partials').replaceChildren();
+ if(dragging)return;
  analysisTimer=setTimeout(()=>{
    const p=current;
    if(waiting){inspector?.terminate();inspector=null}
@@ -9051,7 +9052,8 @@ const spectrumView=(()=>{
  let requested='',shown='',drag=null,yaw=23,pitch=24,trace=null,hasLine=false;
  // UI time is in integer tenths. Each tick covers two analysis hops.
  let durationTicks=0,lo=0,hi=0;
- let rows=null,grid=null,preview=null,basisModel=null,draftFrame=0;
+ let rows=null,grid=null,preview=null,basisModel=null,draft=null;
+ let measuredTicks=0,candidate=null,surface=null,transition=null;
 
  // Consume four seconds at a time, keeping the overlap between FFT windows.
  // A prepared mobile strike can supply the same stereo blocks on demand.
@@ -9119,14 +9121,20 @@ const spectrumView=(()=>{
    return state.source.next(message.block).value;
  }
 
- // A modal envelope is a fast view while the exact stereo samples render.
- // It never enters playback. Use the same listener transfer as the lab.
+ // Keep the solved modes paired with their own STFT throughout a gesture.
+ // A new solution refines the deformation, never the reference it started from.
  function model(p,d){
    const key=keyOf(forStrike(p));
-   if(!active||key!==requested)return;
-   cancelAnimationFrame(draftFrame);draftFrame=0;
-   basisModel={p:{...p},d};
-   showEnvelope(p,d.before,d,false);
+   if(!active)return;
+   if(key!==requested){
+     if(key===shown&&rows&&!basisModel){
+       basisModel={p:{...p},d};remember(key,measuredTicks);
+     }
+     return;
+   }
+   draft=null;
+   candidate={p:{...p},d};
+   showModes(p,d.before,d,false);
  }
  // Between solves, hold the previous mode shapes fixed and estimate the
  // change in bending frequency from h/r² * sqrt(E/rho). Re-evaluate
@@ -9170,15 +9178,28 @@ const spectrumView=(()=>{
      }
      return ratio.get(id);
    }
+   const polarization=new Map();
+   function split(q){
+     if(q.wood||q.air||!q.n||p.uneven===old.uneven&&p.castAngle===old.castAngle)return 1;
+     if(!polarization.has(q.n)){
+       const ratio=x=>pairs(x,q.n,0).reduce((v,m)=>v+m.weight*m.ratio,0);
+       polarization.set(q.n,ratio(p)/ratio(old));
+     }
+     return polarization.get(q.n);
+   }
    const spectrum=d.spectrum.map(q=>{
-     const scale=q.wood?timber:q.air?old.height/p.height:bend(q);
+     const scale=q.wood?timber:q.air?old.height/p.height:bend(q)*split(q);
      const freq=q.freq*scale;
      let life=q.life;
      if(!q.wood&&!q.air){
-       const mode={...q,affected:0,support:0,headSpeed:0};
+       const overtone=ref.overtones[q.n+'-'+q.branch];
+       const mode={...q,affected:0,support:overtone?.support||0,headSpeed:0};
        const a=dissipation(old,ref.m,mode,TAU*q.freq,0,prior).alpha;
        const z=dissipation(p,b.m,mode,TAU*freq,0,form).alpha;
-       life=Math.log(1000)/(Math.max(0,Math.log(1000)/life-a)+z);
+       const residual=Math.max(0,Math.log(1000)/life-a);
+       const support=overtone?.budget?.support||0;
+       const mount=.5*TAU*q.freq*support*(sq((p.sling??32)/(old.sling??32))-1);
+       life=Math.log(1000)/(Math.max(0,residual+mount)+z);
      }
      let gain=Math.hypot(1,q.freq*d.seconds)/Math.hypot(1,freq*seconds);
      const shape=ref.overtones[q.n+'-'+q.branch]?.values;
@@ -9190,41 +9211,165 @@ const spectrumView=(()=>{
      return {...q,freq,life,direct:q.direct*gain*view,scattered:q.scattered*gain,
        ground:q.ground.map(x=>x*gain),walls:q.walls?.map(x=>x*gain)};
    });
-   showEnvelope(p,b,{spectrum,time:d.time},true);
+   showModes(p,b,{spectrum,time:d.time},true);
  }
- function showEnvelope(p,b,d,quick){
-   const entries=listenerModes(p,b,d).filter(q=>q.freq>=20&&q.freq<=12000&&q.life>0&&q.amplitude>0);
-   if(!entries.length)return;
-   // Approximate the first-window level from the summed modal power.
-   // Beating, the contact transient and the limiter come from the final STFT.
-   const power=entries.reduce((s,q)=>s+sq(q.amplitude),0);
-   const trim=-14-10*Math.log10(power);
-   preview=entries.map(q=>({x:xAt(q.freq),level:20*Math.log10(q.amplitude)+trim,
-      slope:60/q.life,width:Math.max(1,1/(q.life*binHz))*binHz/(q.freq*Math.log(600))}));
-   grid=null;shown='';rows=null;
+
+ // Match doublets within the same physical family, not by loudness: the
+ // order of the two peaks can change as the listener or the striker moves.
+ function partials(p,b,d){
+   const groups=new Map();
+   let power=0;
+   for(const q of listenerModes(p,b,d)){
+     if(!(q.freq>0&&q.life>0&&Number.isFinite(q.freq+q.amplitude)))continue;
+     const id=q.wood?'wood':q.air?'air':q.n+':'+q.branch;
+     if(!groups.has(id))groups.set(id,[]);
+     groups.get(id).push(q);
+     if(q.freq>=20&&q.freq<=12000)power+=sq(q.amplitude);
+   }
+   const entries=new Map(),rms=Math.sqrt(power)||1;
+   for(const [id,list] of groups){
+     list.sort((a,b)=>a.freq-b.freq);
+     list.forEach((q,i)=>entries.set(id+':'+i,{
+       x:xAt(q.freq),freq:q.freq,level:q.amplitude/rms,slope:60/q.life
+     }));
+   }
+   return entries;
+ }
+ function showModes(p,b,d,quick){
+   const next=partials(p,b,d);
+   if(!quick)candidate.partials=next;
+   if(!basisModel)basisModel=candidate;
+   if(!basisModel)return;
+   const {p:old,d:ref}=basisModel;
+   const source=basisModel.partials??=partials(old,ref.before,ref);
+   preview={source,next,quick};
    report('概算',true,true);
    if(!quick||!durationTicks)rangeEnd(Math.ceil(Math.ceil(d.time*SR)*10/SR));
-   else{cancelAnimationFrame(raf);draw()}
  }
- function envelopeGrid(count,skip){
+ // A smooth displacement field over log frequency. Every bin, including
+ // the valleys and the broadband attack, travels with its nearby modes.
+ // Weight decay separately so a short transient cannot erase a long tail.
+ function displacement(source,next,count){
+   const n=128,knots=Array.from({length:n+1},()=>({dx:0,gain:0,before:0,after:0,weight:0,tail:0}));
+   for(const [id,a] of source){
+     const b=next.get(id);
+     if(!b||a.x<-.12||a.x>1.12||a.level<1e-7)continue;
+     const shift=bound(b.x-a.x,-.48,.48);
+     const gain=bound(20*Math.log10((b.level+1e-7)/(a.level+1e-7)),-24,24);
+     const width=Math.max(.015,binHz/(a.freq*Math.log(600)));
+     const power=Math.sqrt(a.level),sustain=1/(1+sq(a.slope/12));
+     for(let k=0;k<=n;k++){
+       const w=power/sq(1+sq((k/n-a.x)/width)),node=knots[k];
+       node.dx+=w*shift;node.gain+=w*gain;node.weight+=w;
+       node.before+=w*sustain*a.slope;node.after+=w*sustain*b.slope;node.tail+=w*sustain;
+     }
+   }
+   // Keep neighbouring frequencies ordered even for very large gestures.
+   for(let k=0;k<=n;k++){
+     const node=knots[k];
+     node.x=k/n+node.dx/(node.weight||1);
+     if(k)node.x=Math.max(knots[k-1].x+.25/n,node.x);
+     node.gain/=node.weight||1;
+     node.before/=node.tail||1;node.after/=node.tail||1;
+   }
+   const columns=[];
+   for(let j=0,k=0;j<=count;j++){
+     const x=j/count;
+     while(k<n-1&&knots[k+1].x<x)k++;
+     const a=knots[k],b=knots[k+1],u=bound((x-a.x)/(b.x-a.x),0,1);
+     const at=bound((k+u)*count/n,0,count),i=Math.min(count-1,Math.floor(at));
+     const edge=bound(1-Math.max(0,a.x-x,x-b.x)*35,0,1);
+     columns.push({i,f:at-i,edge,gain:a.gain+u*(b.gain-a.gain),
+       before:a.before+u*(b.before-a.before),after:a.after+u*(b.after-a.after)});
+   }
+   return columns;
+ }
+ // Map from the immutable measured levels every time, never from the
+ // previous animated frame. Reversing a gesture does not blur narrow peaks.
+ function deform(base){
+   const {count,levels,detail}=base;
+   const columns=displacement(preview.source,preview.next,count);
+   const values=new Float32Array(levels.length);
+   function line(input,out,offset,t){
+     const original=(base.lo+(base.hi-base.lo)*t/steps)/10;
+     const seconds=(lo+(hi-lo)*t/steps)/10;
+     for(let j=0;j<=count;j++){
+       const c=columns[j],i=offset+c.i;
+       const db=input[i]+c.f*(input[i+1]-input[i]);
+       const delta=c.gain+bound(c.before*original-c.after*seconds,-32,24);
+       out[offset+j]=c.edge*heightAt(db+delta*bound((db+140)/40,0,1));
+     }
+   }
+   for(let t=0;t<=steps;t++)line(levels,values,t*(count+1),t);
+   return {count,values,detail:detail.map(s=>{
+     const row=new Float32Array(count+1);
+     line(s.levels,row,0,s.t);
+     return {t:s.t,line:row};
+   })};
+ }
+ // Before the first stereo buffer exists, approximate the Hann main lobe
+ // and its 18 dB/octave skirts on the very same display lattice.
+ function initialMesh(count){
    const values=new Float32Array((count+1)*(steps+1));
-   for(const mode of preview){
-     const width=Math.max(.65,mode.width*count),x=mode.x*count;
-     const left=Math.max(0,Math.floor(x-2*width)),right=Math.min(count,Math.ceil(x+2*width));
+   const frequencies=Float32Array.from({length:count+1},(_,j)=>20*600**(j/count));
+   const skirt=new Float32Array(count+1);
+   for(const q of preview.next.values()){
+     if(q.level<1e-6||q.x<-.05||q.x>1.05)continue;
+     const level=-14+20*Math.log10(q.level),width=Math.hypot(binHz,q.slope/(TAU*8.686));
+     for(let j=0;j<=count;j++)skirt[j]=30*Math.log10(1+.62*sq((frequencies[j]-q.freq)/width));
      for(let t=0;t<=steps;t++){
        const tick=lo+(hi-lo)*t/steps;
        if(tick>=durationTicks)break;
-       const fade=Math.min(1,(durationTicks-tick)/15);
-       const db=mode.level-mode.slope*tick/10+20*Math.log10(fade);
+       const db=level-q.slope*tick/10+20*Math.log10(Math.min(1,(durationTicks-tick)/15));
        if(db<=-140)break;
        const offset=t*(count+1);
-       for(let j=left;j<=right;j++){
-         const y=heightAt(db-6*sq((j-x)/width));
-         if(y>values[offset+j])values[offset+j]=Math.min(y,1);
+       for(let j=0;j<=count;j++){
+         if(skirt[j]<db+140)values[offset+j]=Math.max(values[offset+j],heightAt(db-skirt[j]));
        }
      }
    }
-   return grid={count,skip,lo,hi,values,until:steps};
+   return {count,values,detail:[]};
+ }
+ // Interpolate the heights themselves (including the last 50 ms sections).
+ // If input resumes mid-transition, start from the actual on-screen surface.
+ function mesh(count,step){
+   const source=preview||rows;
+   if(surface?.count!==count||surface.step!==step)surface=transition=null;
+   if(surface?.source!==source||surface.lo!==lo||surface.hi!==hi){
+     const base=rows&&project(count,step);
+     const target=!base?initialMesh(count):preview?deform(base):base;
+     const sameWindow=surface&&surface.lo===lo&&(surface.hi===hi||surface.full&&hi===durationTicks);
+     if(sameWindow&&!reduced.matches){
+       transition={from:surface.frame,target,start:performance.now(),mix:0};
+     }else transition=null;
+     surface={source,count,step,lo,hi,full:hi===durationTicks,frame:target};
+   }
+   if(transition){
+     const {from,target,start,mix}=transition;
+     const ms=performance.now()-start;
+     const u=preview?.quick?Math.min(1,.72+ms/160):Math.min(1,mix+.18,(ms+16)/(preview?240:390));
+     if(u>=1){
+       transition=null;surface.frame=target;
+     }else{
+       transition.mix=u;
+       const f=preview?.quick?u:u*u*(3-2*u);
+       const blend=(a,b)=>{
+         const v=new Float32Array(b.length);
+         for(let i=0;i<b.length;i++)v[i]=a[i]+(b[i]-a[i])*f;
+         return v;
+       };
+       const detail=target.detail.map(({t,line},i)=>{
+         const prev=from.detail[i];
+         const offset=Math.floor(t)*(count+1);
+         const a=prev?.line||from.values.subarray(offset,offset+count+1);
+         return {t:prev?prev.t+(t-prev.t)*f:t,line:blend(a,line)};
+       });
+       surface.frame={values:blend(from.values,target.values),detail};
+       paint();
+     }
+   }
+   if(!transition&&!requested&&rows&&side.getAttribute('aria-busy')==='true')report('');
+   return surface.frame;
  }
 
  const steps=128,stride=769,binHz=SR/16384;
@@ -9245,21 +9390,28 @@ const spectrumView=(()=>{
  // Display the peak over each time and frequency cell. When zoomed in,
  // interpolate between neighbouring frames, without re-running the solver.
  function project(count,skip){
+   // Project the measured reference once. Pin a manual window to seconds
+   // and map an open-ended window to the full length of the reference.
+   const end=hi===durationTicks?measuredTicks:Math.min(measuredTicks,hi);
+   const start=lo<end?lo:Math.floor(lo*end/hi);
+   return projectRows(count,skip,start,end);
+ }
+ function projectRows(count,skip,lo,hi){
    const last=hi*2;
    if(grid?.count===count&&grid.skip===skip&&grid.lo===lo&&grid.hi===hi)return grid;
-   if(preview)return envelopeGrid(count,skip);
+   const levels=new Float32Array((count+1)*(steps+1)).fill(-140);
    const values=new Float32Array((count+1)*(steps+1)),slice=new Float32Array(stride);
    const dx=(hi-lo)*2/steps;
    // Frequency peaks must not hold an earlier, louder portion of the
    // signal across the final fade. Retain real short-time levels there.
-   const full=hi===durationTicks;
+   const full=hi===measuredTicks;
    const tail=full?Math.max(0,steps-Math.ceil(30/dx)):steps+1;
    const left=[],right=[];
    for(let j=0;j<=count;j++){
      left.push(bandAt(Math.max(0,j-.5)/count));
      right.push(bandAt(Math.min(count,j+.5)/count));
    }
-   function writeSlice(target,offset,center,span){
+   function writeSlice(target,raw,offset,center,span){
      if(span>=1){
        const start=Math.max(lo*2,Math.ceil(center-.5*span)),end=Math.min(last,Math.floor(center+.5*span));
        slice.set(rows.subarray(start*stride,(start+1)*stride));
@@ -9279,7 +9431,7 @@ const spectrumView=(()=>{
          const x=(start+end)*.5,k=Math.floor(x);
          db=slice[k]+(slice[Math.min(stride-1,k+1)]-slice[k])*(x-k);
        }
-       target[offset+j]=heightAt(db);
+       raw[offset+j]=db;target[offset+j]=heightAt(db);
      }
    }
    for(let t=0;t<=steps;t++){
@@ -9287,24 +9439,43 @@ const spectrumView=(()=>{
      // the centred FFT's past half-window beyond the actual sound.
      if(full&&t===steps)break;
      const span=t>=tail?0:(t%skip===0?dx*skip:dx);
-     writeSlice(values,t*(count+1),lo*2+t*dx,span);
+     writeSlice(values,levels,t*(count+1),lo*2+t*dx,span);
    }
    // Draw the measured 50 ms slices across the final fade even when a
    // single screen row would cover several seconds.
    const detail=[];
    if(full&&dx>1){
      for(let i=last-30;i<last;i++){
-       const line=new Float32Array(count+1);
-       writeSlice(line,0,i,0);
-       detail.push({t:(i-lo*2)/dx,line});
+       const line=new Float32Array(count+1),raw=new Float32Array(count+1);
+       writeSlice(line,raw,0,i,0);
+       detail.push({t:(i-lo*2)/dx,line,levels:raw});
      }
    }
-   return grid={count,skip,lo,hi,values,detail};
+   return grid={count,skip,lo,hi,values,levels,detail};
+ }
+ // Composite the translucent ridges in one reusable layer. Hundreds of
+ // separately stroked and filled gradient paths stall software canvases.
+ const layer=document.createElement('canvas'),ink=layer.getContext('2d');
+ const palette=(()=>{
+   const ramp=document.createElement('canvas');
+   ramp.width=1024;ramp.height=1;
+   const ctx=ramp.getContext('2d'),g=ctx.createLinearGradient(0,0,1024,0);
+   for(const [k,c] of [[0,'#172c45'],[.15,'#483967'],[.32,'#ab4263'],[.5,'#eb5738'],[.7,'#ff9931'],[.9,'#ffe08c'],[1,'#fffbd0']])g.addColorStop(heightAt(140*(k-1)),c);
+   ctx.fillStyle=g;ctx.fillRect(0,0,1024,1);
+   return ctx.getImageData(0,0,1024,1).data;
+ })();
+ let pixels;
+ function raster(width,height){
+   if(!pixels||layer.width!==width||layer.height!==height){
+     layer.width=width;layer.height=height;pixels=ink.createImageData(width,height);
+   }else pixels.data.fill(0);
+   return pixels.data;
  }
  function draw(){
    raf=0;
    const w=canvas.clientWidth,h=canvas.clientHeight;
    if(!active||side.hidden||!w||!h)return;
+   if(draft){const {p,base}=draft;draft=null;estimate(p,base)}
    const ratio=Math.min(2,devicePixelRatio||1);
    const width=Math.round(w*ratio),height=Math.round(h*ratio);
    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
@@ -9323,10 +9494,10 @@ const spectrumView=(()=>{
    const xx=sx*ca*aspect,xt=-sx*sa,xy=sy*sa*aspect*sp,ty=sy*ca*sp;
    const amp=sy*.96*cp,ox=margin-xt,oy=top+amp;
    const point=(u,t,y=0)=>[ox+xx*u+xt*t,oy+xy*u+ty*t-amp*y];
-   const count=preview?Math.min(384,w):Math.max(300,Math.min(1024,w));
+   const count=Math.max(300,Math.min(1024,w));
    if(!rows&&!preview)return;
-   const step=preview?2:short?4:compact?2:1;
-   const {values,detail}=project(count,step);
+   const step=short?4:compact?2:1;
+   const {values,detail}=mesh(count,step);
    g.lineJoin='round';g.lineCap='round';g.textBaseline='middle';
    g.font=(compact?10:12)+'px -apple-system,Arial,sans-serif';
    const line=(a,b,color)=>{
@@ -9336,13 +9507,21 @@ const spectrumView=(()=>{
    const edge='#49616e',dim='#2b414e';
    // Keep the static waterfall on its own canvas. Interpolate adjacent
    // sections only for the playhead, at the actual audio clock position.
-   function section(ctx,t,extra){
+   function section(ctx,t){
      const x=ox+xt*t/steps,y=oy+ty*t/steps,i=Math.floor(t);
      const offset=i*(count+1),next=Math.min(i+1,steps)*(count+1),f=t-i;
      ctx.beginPath();
+     let flat=false;
      for(let j=0;j<=count;j++){
        const u=j/count,a=values[offset+j];
-       const height=extra?extra[j]:f?a+f*(values[next+j]-a):a;
+       const height=f?a+f*(values[next+j]-a):a;
+       if(amp*height<.04&&j<count){
+         if(flat)continue;
+         flat=true;
+       }else if(flat){
+         flat=false;
+         ctx.lineTo(x+xx*(j-1)/count,y+xy*(j-1)/count);
+       }
        ctx.lineTo(x+xx*u,y+xy*u-amp*height);
      }
    }
@@ -9354,16 +9533,52 @@ const spectrumView=(()=>{
      pen.strokeStyle='#fff7dd';pen.lineWidth=compact?1.15:1.55;pen.stroke();
      hasLine=true;
    };
+   const scale=Math.min(ratio,1024/w);
+   const W=Math.round(w*scale),H=Math.round(h*scale),data=raster(W,H);
+   const rise=amp*scale,span=xx*scale,slope=xy/xx;
    function ridge(t,extra){
-     const x=ox+xt*t/steps,y=oy+ty*t/steps;
-     section(g,t,extra);
-     const slope=xy/xx,v=amp/(1+slope*slope);
-     const gradient=g.createLinearGradient(x,y,x+v*slope,y-v);
-     for(const [k,c] of [[0,'#172c45'],[.15,'#483967'],[.32,'#ab4263'],[.5,'#eb5738'],[.7,'#ff9931'],[.9,'#ffe08c'],[1,'#fffbd0']])gradient.addColorStop(heightAt(140*(k-1)),c);
-     g.globalAlpha=extra ? .33 : .76;g.strokeStyle=gradient;g.lineWidth=compact ? .8 : 1.1;g.stroke();
-     if(t%8===0){g.globalAlpha=.22;g.strokeStyle='#fcd9ac';g.lineWidth=.8;g.stroke()}
-     g.lineTo(x+xx,y+xy);g.lineTo(x,y);g.closePath();
-     g.globalAlpha=extra ? .06 : compact ? .28 : .215;g.fillStyle=gradient;g.fill();g.globalAlpha=1;
+     const x0=(ox+xt*t/steps)*scale,y0=(oy+ty*t/steps)*scale;
+     const row=extra||values,offset=extra?0:t*(count+1);
+     const fill=extra ? .06 : compact ? .28 : .215,line=extra ? .33 : .76;
+     const accent=t%8===0,half=(compact ? .4 : .55)*scale;
+     // Scan one pixel column at a time. Include every mesh vertex in
+     // the footprint so subpixel, narrow high partials survive rotation.
+     let j=0,left=row[offset]*rise;
+     const last=Math.ceil(x0+span);
+     for(let x=Math.floor(x0);x<last;x++){
+       const sample=Math.min(count,(x+1-x0)*count/span);
+       let low=left,high=left;
+       while(j<sample&&j<count){
+         const v=row[offset+j+1]*rise;
+         if(j+1>sample){
+           left=v+(row[offset+j]*rise-v)*(j+1-sample);
+           break;
+         }
+         j++;left=v;low=Math.min(low,v);high=Math.max(high,v);
+       }
+       low=Math.min(low,left);high=Math.max(high,left);
+       const base=y0+(x+.5-x0)*slope;
+       const top=base-high-half,bottom=base-low+half;
+       const end=Math.ceil(Math.max(base,bottom)),start=Math.floor(top);
+       const intensity=1023/rise;
+       let k=(start*W+x)*4;
+       for(let y=start;y<end;y++,k+=4*W){
+         const stroke=line*Math.max(0,Math.min(1,y+1-top,bottom-y));
+         const opacity=stroke+(1-stroke)*fill*Math.min(1,Math.max(0,base-y));
+         if(opacity<=0)continue;
+         const c=4*Math.min(1023,Math.max(0,((base-y-.5)*intensity)|0));
+         const a=opacity*255+(1-opacity)*data[k+3],f=opacity*255/a;
+         let r=palette[c],g=palette[c+1],b=palette[c+2];
+         if(accent&&stroke>0){
+           const light=.22*stroke/opacity;
+           r+=light*(252-r);g+=light*(217-g);b+=light*(172-b);
+         }
+         data[k]+=(r-data[k])*f;
+         data[k+1]+=(g-data[k+1])*f;
+         data[k+2]+=(b-data[k+2])*f;
+         data[k+3]=a;
+       }
+     }
    }
    const levels=amp<42?[0,-140]:amp<82?[0,-40,-140]:amp<190?[0,-20,-40,-60,-140]:[0,-20,-40,-60,-80,-140];
    for(const db of levels){
@@ -9398,6 +9613,8 @@ const spectrumView=(()=>{
      for(const sample of detail)ridge(sample.t,sample.line);
      ridge(steps);
    }
+   ink.putImageData(pixels,0,0);
+   g.drawImage(layer,0,0,w,h);
    follow();
  }
 
@@ -9472,14 +9689,33 @@ const spectrumView=(()=>{
  track.onlostpointercapture=()=>{scrub=null};
 
  function paint(){if(active&&!raf)raf=requestAnimationFrame(draw)}
+ // Range input can arrive more slowly than the solver debounce on busy
+ // devices. Defer both solves until the captured pointer is released.
+ let held=null,pendingEdit=null;
+ document.addEventListener('pointerdown',e=>{
+   if(active&&e.button===0&&e.target.type==='range'&&fields.some(([id])=>id===e.target.id)){
+     held={field:e.target.id,pointer:e.pointerId};
+   }
+ },true);
+ function release(e){
+   if(!held||e.pointerId!=null&&held.pointer!==e.pointerId)return;
+   held=null;
+   if(!pendingEdit)return;
+   const {base,field}=pendingEdit;
+   pendingEdit=null;requested='';
+   schedulePreview(base,field);
+ }
+ window.addEventListener('pointerup',release,true);
+ window.addEventListener('pointercancel',release,true);
+ window.addEventListener('blur',release);
  function cancel(){
-   clearTimeout(timer);cancelAnimationFrame(draftFrame);draftFrame=0;revision++;requested='';
+   clearTimeout(timer);draft=candidate=pendingEdit=null;revision++;requested='';
    worker?.terminate();worker=null;
  }
  function report(text,busy=false,progress=false){
    side.setAttribute('aria-busy',String(busy));
    side.classList.toggle('progress',progress);
-   status.textContent=text;
+   if(status.textContent!==text)status.textContent=text;
  }
  // Keep recent exact spectra for switching back and forth. The bound
  // applies to the retained FFT arrays, including the currently shown one.
@@ -9489,39 +9725,45 @@ const spectrumView=(()=>{
    const bytes=()=>Array.from(recent.values()).reduce((n,x)=>n+x.rows.byteLength,0);
    while(recent.size>3||bytes()>20*1024*1024)recent.delete(recent.keys().next().value);
  }
+ function measured(key,ticks,data,basis){
+   requested='';shown=key;rows=data;measuredTicks=ticks;
+   basisModel=basis;preview=grid=draft=candidate=null;
+   if(rows.every(v=>v<=-140))report('音がありません');
+   else report('',true,true);
+   remember(key,ticks);rangeEnd(ticks);
+ }
+ function empty(reason){
+   preview=rows=grid=surface=transition=null;shown='';
+   report(reason);syncRange();paint();
+ }
  function changed(base,field){
    if(!active)return;
    const p=forStrike(current),key=keyOf(p);
-   if(key===requested)return;
+   if(key===requested)return !!pendingEdit;
    cancel();clearCursor();
-   if(key===shown&&rows){report('');follow();paint();return}
+   if(key===shown&&rows&&!preview&&!transition){report('');follow();paint();return}
    const cached=recent.get(key);
    if(cached){
-     shown=key;rows=cached.rows;preview=grid=null;basisModel=cached.basis;
-     report('');rangeEnd(cached.ticks);return;
+     measured(key,cached.ticks,cached.rows,cached.basis);return;
    }
    if(!(base||descent(p)).v){
-     preview=rows=grid=null;shown='';syncRange();paint();
-     report('振り幅が足りず、鐘に届きません');return;
+     empty('振り幅が足りず、鐘に届きません');return;
    }
    const token=revision;
    requested=key;
-   // Keep the previous plot and selection usable until an entire new
-   // modal preview or an entire stereo analysis can replace them.
+   // Coalesce input to one deformation per display frame. While the
+   // solver catches up, retain the complete last measured waterfall.
    if(latest?.key===key)model(p,latest.result);
-   else{
-     report(rows||preview?'更新中':'一打を解析中…',true,!!(rows||preview));
-     if(base&&field&&field!=='all'&&basisModel){
-       draftFrame=requestAnimationFrame(()=>{
-         draftFrame=0;
-         if(token===revision&&requested===key)estimate(p,base);
-       });
+   else if(base&&basisModel){
+     draft={p,base};report('概算',true,true);paint();
+     if(held&&held.field===field){
+       pendingEdit={base,field};
+       return true;
      }
-   }
+   }else report(rows||preview?'更新中':'一打を解析中…',true,!!(rows||preview));
    function fail(){
      if(token!==revision)return;
-     cancel();preview=rows=grid=null;shown='';
-     report('この設定では解析できません');syncRange();paint();
+     cancel();empty('この設定では解析できません');
    }
    function start(useBuffer,useWorker){
      if(token!==revision)return;
@@ -9566,10 +9808,8 @@ const spectrumView=(()=>{
        if(!start)pendingRows=new Float32Array((ticks*2+1)*stride);
        pendingRows.set(part,start*stride);
        if(last){
-         worker?.terminate();worker=null;requested='';shown=key;
-         rows=pendingRows;preview=grid=null;
-         report(rows.every(v=>v<=-140)?'音がありません':'');
-         remember(key,ticks);rangeEnd(ticks);return;
+         worker?.terminate();worker=null;
+         measured(key,ticks,pendingRows,candidate);return;
        }
        send({});
      }
@@ -9584,7 +9824,7 @@ const spectrumView=(()=>{
      send({job});
    }
    // Coalesce the expensive, full-length render until the gesture settles.
-   // The envelope above is independent of this background pass.
+   // The whole surface continues to respond independently of this pass.
    const delay=preRender&&!preparedHit&&!preparing?610:field?260:0;
    timer=setTimeout(()=>start(true,true),delay);
  }
