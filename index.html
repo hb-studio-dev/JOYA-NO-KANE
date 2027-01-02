@@ -410,6 +410,9 @@ body:not(.labMode) .groupHead h2{font-family:var(--mincho);letter-spacing:.07em}
 #about{max-width:min(460px,93vw);padding:clamp(18px,5vw,28px)}
 #about p{margin:5px 0 0;text-wrap:pretty}
 #about h3{margin-top:20px}
+#about .guideLink{border-top:1px solid var(--line);margin-top:20px;padding-top:10px}
+#about .guideLink a{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0;font-size:15px}
+#about .guideLink svg{width:16px;height:16px}
 #editHint{font-size:13px;color:#a6bbc3;text-align:center;margin:6px auto 0;line-height:1.5;min-height:1.5em;text-wrap:balance;padding:0 12px;letter-spacing:.035em}
 #editHint.active{color:var(--gold)}
 #inset{position:absolute;right:14px;bottom:12px;border:1px solid #e9c38a66;border-radius:12px;background:#09171fee;color:var(--gold);font-size:12px;padding:6px;text-align:center;pointer-events:none;z-index:2}
@@ -945,6 +948,7 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 <p>鐘の形や材質、撞木の重さ、打つ位置などを自由に調整して、音色や余韻を変えられます。</p>
 <h3>ランダマイズ</h3>
 <p>「すべてランダム」で設定をまとめて変えられます。サイコロを押すと、その項目だけが変わります。</p>
+<div class="guideLink"><a href="./bonsho-model.html" target="_blank" rel="noopener noreferrer" title="新しいタブで開く">物理モデリングについて<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a></div>
 </dialog>
 <script id="dsp">
 
