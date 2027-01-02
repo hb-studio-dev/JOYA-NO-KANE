@@ -863,9 +863,9 @@ function diagonalize(A,n){
 }
 // Store the symmetric band only. Row i has its diagonal at
 // i*(stride+1), so (i,j) is i*stride+j for |i-j| <= band.
-function modesOf(K,M,N,order,band){
+function modesOf(K,M,N,order,band,fast=null){
  const stride=2*band;
- for(let i=0;i<N;i++){
+ if(!fast)for(let i=0;i<N;i++){
    const low=Math.max(0,i-band);
    for(let j=low;j<=i;j++){
      let v=K[i*stride+j];
@@ -885,7 +885,8 @@ function modesOf(K,M,N,order,band){
  const m=order<=6?30:24,Q=[],T=new Float64Array(m*m);
  let a=Float64Array.from({length:N},(_,i)=>!order&&i%3===1?0:Math.sin(.7+i*2.174));
  let beta=Math.sqrt(dot(a,a));
- for(let k=0;k<m;k++){
+ if(fast)beta=fast.project(a,beta,m,Q,T);
+ else for(let k=0;k<m;k++){
    if(k)T[(k-1)*m+k]=T[k*m+k-1]=beta;
    for(let j=0;j<N;j++)a[j]/=beta;
    Q.push(a);
@@ -1190,12 +1191,14 @@ function assemble(mesh,m,n,shift=0){
  // coordinates away and sets the half-bandwidth. Reuse the workspace
  // across angular orders, after each mode is fully projected.
  const {N,points}=mesh,stride=2*mesh.seat;
- const K=mesh.K??=new Float64Array(N*(stride+1));
- const M=mesh.M??=new Float64Array(K.length);
+ const fast=mesh.accelerator;
+ const K=fast?fast.K:mesh.K??=new Float64Array(N*(stride+1));
+ const M=fast?fast.M:mesh.M??=new Float64Array(K.length);
  K.fill(0);M.fill(0);
- const zone=new Float64Array(N*27);
- const cells=Array.from({length:27},()=>new Float64Array(9));
- for(const {shape,r,volume,stiffness,attachment} of points){
+ const zone=fast?fast.zone:new Float64Array(N*27);
+ const cells=fast?null:Array.from({length:27},()=>new Float64Array(9));
+ if(fast)fast.assemble(n,lambda,mu,m.rho,n?PI:TAU);
+ else for(const {shape,r,volume,stiffness,attachment} of points){
    let k=0;
    for(const {idx,N:b,R,Z} of shape){
      const u=attachment?0:b/r;
@@ -1228,7 +1231,7 @@ function assemble(mesh,m,n,shift=0){
  // Neither mode shapes nor the physical stiffness change.
  if(shift)for(let i=0;i<K.length;i++)K[i]+=shift*M[i];
  let modes;
- try{modes=modesOf(K,M,N,n,mesh.seat)}
+ try{modes=modesOf(K,M,N,n,mesh.seat,fast)}
  catch(error){
    if(!shift&&error.message==='Singular cross-section')return assemble(mesh,m,n,TAU*TAU);
    throw error;
@@ -1254,6 +1257,7 @@ const maxOrder=16;
 function solveShape(p,m,refine=1){
  const rows=section(p,refine),mesh=quadrature(rows,false,p),out=[];
  mesh.seat=3+9*(2*refine)+6;
+ if(typeof fastSpectrum!=='undefined')mesh.accelerator=fastSpectrum.shell?.(mesh);
  mesh.hasDamage=mesh.points.some(v=>v.stiffness>0&&v.stiffness<1);
  mesh.head=headStock(p,m.rho);
  for(let n=0;n<=maxOrder;n++){
@@ -2820,6 +2824,7 @@ function addMode(parts,out,c,mode,amp,phase=0){
  parts.push({y0,y1,rc,rr,offset:n,end:Math.ceil(life*SR*1.48)});
 }
 function runModes(parts,out,offset){
+ if(typeof fastSpectrum!=='undefined'&&fastSpectrum.modes?.(parts,out,offset))return;
  // Advance two independent oscillators per iteration. The original
  // Float32 bus rounds after EACH addition, even between paired modes.
  const active=parts.filter(q=>q.end>offset);

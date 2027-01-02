@@ -1962,9 +1962,9 @@ function diagonalize(A,n){
 }
 // Store the symmetric band only. Row i has its diagonal at
 // i*(stride+1), so (i,j) is i*stride+j for |i-j| <= band.
-function modesOf(K,M,N,order,band){
+function modesOf(K,M,N,order,band,fast=null){
  const stride=2*band;
- for(let i=0;i<N;i++){
+ if(!fast)for(let i=0;i<N;i++){
    const low=Math.max(0,i-band);
    for(let j=low;j<=i;j++){
      let v=K[i*stride+j];
@@ -1984,7 +1984,8 @@ function modesOf(K,M,N,order,band){
  const m=order<=6?30:24,Q=[],T=new Float64Array(m*m);
  let a=Float64Array.from({length:N},(_,i)=>!order&&i%3===1?0:Math.sin(.7+i*2.174));
  let beta=Math.sqrt(dot(a,a));
- for(let k=0;k<m;k++){
+ if(fast)beta=fast.project(a,beta,m,Q,T);
+ else for(let k=0;k<m;k++){
    if(k)T[(k-1)*m+k]=T[k*m+k-1]=beta;
    for(let j=0;j<N;j++)a[j]/=beta;
    Q.push(a);
@@ -2289,12 +2290,14 @@ function assemble(mesh,m,n,shift=0){
  // coordinates away and sets the half-bandwidth. Reuse the workspace
  // across angular orders, after each mode is fully projected.
  const {N,points}=mesh,stride=2*mesh.seat;
- const K=mesh.K??=new Float64Array(N*(stride+1));
- const M=mesh.M??=new Float64Array(K.length);
+ const fast=mesh.accelerator;
+ const K=fast?fast.K:mesh.K??=new Float64Array(N*(stride+1));
+ const M=fast?fast.M:mesh.M??=new Float64Array(K.length);
  K.fill(0);M.fill(0);
- const zone=new Float64Array(N*27);
- const cells=Array.from({length:27},()=>new Float64Array(9));
- for(const {shape,r,volume,stiffness,attachment} of points){
+ const zone=fast?fast.zone:new Float64Array(N*27);
+ const cells=fast?null:Array.from({length:27},()=>new Float64Array(9));
+ if(fast)fast.assemble(n,lambda,mu,m.rho,n?PI:TAU);
+ else for(const {shape,r,volume,stiffness,attachment} of points){
    let k=0;
    for(const {idx,N:b,R,Z} of shape){
      const u=attachment?0:b/r;
@@ -2327,7 +2330,7 @@ function assemble(mesh,m,n,shift=0){
  // Neither mode shapes nor the physical stiffness change.
  if(shift)for(let i=0;i<K.length;i++)K[i]+=shift*M[i];
  let modes;
- try{modes=modesOf(K,M,N,n,mesh.seat)}
+ try{modes=modesOf(K,M,N,n,mesh.seat,fast)}
  catch(error){
    if(!shift&&error.message==='Singular cross-section')return assemble(mesh,m,n,TAU*TAU);
    throw error;
@@ -2353,6 +2356,7 @@ const maxOrder=16;
 function solveShape(p,m,refine=1){
  const rows=section(p,refine),mesh=quadrature(rows,false,p),out=[];
  mesh.seat=3+9*(2*refine)+6;
+ if(typeof fastSpectrum!=='undefined')mesh.accelerator=fastSpectrum.shell?.(mesh);
  mesh.hasDamage=mesh.points.some(v=>v.stiffness>0&&v.stiffness<1);
  mesh.head=headStock(p,m.rho);
  for(let n=0;n<=maxOrder;n++){
@@ -3919,6 +3923,7 @@ function addMode(parts,out,c,mode,amp,phase=0){
  parts.push({y0,y1,rc,rr,offset:n,end:Math.ceil(life*SR*1.48)});
 }
 function runModes(parts,out,offset){
+ if(typeof fastSpectrum!=='undefined'&&fastSpectrum.modes?.(parts,out,offset))return;
  // Advance two independent oscillators per iteration. The original
  // Float32 bus rounds after EACH addition, even between paired modes.
  const active=parts.filter(q=>q.end>offset);
@@ -4158,9 +4163,11 @@ function projectTail(power,analysis,first,frames){
 function loudnessGain(chunks,streaming){
  const meter=new StrikeMeter(),peaks=[];
  const {n,first}=chunks[0];
- const forecast=streaming&&n>BLOCK?[new Float32Array(BLOCK),new Float32Array(BLOCK)]:null;
+ const fast=streaming&&n>BLOCK&&chunks.length===1&&chunks[0].left.length===BLOCK&&
+   typeof fastSpectrum!=='undefined'&&fastSpectrum.meter?.(chunks[0]);
+ const forecast=streaming&&n>BLOCK?(fast?fast.forecast:[new Float32Array(BLOCK),new Float32Array(BLOCK)]):null;
  for(const {left,right} of chunks){
-   meter.add(left,right,forecast);
+   if(fast)meter.power=fast.power;else meter.add(left,right,forecast);
    let peak=0;
    for(let i=0;i<left.length;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
    peaks.push(peak);
@@ -4168,13 +4175,14 @@ function loudnessGain(chunks,streaming){
  if(forecast)projectTail(meter.power,forecast,first,n);
  const peak=Math.max(...peaks);
  if(!(peak>1e-9))return 1;
- const testL=new Float32Array(BLOCK),testR=new Float32Array(BLOCK);
+ const testL=fast?null:new Float32Array(BLOCK),testR=fast?null:new Float32Array(BLOCK);
  function measure(gain){
    let last=peaks.length-1;
    while(last>=0&&peaks[last]*gain<=PEAK_LIMIT)last--;
    if(last<0)return integratedLUFS(meter.power,gain*gain);
-   const m=new StrikeMeter(),guard=new PeakGuard(SR);
-   for(let i=0;i<=last;i++){
+   const m=new StrikeMeter(),guard=fast?null:new PeakGuard(SR);
+   if(fast)m.power=fast.trial(gain);
+   else for(let i=0;i<=last;i++){
      const {left,right}=chunks[i];
      const l=testL.subarray(0,left.length),r=testR.subarray(0,right.length);
      guard.process(left,right,l,r,gain);
@@ -4201,6 +4209,7 @@ function loudnessGain(chunks,streaming){
 
 function stereoBlock(space,input,base,len){
  const left=new Float32Array(len),right=new Float32Array(len);
+ if(typeof fastSpectrum!=='undefined'&&fastSpectrum.stereo?.(space,input,base,len,left,right))return {left,right};
  for(let i=0;i<len;i+=128)space.process(input,left,right,(base+i)/SR,i,Math.min(128,len-i));
  return {left,right};
 }
@@ -7452,7 +7461,7 @@ function schedulePreview(base,field){
      queuedInspection=run;analysisTimer=setTimeout(()=>run(true),260);return;
    }
    queuedInspection=null;
-   inspector??=engineWorker();
+   inspector??=engineWorker(null,kernelSource('shell'));
    if(!inspector){local();return}
    waiting=true;
    inspector.onmessage=e=>finish(e.data);
@@ -7523,7 +7532,160 @@ function update(key,sliding=false){
 }
 // A playback worker produces four seconds at a time. Queue at most three
 // chunks per strike. Export runs separately and never takes the audio thread.
-function engineWorker(handler){
+// Generated by scripts/spectrum/build.py. Keep the offline page self-contained.
+const spectrumModules={"modes":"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","meter":"AGFzbQEAAAABDQJgAAF/YAR/fHx8AX8DBgUAAAAAAQQFAXABAQEFAwEAMAYIAX8BQYCABAsHNwYGbWVtb3J5AgAEbGVmdAAABXJpZ2h0AAEIcHJldmlld0wAAghwcmV2aWV3UgADBW1ldGVyAAQK2QcFCABBgICEgAALCABBgPCygAALCABBgODhgAALCABBgNCQgQALsgcKA38EfAF/BXsEfwF7An0EfAF/BnsjgICAgABBgB5rIgQkgICAgABBACEFQQAhBkQAAAAAAADwPyEHRAAAAAAAAPA/IQhEAAAAAAAA8D8hCUQAAAAAAABuQCEKQQAhC/0MAAAAAAAAAAAAAAAAAAAAACIMIQ0gDCEOIAwhDyAMIRBBACERA0AgEUEBaiESQQAhEyAGIRQgDCEVA0AgFEGA8LKAAGoqAgAhFiAUQYCAhIAAaioCACEXAkAgAEUNAAJAAkAgF7sgAaIiGJkiGSAWuyABoiIamSIbIBkgG2QbIhkgA2QNACAHIRkMAQsgByADIBmjIhkgByAZYxshGQsgGSAIIBkgCGMbIgcgCUQAAAAAAADwPyAJoSACoqAiCSAHIAljGyEJAkACQCAFIBNqQe8BSw0AIAogCUQAAAAAAADwv6CgIQpEAAAAAAAAAAAhG0MAAAAAIRcMAQsgCiAJIAQgC0EDdGorAwChoCIKRAAAAAAAAG5AoyIHIARBgA9qIAtBAnQiHGoqAgC7oiEbIAcgBEHAFmogHGoqAgC7orYhFwsgBEHAFmogC0ECdCIcaiAYtjgCACAEIAtBA3RqIAk5AwAgBEGAD2ogHGogGrY4AgBBACALQQFqIgsgC0HwAUYiHBshC0QAAAAAAADwPyAZIBwbIQcgGSAIIBwbIQggG7YhFgsgF7v9FCAWu/0iASId/Qz5/aXwnSzzP/n9pfCdLPM//fIBIR4gDSAd/Qz3PbMV34/4P/c9sxXfj/g//fIB/fABIh/9DDWWRoV7cOe/NZZGhXtw57/98gEhICAPIB/98AEiIf0M+P///6uu77/4////q67vv/3yASEiIB/9DNBZTsLwDPs/0FlOwvAM+z/98gEgHf0MUiUCA5iIBcBSJQIDmIgFwP3yAf3wASEdICH9DOz///871/8/7P///zvX/z/98gEgHyAf/fAB/fEBIQ8CQCAADQAgFEGA0JCBAGogIf0hAbY4AgAgFEGA4OGAAGogIf0hALY4AgALIA4gHf3wASENIBAgD/3wASEPIBRBBGohFCAVICEgIf3yAf3wASEVIB4gIP3wASIhIQ4gHyAi/fABIh8hECATQQFqIhNBwCVHDQALIBFBA3RBgMC/gQBqIBX9IQBEAAAAAADAskCjIBX9IQFEAAAAAADAskCjoDkDACAFQcAlaiEFIAZBgJYBaiEGICEhDiAfIRAgEiERIBJBKEcNAAsgBEGAHmokgICAgABBgMC/gQAL","fft":"AGFzbQEAAAABDgNgAAF/YAAAYAJ/fwF/AwkIAAAAAAEAAAIEBQFwAQEBBQMBACYGCAF/AUGAgAQLB0kJBm1lbW9yeQIABndpbmRvdwAAB3JldmVyc2UAAQRsZWZ0AAIFcmlnaHQAAwRpbml0AAQGY29zaW5lAAUEc2luZQAGA2ZmdAAHCq4KCAgAQYCAhIAACwgAQYCAjIAACwgAQYCAjoAACwgAQYDwwIAAC6QCAQt/QQEhAANAQYCAASAAQQF0IgFuIQJBACEDAkAgAEEBRg0AIABBA3QhBCACQQN0IQUgAkEEdCEGIABB/v///wdxIQdBACEIQQAhAwNAIARBgOD7gABqIAhBgODzgABqIgkrAwA5AwAgBEGA4IuBAGogCEGA4IOBAGoiCisDADkDACAEQYjg+4AAaiAJIAVqKwMAOQMAIARBiOCLgQBqIAogBWorAwA5AwAgBEEQaiEEIAggBmohCCAHIANBAmoiA0cNAAsLAkAgAEEBcUUNACADIABqQQN0IgRBgOD7gABqIAIgA2xBA3QiCEGA4POAAGorAwA5AwAgBEGA4IuBAGogCEGA4IOBAGorAwA5AwALIABBgMAASSEEIAEhACAEDQALCwgAQYDg84AACwgAQYDgg4EAC88HCAN/AnwBfwR8B38BewF/BnsgAEECdCECQYCAeCEDQYCAjIAAIQQDQEQAAAAAAAAAACEFRAAAAAAAAAAAIQYCQCAAIAFODQAgA0GAgIyAAGorAwAiBSACQYDwwIAAaioCALuiIQYgBSACQYCAjoAAaioCALuiIQULIAQvAQBBA3QiB0GA4IOBAGogBjkDACAHQYDg84AAaiAFOQMAIABBAWohACACQQRqIQIgBEECaiEEIANBCGoiAw0AC0EAIQBBACsDiOCLgQAhBUEAKwOI4PuAACEGQX4hAgNAIABBiODzgABqIgQgAEGA4POAAGoiAysDACIIIAYgBCsDACIJoiAFIABBiOCDgQBqIgQrAwAiCqKhIguhOQMAIABBgOCDgQBqIgcgCSAFoiAGIAqioCIJIAcrAwAiCqA5AwAgBCAKIAmhOQMAIAMgCCALoDkDACAAQRBqIQAgAkECaiICQf7/AEkNAAtBAiEMA0AgDEEDdCEDIAxBBHQhDSAMQQF0IQ5BACEPQQAhEANAIBAgDGohEUEAIQIgDyEAIBAhBANAIAMgAGoiB0GA4IOBAGoiASAAQYDgg4EAaiIS/QAEACITIAMgAmoiFEGA4IuBAGr9AAQAIhUgB0GA4POAAGoiB/0ABAAiFv3yASAUQYDg+4AAav0ABAAiFyAB/QAEACIY/fIB/fABIhn98QH9CwQAIAcgAEGA4POAAGoiAf0ABAAiGiAXIBb98gEgFSAY/fIB/fEBIhX98QH9CwQAIBIgEyAZ/fAB/QsEACABIBogFf3wAf0LBAAgAkEQaiECIABBEGohACAEQQJqIgQgEUkNAAsgDyANaiEPIBAgDmoiEEGAgAFJDQALIAxBgMAASSEAIA4hDCAADQALQQAhAUEAIREDQAJAAkAgAUGAIEwNAEQAAAAAAAAAACEFDAELIBFBB3ZBf2ohFEEAIAFrIQQgAUEDdCEARAAAAAAAAAAAIQVBASECIBFBgAJJIRICQANAIABBgODzgABqKwMAIgYgBqIgAEGA4IOBAGorAwAiBiAGoqAgBEEDdEH4/wdxIgNBgODzgABqKwMAIgYgBqKgIANBgOCDgQBqKwMAIgYgBqKgIgZEAAAAAAAA8H8gBkQAAAAAAAAAAGYbIgYgBSAGIAVkGyEFIAJBAWohAyASDQEgAiAUdg0BIARBf2ohBCAAQQhqIQAgASACaiEHIAMhAiAHQX9qQYAgSA0ACwsgASADakF/aiEBCyARQQN0QYDgk4EAaiAFOQMAIBFBAWoiEUGBBkcNAAtBgOCTgQAL","shell":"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","field":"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"};
+
+// Installed only in workers. Each stage is optional, including on browsers
+// without SIMD, when compilation is blocked, or when memory is constrained.
+function loadSpectrumKernels(modules){
+ const fast={};
+ for(const [name,encoded] of Object.entries(modules)){
+   try{
+     const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+     const x=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+     if(name==='modes'){
+       // A whole bus must fit and all oscillators must start together.
+       // Pass both state samples back for the next four-second block.
+       const start=x.scratch(),capacity=1024,size=192000;
+       x.memory.grow(Math.ceil((start+capacity*40+size*4)/65536));
+       const states=new Float64Array(x.memory.buffer,start,capacity*5);
+       const pcm=new Float32Array(x.memory.buffer,start+states.byteLength,size);
+       fast.modes=(parts,out,offset)=>{
+         if(parts.length>capacity||out.length>size)return false;
+         const first=offset?0:parts[0]?.offset||0;
+         if(first<0||first>out.length)return false;
+         let n=0;
+         for(const q of parts){
+           if(!(q.end>offset))continue;
+           if(!offset&&q.offset!==first)return false;
+           states[n++]=q.y0;states[n++]=q.y1;
+           states[n++]=q.rc;states[n++]=q.rr;
+           states[n++]=Math.min(out.length,q.end-offset);
+         }
+         pcm.set(out);
+         x.bank(start,pcm.byteOffset,n/5,first);
+         out.set(pcm.subarray(0,out.length));
+         n=0;
+         for(const q of parts)if(q.end>offset){
+           q.y0=states[n++];q.y1=states[n++];n+=3;
+         }
+         return true;
+       };
+     }else if(name==='shell'){
+       fast.shell=mesh=>{
+         const {points,N,seat}=mesh,size=N*(seat*2+1);
+         if(seat<27||N>4096||points.some(p=>p.shape.length>9))return null;
+         const records=points.reduce((n,p)=>n+3+5*p.shape.length,0);
+         const start=x.scratch(),need=start+8*(2*size+27*N+records+32*N+900);
+         const more=need-x.memory.buffer.byteLength;
+         if(more>0)try{x.memory.grow(Math.ceil(more/65536))}catch{return null}
+         let pos=start;
+         const take=n=>{const v=new Float64Array(x.memory.buffer,pos,n);pos+=n*8;return v};
+         const K=take(size),M=take(size),zone=take(27*N),data=take(records);
+         const basis=take(31*N),matrix=take(900),work=take(N);
+         let i=0;
+         for(const {shape,r,volume,stiffness,attachment} of points){
+           data[i++]=shape.length;data[i++]=volume;data[i++]=stiffness;
+           for(const {idx,N:b,R,Z} of shape){
+             data[i++]=idx;data[i++]=b;data[i++]=R;data[i++]=Z;data[i++]=attachment?0:b/r;
+           }
+         }
+         return {K,M,zone,
+           assemble(n,lambda,mu,rho,angle){
+             zone.fill(0);
+             x.assemble(data.byteOffset,points.length,seat*2,n,lambda,mu,rho,angle,
+               K.byteOffset,M.byteOffset,zone.byteOffset);
+           },
+           project(a,beta,m,Q,T){
+             basis.set(a);matrix.fill(0);
+             const residual=x.project(K.byteOffset,M.byteOffset,N,seat,m,
+               basis.byteOffset,matrix.byteOffset,work.byteOffset,beta);
+             if(residual<0)throw Error('Singular cross-section');
+             for(let j=0;j<m;j++)Q.push(basis.subarray(j*N,(j+1)*N));
+             T.set(matrix.subarray(0,m*m));
+             return residual;
+           }
+         };
+       };
+     }else if(name==='field'){
+       const {buffer}=x.memory,capacity=32768;
+       const channels=(ptr,count,size)=>Array.from({length:count},(_,i)=>new Float32Array(buffer,ptr()+4*i*size,size));
+       const inputs=channels(x.inputs,5,BLOCK),outputs=channels(x.outputs,2,BLOCK);
+       const rings=channels(x.rings,5,capacity),echoes=new Float32Array(buffer,x.echoes(),131072);
+       const sizes=new Int32Array(buffer,x.lengths(),6),pos=new Uint32Array(buffer,x.positions(),6);
+       const feedback=new Float64Array(buffer,x.feedback(),6),filters=new Float64Array(buffer,x.filters(),4);
+       const path=new Float64Array(buffer,x.paths(),BLOCK/128*26);
+       fast.stereo=(space,input,base,len,left,right)=>{
+         const c=space.main;
+         // A moving receiver, rupture or any non-standard topology uses
+         // SoundField.process, including the independent debris paths.
+         if(space.snap||c.fragment||c.fade!==1||c.distance!==c.target||c.rate!==SR||
+            c.index!==base||c.ring.length!==capacity||len>BLOCK||input.length!==5||
+            c.echo.length!==6||c.echo.some(e=>!e.length)||
+            c.echo.reduce((sum,e)=>sum+e.length,0)>echoes.length)return false;
+         const buses=[c.ring,c.image,c.reflected,c.wallL,c.wallR];
+         for(let i=0;i<5;i++){inputs[i].set(input[i]);rings[i].set(buses[i])}
+         let offset=0;
+         for(let i=0;i<6;i++){
+           sizes[i]=c.echo[i].length;echoes.set(c.echo[i],offset);offset+=sizes[i];
+         }
+         pos.set(c.pos);feedback.set(c.feedback);
+         filters.set([c.lows[0],c.lows[1],c.lpL,c.lpR]);
+         for(let i=0,j=0;i<len;i+=128,j+=26){
+           const time=(base+i)/SR;
+           c.paths(time,c.distance,c.a);
+           c.paths(time+Math.min(128,len-i)/SR,c.distance,c.b);
+           path.set(c.a,j);path.set(c.b,j+13);
+         }
+         x.field(base,len,airFilter(SR,c.distance));
+         left.set(outputs[0].subarray(0,len));right.set(outputs[1].subarray(0,len));
+         // Preserve all history across block boundaries, including a
+         // possible return to the JS path.
+         for(let i=0;i<5;i++)buses[i].set(rings[i]);
+         offset=0;
+         for(let i=0;i<6;i++){
+           c.echo[i].set(echoes.subarray(offset,offset+sizes[i]));offset+=sizes[i];
+         }
+         c.pos.set(pos);c.index+=len;
+         c.lows.set(filters.subarray(0,2));c.lpL=filters[2];c.lpR=filters[3];
+         if(space.early)space.early.process(left,right,0,len);
+         return true;
+       };
+     }else if(name==='meter'){
+       const samples=ptr=>new Float32Array(x.memory.buffer,ptr(),BLOCK);
+       const left=samples(x.left),right=samples(x.right);
+       const forecast=[samples(x.previewL),samples(x.previewR)];
+       const speed=new PeakGuard(SR).speed;
+       const measure=(trial,gain)=>Array.from(new Float64Array(x.memory.buffer,
+         x.meter(trial,gain,speed,PEAK_LIMIT),BLOCK/HOP));
+       fast.meter=block=>{
+         left.set(block.left);right.set(block.right);
+         return {forecast,power:measure(0,1),trial:gain=>measure(1,gain)};
+       };
+     }else if(name==='fft'){
+       fast.fft=(w,rev,cosine,sine)=>{
+         const {buffer}=x.memory,size=BLOCK+w.length;
+         new Float64Array(buffer,x.window(),w.length).set(w);
+         new Uint16Array(buffer,x.reverse(),rev.length).set(rev);
+         new Float64Array(buffer,x.cosine(),cosine.length).set(cosine);
+         new Float64Array(buffer,x.sine(),sine.length).set(sine);
+         x.init();
+         const left=new Float32Array(buffer,x.left(),size),right=new Float32Array(buffer,x.right(),size);
+         left.fill(0);right.fill(0);
+         return {left,right,frame:(i,n)=>new Float64Array(buffer,x.fft(i,n),769)};
+       };
+     }
+   }catch{/* Keep the reference implementation for this stage. */}
+ }
+ return fast;
+}
+function kernelSource(...names){
+ if(!names.length)return '';
+ const modules=Object.fromEntries(names.map(name=>[name,spectrumModules[name]]));
+ return '\nconst fastSpectrum=('+loadSpectrumKernels.toString()+')('+JSON.stringify(modules)+');\n';
+}
+
+function engineWorker(handler,acceleration=''){
  if(!window.Worker)return null;
  const impl=`
  let stream;
@@ -7553,7 +7715,7 @@ function engineWorker(handler){
    const chunk=stream.next().value;
    if(chunk)postMessage(chunk,[chunk.left,...(chunk.offAxis?[chunk.offAxis]:[]),...(chunk.groundDelta?[chunk.groundDelta]:[]),...(chunk.sides||[]),...(chunk.fx||[]),...(chunk.right?[chunk.right]:[])].map(v=>v.buffer));
  };`;
- const url=URL.createObjectURL(new Blob([$('dsp').textContent,handler||impl],{type:'text/javascript'}));
+ const url=URL.createObjectURL(new Blob([$('dsp').textContent,acceleration,handler||impl],{type:'text/javascript'}));
  try{return new Worker(url)}catch{return null}finally{URL.revokeObjectURL(url)}
 }
 function exportAudio(p,show,bellOnly){
@@ -7572,9 +7734,9 @@ function exportAudio(p,show,bellOnly){
 // Spectrum needs the entire first block for the playback loudness trim.
 // Distribute independent propagation paths, never individual modes within
 // a sum. Each path retains exactly the same Float32 accumulation order.
-function spectrumRenderer(){
+function spectrumRenderer(laneKernels){
  const lanes=[];
- let stream,serial,work,workNotify;
+ let stream,serial,work,intermediate;
  function mix(batch){
    for(const [modes,channel] of batch)runModes(modes,channel,0);
  }
@@ -7583,14 +7745,13 @@ function spectrumRenderer(){
    if(!block)return;
    // Intermediate renders need only the PCM, not a second clone of
    // the solver, motion curves and debris graph on the UI thread.
-   if(workNotify)block.first=null;
+   if(intermediate)block.first=null;
    block.serial=serial;
    postMessage(block,[block.left.buffer,block.right.buffer]);
  }
  function finish(){
    const {seed,p}=work;
    work=null;
-   if(workNotify)postMessage({mixing:true,serial});
    stream=render(p,false,null,false,seed);
    publish();
  }
@@ -7605,7 +7766,7 @@ function spectrumRenderer(){
  function setup(){
    const cores=navigator.hardwareConcurrency||2;
    if(!self.Worker||cores<3)return;
-   const code=runModes.toString()+'\n'+mix.toString()+
+   const code=laneKernels+runModes.toString()+'\n'+mix.toString()+
      '\nself.onmessage=({data})=>{mix(data.buses);postMessage(data,data.buses.map(b=>b[1].buffer))}';
    const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
    try{
@@ -7628,7 +7789,7 @@ function spectrumRenderer(){
    if(data.stop){work=stream=null;serial=0;return}
    if(!data.start){if(stream&&serial===data.serial)publish();return}
    const p=data.start;
-   serial=data.serial;stream=null;workNotify=data.notify;
+   serial=data.serial;stream=null;intermediate=data.intermediate;
    const seed=prepareSources(p,data.body,false);
    const [direct,scatter,ground,left,right]=seed.buses;
    const groups=lanes.length===4?[[direct],[scatter],[ground],[left],[right]]:
@@ -7647,7 +7808,8 @@ function spectrumRenderer(){
 // The request number also rejects messages already queued on cancellation.
 let idleRenderer=null,rendererTimer=0,rendererSerial=0;
 function takeRenderer(){
- const worker=idleRenderer||engineWorker('('+spectrumRenderer.toString()+')()');
+ const worker=idleRenderer||engineWorker('('+spectrumRenderer.toString()+')('+JSON.stringify(kernelSource('modes'))+')',
+   kernelSource('modes','meter','field'));
  clearTimeout(rendererTimer);idleRenderer=null;
  return worker;
 }
@@ -7658,7 +7820,7 @@ function parkRenderer(worker){
  idleRenderer=worker;
  rendererTimer=setTimeout(()=>{idleRenderer?.terminate();idleRenderer=null},20000);
 }
-function chunkPlayer(p,live,first,fail,accelerate=false,solved=null,onMix=null){
+function chunkPlayer(p,live,first,fail,accelerate=false,solved=null,intermediate=false){
  const result=solved||(latest?.key===keyOf(p)?latest.result:null);
  const body=accelerate&&result?.strike?{strike:result.strike}:result?{before:result.before,body:result.body}:null;
  const worker=accelerate?takeRenderer():engineWorker();
@@ -7672,10 +7834,10 @@ function chunkPlayer(p,live,first,fail,accelerate=false,solved=null,onMix=null){
  }
  let local,closed=false,done=false,queued=0;
  const next=()=>{
-  if(closed||done||queued>=(onMix?1:accelerate?2:3))return;
+  if(closed||done||queued>=(intermediate?1:accelerate?2:3))return;
   queued++;
   if(local)setTimeout(()=>{if(!closed)try{accept(local.next().value)}catch(e){fail(e)}},0);
-  else worker.postMessage(queued===1&&!started?{start:p,live,body,serial,notify:!!onMix}:{next:true,serial});
+  else worker.postMessage(queued===1&&!started?{start:p,live,body,serial,intermediate}:{next:true,serial});
  };
  let started=false;
  function accept(block){
@@ -7687,7 +7849,7 @@ function chunkPlayer(p,live,first,fail,accelerate=false,solved=null,onMix=null){
  if(worker){
    worker.onmessage=({data})=>{
      if(accelerate&&data.serial!==serial)return;
-     if(data.mixing)onMix?.();else accept(data);
+     accept(data);
    };
    worker.onerror=e=>{
     e.preventDefault();release(true);
@@ -9243,7 +9405,6 @@ const spectrumView=(()=>{
  // Run the windowed FFT in parallel, retaining the overlap between blocks.
  function spectrumAnalyzer(emit){
    const N=16384,hop=SR/20,stride=769;
-   const left=new Float32Array(BLOCK+N),right=new Float32Array(BLOCK+N);
    const w=new Float64Array(N),rev=new Uint16Array(N),re=new Float64Array(N),im=new Float64Array(N);
    const cosine=new Float64Array(N/2),sine=new Float64Array(N/2);
    let sum=0;
@@ -9253,6 +9414,8 @@ const spectrumView=(()=>{
      if(i<N/2){cosine[i]=Math.cos(TAU*i/N);sine[i]=-Math.sin(TAU*i/N)}
    }
    const scale=1/(sum*sum);
+   const fast=typeof fastSpectrum!=='undefined'&&fastSpectrum.fft?.(w,rev,cosine,sine);
+   const left=fast?fast.left:new Float32Array(BLOCK+N),right=fast?fast.right:new Float32Array(BLOCK+N);
    let frame=0,offset=0;
    return block=>{
      // A new strike can reuse the FFT tables, but never the overlap
@@ -9269,38 +9432,46 @@ const spectrumView=(()=>{
      let sent=start,stamp=performance.now();
      for(;frame<end;frame++){
        const begin=frame*hop-base+N/2;
-       for(let j=0;j<N;j++){
-         const i=begin+j,k=rev[j];
-         re[k]=i<N+len?w[j]*left[i]:0;
-         im[k]=i<N+len?w[j]*right[i]:0;
-       }
-       for(let span=2;span<=N;span*=2){
-         const half=span>>1, stride=N/span;
-         for(let k=0;k<N;k+=span){
-           for(let j=k,r=0;j<k+half;j++,r+=stride){
-             const m=j+half, a=cosine[r]*re[m]-sine[r]*im[m], b=sine[r]*re[m]+cosine[r]*im[m];
-             re[m]=re[j]-a;im[m]=im[j]-b;re[j]+=a;im[j]+=b;
+       if(fast){
+         const peaks=fast.frame(begin,N+len);
+         for(let j=0;j<stride;j++){
+           if(!Number.isFinite(peaks[j]))throw Error('signal');
+           part[(frame-start)*stride+j]=Math.max(-140,10*Math.log10(peaks[j]*scale+1e-16));
+         }
+       }else{
+         for(let j=0;j<N;j++){
+           const i=begin+j,k=rev[j];
+           re[k]=i<N+len?w[j]*left[i]:0;
+           im[k]=i<N+len?w[j]*right[i]:0;
+         }
+         for(let span=2;span<=N;span*=2){
+           const half=span>>1, stride=N/span;
+           for(let k=0;k<N;k+=span){
+             for(let j=k,r=0;j<k+half;j++,r+=stride){
+               const m=j+half, a=cosine[r]*re[m]-sine[r]*im[m], b=sine[r]*re[m]+cosine[r]*im[m];
+               re[m]=re[j]-a;im[m]=im[j]-b;re[j]+=a;im[j]+=b;
+             }
            }
          }
-       }
-       // Keep individual low bins, then 128 peaks per octave up to 12 kHz.
-       // Mirrored FFT powers combine the two real channels without phase cancellation.
-       let k=0;
-       for(let j=0;j<stride;j++){
-         const until=Math.min(4097,k+(1<<Math.max(0,(j>>7)-1)));
-         let peak=0;
-         for(;k<until;k++){
-           const m=(N-k)%N;
-           const power=re[k]*re[k]+im[k]*im[k]+re[m]*re[m]+im[m]*im[m];
-           peak=Math.max(peak,power);
+         // Keep individual low bins, then 128 peaks per octave up to 12 kHz.
+         // Mirrored FFT powers combine the two real channels without phase cancellation.
+         let k=0;
+         for(let j=0;j<stride;j++){
+           const until=Math.min(4097,k+(1<<Math.max(0,(j>>7)-1)));
+           let peak=0;
+           for(;k<until;k++){
+             const m=(N-k)%N;
+             const power=re[k]*re[k]+im[k]*im[k]+re[m]*re[m]+im[m]*im[m];
+             peak=Math.max(peak,power);
+           }
+           if(!Number.isFinite(peak))throw Error('signal');
+           part[(frame-start)*stride+j]=Math.max(-140,10*Math.log10(peak*scale+1e-16));
          }
-         if(!Number.isFinite(peak))throw Error('signal');
-         part[(frame-start)*stride+j]=Math.max(-140,10*Math.log10(peak*scale+1e-16));
        }
        // Publish completed windows during a block, without waiting for
        // all four seconds or dispatching a message for every FFT bin.
        const next=frame+1,done=next===end;
-       if(done||((!block.batch||sent===start)&&performance.now()-stamp>=16)){
+       if(done||(!block.batch&&performance.now()-stamp>=16)){
          const packet=part.subarray((sent-start)*stride,(next-start)*stride);
          const data=sent===start&&done?packet:packet.slice();
          emit({part:data,start:sent,ticks,done,last:done&&last});
@@ -9411,6 +9582,92 @@ const spectrumView=(()=>{
    ctx.fillStyle=g;ctx.fillRect(0,0,1024,1);
    return ctx.getImageData(0,0,1024,1).data;
  })();
+ // Only the translucent color layer uses GPU floats. Keep the PCM, dB
+ // values, ridge selection and subpixel peak search on their exact paths.
+ let hardwareLayer;
+ function createRidgeLayer(){
+   const surface=document.createElement('canvas');
+   const gl=surface.getContext('webgl2',{alpha:true,antialias:false,depth:false,
+     failIfMajorPerformanceCaveat:true,premultipliedAlpha:true});
+   if(!gl)return null;
+   surface.addEventListener('webglcontextlost',()=>{hardwareLayer=null;paint()});
+   const program=gl.createProgram();
+   function shader(type,code){
+     const s=gl.createShader(type);
+     gl.shaderSource(s,code);gl.compileShader(s);gl.attachShader(program,s);gl.deleteShader(s);
+   }
+   shader(gl.VERTEX_SHADER,`#version 300 es
+     uniform highp sampler2D columns;
+     uniform vec2 size;
+     flat out vec3 limits;
+     flat out vec3 tone;
+     void main(){
+       int id=gl_VertexID/6;
+       ivec2 uv=ivec2(2*(id%512),id/512);
+       vec4 column=texelFetch(columns,uv,0);
+       vec3 style=texelFetch(columns,uv+ivec2(1,0),0).xyz;
+       int corner=gl_VertexID%6;
+       float x=column.x+float(corner==1||corner==4||corner==5);
+       float y=(corner==0||corner==1||corner==4)?floor(column.y):ceil(max(column.z,column.w));
+       gl_Position=vec4(2.*x/size.x-1.,1.-2.*y/size.y,0.,1.);
+       limits=column.yzw;tone=style;
+     }`);
+   shader(gl.FRAGMENT_SHADER,`#version 300 es
+     precision highp float;
+     uniform sampler2D ramp;
+     uniform vec2 size;
+     uniform float intensity;
+     flat in vec3 limits;
+     flat in vec3 tone;
+     out vec4 color;
+     void main(){
+       float y=floor(size.y-gl_FragCoord.y);
+       float edge=tone.x*clamp(min(y+1.-limits.x,limits.y-y),0.,1.);
+       float a=edge+(1.-edge)*tone.y*clamp(limits.z-y,0.,1.);
+       int index=int(clamp((limits.z-y-.5)*intensity,0.,1023.));
+       vec3 c=texelFetch(ramp,ivec2(index,0),0).rgb;
+       color=vec4(a*c+tone.z*edge*(vec3(252.,217.,172.)/255.-c),a);
+     }`);
+   gl.linkProgram(program);
+   if(!gl.getProgramParameter(program,gl.LINK_STATUS)){gl.deleteProgram(program);return null}
+   gl.useProgram(program);
+   const size=gl.getUniformLocation(program,'size'),intensity=gl.getUniformLocation(program,'intensity');
+   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1024,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(palette.buffer));
+   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   // One pair of texels per column. Submit a single triangle list,
+   // preserving back-to-front order even for many narrow overlapping peaks.
+   gl.activeTexture(gl.TEXTURE1);
+   gl.uniform1i(gl.getUniformLocation(program,'columns'),1);
+   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+   let columns=new Float32Array(0),at=0;
+   return {
+     begin(width,height,rise){
+       if(surface.width!==width||surface.height!==height){surface.width=width;surface.height=height}
+       const rows=Math.ceil((steps+32)*width/512);
+       if(columns.length<rows*4096){
+         columns=new Float32Array(rows*4096);
+         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,1024,rows,0,gl.RGBA,gl.FLOAT,null);
+       }
+       at=0;
+       gl.viewport(0,0,width,height);gl.uniform2f(size,width,height);gl.uniform1f(intensity,1023/rise);
+     },
+     add(x,top,bottom,base,line,fill,accent){
+       columns[at++]=x;columns[at++]=top;columns[at++]=bottom;columns[at++]=base;
+       columns[at++]=line;columns[at++]=fill;columns[at++]=accent ? .22 : 0;at++;
+     },
+     finish(){
+       gl.clear(gl.COLOR_BUFFER_BIT);
+       gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,1024,Math.ceil(at/4096),gl.RGBA,gl.FLOAT,columns);
+       gl.drawArrays(gl.TRIANGLES,0,at/8*6);
+       return surface;
+     }
+   };
+ }
  let pixels;
  function raster(width,height){
    if(!pixels||layer.width!==width||layer.height!==height){
@@ -9480,8 +9737,14 @@ const spectrumView=(()=>{
      hasLine=true;
    };
    const scale=Math.min(ratio,1024/w);
-   const W=Math.round(w*scale),H=Math.round(h*scale),data=raster(W,H);
+   const W=Math.round(w*scale),H=Math.round(h*scale);
    const rise=amp*scale,span=xx*scale,slope=xy/xx;
+   if(hardwareLayer===undefined){
+     try{hardwareLayer=createRidgeLayer()}catch{hardwareLayer=null}
+   }
+   const gpu=hardwareLayer;
+   if(gpu)gpu.begin(W,H,rise);
+   const data=gpu?null:raster(W,H);
    function ridge(t,extra){
      const x0=(ox+xt*t/steps)*scale,y0=(oy+ty*t/steps)*scale;
      const row=extra||values,offset=extra?0:t*(count+1);
@@ -9505,6 +9768,7 @@ const spectrumView=(()=>{
        low=Math.min(low,left);high=Math.max(high,left);
        const base=y0+(x+.5-x0)*slope;
        const top=base-high-half,bottom=base-low+half;
+       if(gpu){gpu.add(x,top,bottom,base,line,fill,accent);continue}
        const end=Math.ceil(Math.max(base,bottom)),start=Math.floor(top);
        const intensity=1023/rise;
        let k=(start*W+x)*4;
@@ -9558,8 +9822,8 @@ const spectrumView=(()=>{
      for(const sample of detail)ridge(sample.t,sample.line);
      ridge(steps);
    }
-   ink.putImageData(pixels,0,0);
-   g.drawImage(layer,0,0,w,h);
+   if(!gpu)ink.putImageData(pixels,0,0);
+   g.drawImage(gpu?gpu.finish():layer,0,0,w,h);
    follow();
  }
 
@@ -9640,7 +9904,9 @@ const spectrumView=(()=>{
    return group&&group===edit&&performance.now()-group.time<(group.held?900:180);
  }
  function defer(group){
-   return moving(group)&&rendering?.group===group&&(rendering.busy||nextRender);
+   // Start solving as the previous strike begins to render. Stop
+   // only when the single waiting slot already contains a solution.
+   return moving(group)&&rendering?.group===group&&!!nextRender;
  }
  function closeStream(reuseFFT=false){
    revision++;rendering=null;
@@ -9649,15 +9915,25 @@ const spectrumView=(()=>{
    else{worker?.terminate();worker=null}
  }
  function cancel(){
-   edit=nextRender=null;requested='';
+   discardNext();
+   edit=null;requested='';
    closeStream();retain();
+ }
+ function discardNext(){
+   nextRender?.ahead?.player.close();
+   nextRender=null;
  }
  function advance(complete=false){
    const next=nextRender;
    // Reuse a worker only on a completed FFT block within one drag.
    nextRender=null;closeStream(complete&&moving(next?.group));retain();
-   if(next)model(next.p,next.result,next.group);
-   if(!rendering)queuedInspection?.();
+   if(next){
+     if(next.ahead&&(!complete||!moving(next.group))){
+       next.ahead.player.close();next.ahead=null;
+     }
+     model(next.p,next.result,next.group,next.ahead);
+   }
+   if(!waiting)queuedInspection?.();
  }
  function endEdit(){
    if(!edit)return;
@@ -9741,26 +10017,20 @@ const spectrumView=(()=>{
    shown='';grid=null;
    rangeEnd(ticks);
  }
- function model(params,result,group){
+ function model(params,result,group,ahead=null){
    const p=forStrike(params),key=keyOf(p);
    if(!active||!requested||rendering?.key===key)return;
    if(group===true)group=null;
    if(key!==requested&&!moving(group))return;
    if(rendering){
      if(moving(group)&&rendering.group===group&&!rendering.visible){
+       discardNext();
        nextRender={p,result,group};return;
      }
-     nextRender=null;closeStream();retain();
+     discardNext();closeStream();retain();
    }
-   rendering={key,group,busy:!!group&&key!==requested};
+   rendering={key,group};
    const token=revision;
-   function mixing(){
-     if(token!==revision||!rendering.busy)return;
-     // The oscillator lanes are free. Overlap the next physics solve
-     // with stereo propagation and loudness metering, not the whole bank.
-     rendering.busy=false;
-     queuedInspection?.();
-   }
    // Share the existing strike preparation on mobile. On desktop the
    // streaming renderer can synthesize the next block during the FFT.
    if(key===requested&&preRender&&!preparedHit&&!preparing&&!pending&&!swing&&!voices.length&&
@@ -9787,7 +10057,7 @@ const spectrumView=(()=>{
        advance(true);paint();return;
      }
      if(last){
-       closeStream();
+       discardNext();closeStream();
        rows=incoming.data;incoming=null;requested='';shown=key;
        if(rows.every(v=>v<=-140))report('音がありません');
        else{remember(key);report('')}
@@ -9807,14 +10077,25 @@ const spectrumView=(()=>{
    function send(block){
      if(token!==revision)return;
      if(key!==requested&&!moving(group)){advance();return}
-     mixing();
      if(block.base<base){source.free();return}
      const {n,last,left,right}=block;
      const message={base,n,last,left,right,batch:key!==requested};
      base+=left.length;
      try{
-       if(worker)worker.postMessage(message,[left.buffer,right.buffer]);
-       else local(message);
+       if(!worker){local(message);return}
+       worker.postMessage(message,[left.buffer,right.buffer]);
+       // As soon as the first complete PCM block covers the visible
+       // onset, reuse the same synthesis workers for the next solve.
+       // The FFT still owns the current block and publishes in order.
+       const next=nextRender;
+       if(source&&message.batch&&!message.base&&!lo&&moving(group)&&next?.group===group&&
+          keyOf(next.p)!==requested&&!next.ahead){
+         source.close();source=null;
+         const pending=next.ahead={};
+         pending.player=chunkPlayer(next.p,false,
+           data=>{if(pending.send)pending.send(data);else pending.data=data},
+           ()=>{if(pending.fail)pending.fail();else pending.error=true},true,next.result,true);
+       }
      }catch{failed(p)}
    }
    function read(){
@@ -9823,7 +10104,7 @@ const spectrumView=(()=>{
      const pending=preparing?.key===key?preparing:null;
      if(!done&&!pending){
        // Warm-up can be interrupted by Stop. Resume at the first missing block.
-       source=chunkPlayer(p,false,send,()=>{if(token===revision)failed(p)},true,result,group&&key!==requested?mixing:null);
+       source=chunkPlayer(p,false,send,()=>{if(token===revision)failed(p)},true,result,key!==requested);
        return;
      }
      const buffer=(done||pending).buffer;
@@ -9835,7 +10116,7 @@ const spectrumView=(()=>{
      send({base,n,last:end===n,left:copy(0),right:copy(1)});
    }
    worker??=engineWorker(spectrumAnalyzer.toString()+
-     '\nconst processBlock=spectrumAnalyzer(m=>postMessage(m,[m.part.buffer]));self.onmessage=e=>processBlock(e.data);');
+     '\nconst processBlock=spectrumAnalyzer(m=>postMessage(m,[m.part.buffer]));self.onmessage=e=>processBlock(e.data);',kernelSource('fft'));
    if(worker){
      worker.onmessage=e=>receive(e.data);
      worker.onerror=e=>{
@@ -9845,7 +10126,15 @@ const spectrumView=(()=>{
        base=0;local=spectrumAnalyzer(receive);read();
      };
    }else local=spectrumAnalyzer(receive);
-   read();
+   if(ahead&&!ahead.error){
+     source=ahead.player;
+     ahead.send=send;
+     ahead.fail=()=>{if(token===revision)failed(p)};
+     if(ahead.data)send(ahead.data);
+   }else{
+     ahead?.player.close();
+     read();
+   }
  }
  function clearCursor(){
    if(hasLine)pen.clearRect(0,0,overlay.width,overlay.height);
