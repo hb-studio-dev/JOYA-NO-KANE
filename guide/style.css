@@ -28,6 +28,11 @@ svg{display:block}a svg,button svg,#drag svg{display:inline-block;width:19px;hei
 .titlebar{align-items:flex-end;margin-bottom:24px}
 .titlebar h1,.storyText h2,.reading h2{font:600 clamp(30px,3vw,42px)/1.42 var(--serif);letter-spacing:.047em;color:#f7f1e4}
 #lead{font-size:15px;color:#bccacc;margin-top:8px;text-wrap:pretty}
+.labTools,.spectrumLink{display:flex;align-items:center;flex:none}
+.labTools{gap:14px}
+.spectrumLink{justify-content:center;gap:8px;min-height:48px;padding:0 15px;border:1px solid #edcb9069;border-radius:10px;background:#edcb900a;font-size:14px;text-decoration:none}
+.spectrumLink svg{width:15px;height:15px}
+.spectrumLink:hover,.spectrumLink:focus-visible{background:#edcb901a;border-color:var(--gold)}
 .tabs,.pills,#camera{display:flex}
 .tabs{gap:3px;padding:4px;background:#060e13;border-radius:12px;border:1px solid var(--line);flex-shrink:0}
 .tabs button{min-width:98px;color:#a9babc;font-size:15px;border-radius:8px;height:42px;gap:9px}
@@ -198,6 +203,10 @@ footer.shell{padding:28px 0;display:flex;justify-content:space-between;color:#a4
  .toppart{padding-top:22px}.titlebar{margin-bottom:18px}.titlebar h1{font-size:34px}.stage{min-height:468px}
  .readings{padding-block:14px}.panel{padding-block:19px}.mast nav{height:57px}
 }
+@media(min-width:781px) and (max-width:1080px){
+ .labTools{flex-direction:column;align-items:stretch;gap:8px}
+ .spectrumLink{min-height:40px}
+}
 @media(max-width:990px){
  .shell{width:93%}.tabs button{min-width:80px}.titlebar{align-items:center}.titlebar h1{font-size:29px}
  .stage{min-height:452px}.studio{grid-template-columns:minmax(0,1.2fr) 344px}
@@ -215,6 +224,8 @@ footer.shell{padding:28px 0;display:flex;justify-content:space-between;color:#a4
  .links{order:3;width:100%;justify-content:space-between;gap:4px;margin-top:4px}
  .links a{padding:8px 0}.mainlink{font-size:13px}
  .titlebar{flex-direction:column;align-items:stretch;margin-bottom:14px;gap:15px}
+ .labTools{gap:10px}.labTools .tabs{flex:1}
+ .spectrumLink{min-height:44px}
  .toppart{padding:22px 0}.titlebar h1{font-size:clamp(23px,6.75vw,32px);letter-spacing:.02em}
  #lead{font-size:13px;margin-top:6px}.tabs button{flex:1;height:36px;font-size:14px}
  .studio{display:flex;flex-direction:column;border-radius:14px}
@@ -258,6 +269,9 @@ footer.shell{padding:28px 0;display:flex;justify-content:space-between;color:#a4
  .cat{grid-template-columns:1fr}.cat .domain{padding:0}.cat .explain{padding-top:6px}.cat code{display:inline-block;margin-left:9px}
  .reading h2{font-size:23px}#find{font-size:16px}
  footer.shell{font-size:11px}
+}
+@media(max-width:540px){
+ .labTools{flex-direction:column;align-items:stretch}
 }
 @media(max-width:365px){
  .links a{font-size:12px}.stage{height:303px}
