@@ -525,7 +525,8 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 #bellFace #wear,#bellFace #warning{top:62px;max-width:calc(100% - 32px)}
 #bellFace #wear:not([hidden])+#warning{top:105px}
 #spectrumSide{position:absolute;inset:0;background:radial-gradient(ellipse at 45% 54%,#152d38,#091720 74%);overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0}
-#spectrumCanvas{display:block;position:absolute;inset:0;width:100%;height:calc(100% - var(--range-height));touch-action:none;cursor:grab;outline-offset:-3px}
+#spectrumCursor{pointer-events:none}
+#spectrumCanvas,#spectrumCursor{display:block;position:absolute;inset:0;width:100%;height:calc(100% - var(--range-height));touch-action:none;cursor:grab;outline-offset:-3px}
 #spectrumCanvas:active{cursor:grabbing}
 #spectrumCanvas:focus-visible{outline:2px solid var(--gold)}
 #spectrumSide[aria-busy=true]:not(.progress) canvas{opacity:.22}
@@ -533,9 +534,9 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 #spectrumLegend i{width:clamp(50px,7vw,125px);height:5px;border-radius:3px;background:linear-gradient(to right,#273b60,#a84265,#eb5738,#ffae3e,#fff7c7)}
 #spectrumStatus{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);max-width:94%;color:#f2d6a8;background:#0b1822ed;border:1px solid #d9b17b42;border-radius:10px;padding:10px 17px;text-align:center;font-size:14px;pointer-events:none}
 #spectrumStatus:empty{display:none}
-#spectrumSide[aria-busy=true] #spectrumStatus:before{display:inline-block;vertical-align:-2px;content:"";width:12px;height:12px;border:2px solid #edc08042;border-top-color:var(--gold);border-radius:50%;margin-right:10px;animation:specBusy 1s linear infinite}
+#spectrumSide[aria-busy=true]:not(.progress) #spectrumStatus:before{display:inline-block;vertical-align:-2px;content:"";width:12px;height:12px;border:2px solid #edc08042;border-top-color:var(--gold);border-radius:50%;margin-right:10px;animation:specBusy 1s linear infinite}
 @keyframes specBusy{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#spectrumSide[aria-busy=true] #spectrumStatus:before{animation:none}}
+@media(prefers-reduced-motion:reduce){#spectrumSide[aria-busy=true]:not(.progress) #spectrumStatus:before{animation:none}}
 .hasSpectrum #editHint{display:none}
 #spectrumHint{font-size:13px;line-height:1.5;text-align:center;color:#a6bbc3;margin-top:6px;min-height:1.5em}
 #spectrumHint strong{font-weight:500;color:var(--gold)}
@@ -646,7 +647,8 @@ body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 <div id="spectrumSide" role="region" aria-label="現在の設定の3Dスペクトログラム" hidden>
  <button type="button" id="spectrumClose" aria-controls="bellFace"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 5 3 12l7 7M3 12h18"/></svg>鐘に戻る</button>
  <canvas id="spectrumCanvas" tabindex="0" aria-label="一打の3Dスペクトログラム。横軸は周波数、奥から手前に指定した時間範囲、縦軸は強さ。ドラッグか矢印で回転、ダブルクリックか0で視点を戻す"></canvas>
-  <div id="spectrumLegend" aria-hidden="true">−140 <i></i> 0 dBFS</div>
+  <canvas id="spectrumCursor" aria-hidden="true"></canvas>
+ <div id="spectrumLegend" aria-hidden="true">−140 <i></i> 0 dBFS</div>
  <div id="spectrumStatus" role="status"></div>
  <div id="spectrumTime" hidden role="group" aria-label="スペクトログラムの表示範囲">
   <span>表示範囲</span>
@@ -7263,13 +7265,13 @@ function applyDent(s){
 
 // Estimate the listener's initial partial spectrum with the same direct,
 // ground and wall paths as playback. Excludes late reverberation and motion.
-function spectrumAtEar(p,b,d){
+function listenerModes(p,b,d){
  const paths=new Float64Array(13);
  const field=new Courtyard(SR,new Float32Array(2),b.sourceArm,b.sourceHeight,p.distance,false,p.micHeight,p.courtWidth);
  field.paths(0,p.distance,paths);
  const a=airFilter(SR,p.distance);
  const local=localPaths(p.early,Math.hypot(p.distance,b.sourceHeight-p.micHeight),SR);
- const entries=d.spectrum.map(q=>{
+ return d.spectrum.map(q=>{
    const r=TAU*q.freq/SR;
    let energy=0;
    for(let ear=0;ear<2;ear++){
@@ -7296,6 +7298,9 @@ function spectrumAtEar(p,b,d){
    const amplitude=Math.sqrt(energy*(re*re+im*im)/norm)*a/Math.hypot(1-(1-a)*Math.cos(r),(1-a)*Math.sin(r));
    return {...q,amplitude};
  }).sort((a,b)=>b.amplitude-a.amplitude);
+}
+function spectrumAtEar(p,b,d){
+ const entries=listenerModes(p,b,d);
  const x=f=>30+Math.log(f/10)/Math.log(2100)*277;
  const peak=entries[0]?.amplitude||1;
  let svg=[0,-30,-60].map((l,i)=>`<path d="M30 ${10+34*i}H308" stroke="#465a66" opacity=".75" stroke-dasharray="2 3"/><text x="24" text-anchor="end" y="${14+34*i}">${l}</text>`).join('');
@@ -7358,8 +7363,8 @@ function showResult(p,d){
    row('直接音が届くまで',(Math.hypot(p.distance,b.sourceHeight-p.micHeight)/.343).toFixed(1)+' ms');
  $('detailValues').textContent=`${b.s.name}・${b.m.name}　鐘の質量は約 ${b.bellMass.toFixed(1)} kg、吊り下げた鐘の揺れの周期は約 ${(TAU/Math.sqrt(b.omega2)).toFixed(2)} 秒。計算した鐘の部分音は ${d.spectrum.filter(v=>!v.wood&&!v.air).length} 成分です。`;
 }
-function schedulePreview(){
- spectrumView.changed();
+function schedulePreview(base,field){
+ spectrumView.changed(base,field);
  clearTimeout(analysisTimer);
  const key=keyOf(current),rev=++version;
  if(latest?.key===key){showResult(current,latest.result);warmHit();return}
@@ -7372,7 +7377,7 @@ function schedulePreview(){
    inspector??=engineWorker();
    const accept=result=>{
      if(rev!==version)return;
-     waiting=false;latest={key,result};showResult(current,result);warmHit();
+     waiting=false;latest={key,result};showResult(current,result);spectrumView.model(p,result);warmHit();
    };
    const local=()=>{
      try{accept(inspect(p))}catch(e){
@@ -7414,7 +7419,7 @@ function update(key){
  }
  const b=basics(current);
  $('speed').textContent=b.v.toFixed(2);$('energy').textContent=b.energy.toFixed(b.energy<1000?1:0);
- materialView(current,b);schedulePreview();
+ materialView(current,b);schedulePreview(b,key);
  if(labMode)refreshSection();
  highlights(current,b);
  if(key)showGuide(key);else hideGuide();
@@ -7429,7 +7434,7 @@ function update(key){
  if(!swing){
    if(key){clearTracks();released=null}
    cancelAnimationFrame(refresh);
-   refresh=requestAnimationFrame(()=>{if(!swing)drawBell(current)});
+   refresh=requestAnimationFrame(()=>{if(!swing&&!$('bellFace').inert)drawBell(current)});
  }
 }
 // A playback worker produces four seconds at a time. Queue at most three
@@ -8014,15 +8019,15 @@ function frame(){
  }
  if(!voices.length)motions=[];
  else motions=motions.filter(m=>t-m.impact<40);
- if(swing||motions.length||released){
+ if(!$('bellFace').inert&&(swing||motions.length||released)){
    if(!syncTracks(t))renderMotion(t);
    else if(released&&t-impactTime<.19){
      if(!$('ripples').firstChild)$('ripples').innerHTML=`<circle cx="${diagram.x}" cy="${diagram.y}" r="16" fill="url(#contactGlow)" opacity=".58" stroke="none"/>`;
    }else if($('ripples').firstChild)$('ripples').replaceChildren();
  }
- stage3D.paint(t);
+ if(!$('bellFace').inert)stage3D.paint(t);
  plot();
- if(swing||(voices.length&&(labMode||t-impactTime<40)))startFrame();
+ if(swing||(voices.length&&(labMode||(!$('bellFace').inert&&t-impactTime<40))))startFrame();
 }
 // Supply a continuous trajectory to the browser before releasing the log.
 // Native animation can interpolate between samples even if a JS frame is
@@ -8900,8 +8905,10 @@ const stage3D=(()=>{
   }else flash.setAttribute('opacity',0);
  }
  function render(t,force=false){
-  if(!active||!diagram||dirty&&(!scene.clientWidth||!scene.clientHeight))return;
-  const interval=swing||t-impactTime<1.5 ? .014 : t-impactTime<9 ? .029 : .05;
+  if(!active||$('bellFace').inert||!diagram||dirty&&(!scene.clientWidth||!scene.clientHeight))return;
+  // Follow the display during the swing and visible flex. The software
+  // renderer can fall back to a lower rate for the slow residual motion.
+  const interval=swing||t-impactTime<9||gpu ? 0 : .03;
   if(!force&&!dirty&&t-lastRender<interval&&!(lastRender<impactTime&&impactTime<=t))return;
   lastRender=t;
   if(base!==diagram||!shell){
@@ -9039,11 +9046,12 @@ const spectrumView=(()=>{
  const canvas=$('spectrumCanvas'),open=$('spectrumOpen'),close=$('spectrumClose'),status=$('spectrumStatus');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const bound=(v,a,b)=>Math.min(b,Math.max(a,v));
+ const overlay=$('spectrumCursor'),pen=overlay.getContext('2d');
  let active=false,turning=false,revision=0,timer=0,worker=null,raf=0,clock=0;
- let requested='',shown='',cursor=-1,drag=null,yaw=23,pitch=24;
+ let requested='',shown='',drag=null,yaw=23,pitch=24,trace=null,hasLine=false;
  // UI time is in integer tenths. Each tick covers two analysis hops.
  let durationTicks=0,lo=0,hi=0;
- let rows=null,available=0,grid=null,backdrop=null;
+ let rows=null,grid=null,preview=null,basisModel=null,draftFrame=0;
 
  // Consume four seconds at a time, keeping the overlap between FFT windows.
  // A prepared mobile strike can supply the same stereo blocks on demand.
@@ -9111,7 +9119,122 @@ const spectrumView=(()=>{
    return state.source.next(message.block).value;
  }
 
+ // A modal envelope is a fast view while the exact stereo samples render.
+ // It never enters playback. Use the same listener transfer as the lab.
+ function model(p,d){
+   const key=keyOf(forStrike(p));
+   if(!active||key!==requested)return;
+   cancelAnimationFrame(draftFrame);draftFrame=0;
+   basisModel={p:{...p},d};
+   showEnvelope(p,d.before,d,false);
+ }
+ // Between solves, hold the previous mode shapes fixed and estimate the
+ // change in bending frequency from h/r² * sqrt(E/rho). Re-evaluate
+ // material loss and propagation for the actual slider position.
+ function estimate(p,b){
+   const {p:old,d}=basisModel,ref=d.before;
+   const form=calibration(p),prior=calibration(old);
+   const speed=Math.sqrt((b.m.E/b.m.rho)/(ref.m.E/ref.m.rho));
+   const timber=(b.wood.wave/b.wood.span)/(ref.wood.wave/ref.wood.span);
+   const radial=stations.map(z=>{
+     const t=1-z;
+     return (thicknessAt(p,t)/thicknessAt(old,t))*sq(widthAt(old,t)/widthAt(p,t));
+   });
+   // Hertz contact duration is proportional to (M² / (K² v))^(1/5).
+   // Use its ratio to shift the previous contact spectrum until solved.
+   const pulse=x=>{
+     const compliance=1/x.wood.mass+sq(x.arm)/x.I;
+     return (sq(1/(compliance*hertz(x,x.hitRadius).k))/Math.max(.001,x.v))**.2;
+   };
+   const seconds=d.seconds*pulse(b)/pulse(ref);
+   const at=(shape,z)=>{
+     let i=0;
+     while(i<stations.length-2&&stations[i+1]<z)i++;
+     return shape[i]+(shape[i+1]-shape[i])*bound((z-stations[i])/(stations[i+1]-stations[i]),0,1);
+   };
+   const ratio=new Map();
+   function bend(q){
+     const id=q.n+'-'+q.branch;
+     if(!ratio.has(id)){
+       const shape=ref.overtones[id]?.values;
+       let num=0,den=0;
+       for(let i=0;i<stations.length;i++){
+         const mass=shape?sq(shape[i]):1;
+         num+=mass*sq(radial[i]);den+=mass;
+       }
+       const tuning=q.branch===0?(form.scale[q.n]||1)/(prior.scale[q.n]||1):form.axial/prior.axial;
+       const axial=Math.max(0,q.branch);
+       const aspect=x=>sq(q.n/x.diameter)+sq(axial/x.height);
+       const length=axial?aspect(p)/aspect(old):1;
+       ratio.set(id,speed*tuning*Math.sqrt(num/(den||1))*length);
+     }
+     return ratio.get(id);
+   }
+   const spectrum=d.spectrum.map(q=>{
+     const scale=q.wood?timber:q.air?old.height/p.height:bend(q);
+     const freq=q.freq*scale;
+     let life=q.life;
+     if(!q.wood&&!q.air){
+       const mode={...q,affected:0,support:0,headSpeed:0};
+       const a=dissipation(old,ref.m,mode,TAU*q.freq,0,prior).alpha;
+       const z=dissipation(p,b.m,mode,TAU*freq,0,form).alpha;
+       life=Math.log(1000)/(Math.max(0,Math.log(1000)/life-a)+z);
+     }
+     let gain=Math.hypot(1,q.freq*d.seconds)/Math.hypot(1,freq*seconds);
+     const shape=ref.overtones[q.n+'-'+q.branch]?.values;
+     if(shape&&old.hit!==p.hit){
+       gain*=Math.hypot(.02,at(shape,p.hit/100))/Math.hypot(.02,at(shape,old.hit/100));
+     }
+     const angle=(p.azimuth-old.azimuth)*Math.PI/180;
+     const view=q.n&&!q.air&&!q.wood?Math.cos(q.n*angle):1;
+     return {...q,freq,life,direct:q.direct*gain*view,scattered:q.scattered*gain,
+       ground:q.ground.map(x=>x*gain),walls:q.walls?.map(x=>x*gain)};
+   });
+   showEnvelope(p,b,{spectrum,time:d.time},true);
+ }
+ function showEnvelope(p,b,d,quick){
+   const entries=listenerModes(p,b,d).filter(q=>q.freq>=20&&q.freq<=12000&&q.life>0&&q.amplitude>0);
+   if(!entries.length)return;
+   // Approximate the first-window level from the summed modal power.
+   // Beating, the contact transient and the limiter come from the final STFT.
+   const power=entries.reduce((s,q)=>s+sq(q.amplitude),0);
+   const trim=-14-10*Math.log10(power);
+   preview=entries.map(q=>({x:xAt(q.freq),level:20*Math.log10(q.amplitude)+trim,
+      slope:60/q.life,width:Math.max(1,1/(q.life*binHz))*binHz/(q.freq*Math.log(600))}));
+   grid=null;shown='';rows=null;
+   report('概算',true,true);
+   if(!quick||!durationTicks)rangeEnd(Math.ceil(Math.ceil(d.time*SR)*10/SR));
+   else{cancelAnimationFrame(raf);draw()}
+ }
+ function envelopeGrid(count,skip){
+   const values=new Float32Array((count+1)*(steps+1));
+   for(const mode of preview){
+     const width=Math.max(.65,mode.width*count),x=mode.x*count;
+     const left=Math.max(0,Math.floor(x-2*width)),right=Math.min(count,Math.ceil(x+2*width));
+     for(let t=0;t<=steps;t++){
+       const tick=lo+(hi-lo)*t/steps;
+       if(tick>=durationTicks)break;
+       const fade=Math.min(1,(durationTicks-tick)/15);
+       const db=mode.level-mode.slope*tick/10+20*Math.log10(fade);
+       if(db<=-140)break;
+       const offset=t*(count+1);
+       for(let j=left;j<=right;j++){
+         const y=heightAt(db-6*sq((j-x)/width));
+         if(y>values[offset+j])values[offset+j]=Math.min(y,1);
+       }
+     }
+   }
+   return grid={count,skip,lo,hi,values,until:steps};
+ }
+
  const steps=128,stride=769,binHz=SR/16384;
+ // Use more vertical space for audible partials. The dB labels and colour
+ // stops use this same scale, with quiet values retained down to -140 dBFS.
+ function heightAt(db){
+   if(db>=-40)return Math.min(1,1+db*.01);
+   const u=Math.max(0,(db+140)*.01);
+   return .6*u*u*u*u;
+ }
  const xAt=f=>Math.log(f/20)/Math.log(600);
  function bandAt(u){
    const k=20*600**u/binHz;
@@ -9122,19 +9245,21 @@ const spectrumView=(()=>{
  // Display the peak over each time and frequency cell. When zoomed in,
  // interpolate between neighbouring frames, without re-running the solver.
  function project(count,skip){
-   const last=Math.min(hi*2,available-1);
-   if(last<lo*2)return null;
-   if(grid?.count===count&&grid.skip===skip&&grid.lo===lo&&grid.hi===hi&&grid.last===last)return grid;
+   const last=hi*2;
+   if(grid?.count===count&&grid.skip===skip&&grid.lo===lo&&grid.hi===hi)return grid;
+   if(preview)return envelopeGrid(count,skip);
    const values=new Float32Array((count+1)*(steps+1)),slice=new Float32Array(stride);
-   const dx=(hi-lo)*2/steps,until=Math.floor((last-lo*2)/dx+1e-7);
+   const dx=(hi-lo)*2/steps;
+   // Frequency peaks must not hold an earlier, louder portion of the
+   // signal across the final fade. Retain real short-time levels there.
+   const full=hi===durationTicks;
+   const tail=full?Math.max(0,steps-Math.ceil(30/dx)):steps+1;
    const left=[],right=[];
    for(let j=0;j<=count;j++){
      left.push(bandAt(Math.max(0,j-.5)/count));
      right.push(bandAt(Math.min(count,j+.5)/count));
    }
-   for(let t=0;t<=until;t++){
-     const center=lo*2+t*dx;
-     const span=t%skip===0?dx*skip:dx;
+   function writeSlice(target,offset,center,span){
      if(span>=1){
        const start=Math.max(lo*2,Math.ceil(center-.5*span)),end=Math.min(last,Math.floor(center+.5*span));
        slice.set(rows.subarray(start*stride,(start+1)*stride));
@@ -9154,10 +9279,27 @@ const spectrumView=(()=>{
          const x=(start+end)*.5,k=Math.floor(x);
          db=slice[k]+(slice[Math.min(stride-1,k+1)]-slice[k])*(x-k);
        }
-       values[t*(count+1)+j]=bound(1+db/140,0,1);
+       target[offset+j]=heightAt(db);
      }
    }
-   return grid={count,skip,lo,hi,last,until,values};
+   for(let t=0;t<=steps;t++){
+     // No future samples remain at the end of the buffer. Do not extend
+     // the centred FFT's past half-window beyond the actual sound.
+     if(full&&t===steps)break;
+     const span=t>=tail?0:(t%skip===0?dx*skip:dx);
+     writeSlice(values,t*(count+1),lo*2+t*dx,span);
+   }
+   // Draw the measured 50 ms slices across the final fade even when a
+   // single screen row would cover several seconds.
+   const detail=[];
+   if(full&&dx>1){
+     for(let i=last-30;i<last;i++){
+       const line=new Float32Array(count+1);
+       writeSlice(line,0,i,0);
+       detail.push({t:(i-lo*2)/dx,line});
+     }
+   }
+   return grid={count,skip,lo,hi,values,detail};
  }
  function draw(){
    raf=0;
@@ -9166,6 +9308,10 @@ const spectrumView=(()=>{
    const ratio=Math.min(2,devicePixelRatio||1);
    const width=Math.round(w*ratio),height=Math.round(h*ratio);
    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
+   clearCursor();trace=null;
+   if(overlay.width!==width||overlay.height!==height){overlay.width=width;overlay.height=height}
+   pen.setTransform(ratio,0,0,ratio,0,0);
+   pen.lineCap=pen.lineJoin='round';
    const g=canvas.getContext('2d');
    g.setTransform(ratio,0,0,ratio,0,0);
    g.clearRect(0,0,w,h);
@@ -9177,11 +9323,10 @@ const spectrumView=(()=>{
    const xx=sx*ca*aspect,xt=-sx*sa,xy=sy*sa*aspect*sp,ty=sy*ca*sp;
    const amp=sy*.96*cp,ox=margin-xt,oy=top+amp;
    const point=(u,t,y=0)=>[ox+xx*u+xt*t,oy+xy*u+ty*t-amp*y];
-   const count=Math.max(300,Math.min(1024,w));
-   if(!rows)return;
-   const step=short?4:compact?2:1;
-   const data=project(count,step),values=data?.values;
-   const tag=[width,height,yaw,pitch,compact,top].join('/');
+   const count=preview?Math.min(384,w):Math.max(300,Math.min(1024,w));
+   if(!rows&&!preview)return;
+   const step=preview?2:short?4:compact?2:1;
+   const {values,detail}=project(count,step);
    g.lineJoin='round';g.lineCap='round';g.textBaseline='middle';
    g.font=(compact?10:12)+'px -apple-system,Arial,sans-serif';
    const line=(a,b,color)=>{
@@ -9189,67 +9334,77 @@ const spectrumView=(()=>{
    };
    const label=(text,x,y,align='center')=>{g.fillStyle='#afc3cc';g.textAlign=align;g.fillText(text,x,y)};
    const edge='#49616e',dim='#2b414e';
-   function ridge(t,focus){
-     const x=ox+xt*t/steps,y=oy+ty*t/steps,offset=t*(count+1);
-     g.beginPath();
+   // Keep the static waterfall on its own canvas. Interpolate adjacent
+   // sections only for the playhead, at the actual audio clock position.
+   function section(ctx,t,extra){
+     const x=ox+xt*t/steps,y=oy+ty*t/steps,i=Math.floor(t);
+     const offset=i*(count+1),next=Math.min(i+1,steps)*(count+1),f=t-i;
+     ctx.beginPath();
      for(let j=0;j<=count;j++){
-       const u=j/count;
-       g.lineTo(x+xx*u,y+xy*u-amp*values[offset+j]);
+       const u=j/count,a=values[offset+j];
+       const height=extra?extra[j]:f?a+f*(values[next+j]-a):a;
+       ctx.lineTo(x+xx*u,y+xy*u-amp*height);
      }
-     if(focus){
-       g.strokeStyle='#fff7dd';g.lineWidth=compact?1.15:1.55;g.stroke();
-       return;
-     }
+   }
+   trace=t=>{
+     const a=point(0,t/steps),b=point(1,t/steps);
+     pen.beginPath();pen.moveTo(...a);pen.lineTo(...b);
+     pen.lineWidth=.9;pen.strokeStyle='#f1f7fe80';pen.stroke();
+     section(pen,t);
+     pen.strokeStyle='#fff7dd';pen.lineWidth=compact?1.15:1.55;pen.stroke();
+     hasLine=true;
+   };
+   function ridge(t,extra){
+     const x=ox+xt*t/steps,y=oy+ty*t/steps;
+     section(g,t,extra);
      const slope=xy/xx,v=amp/(1+slope*slope);
      const gradient=g.createLinearGradient(x,y,x+v*slope,y-v);
-     for(const [k,c] of [[0,'#172c45'],[.15,'#483967'],[.32,'#ab4263'],[.5,'#eb5738'],[.7,'#ff9931'],[.9,'#ffe08c'],[1,'#fffbd0']])gradient.addColorStop(k,c);
-     g.globalAlpha=.76;g.strokeStyle=gradient;g.lineWidth=compact ? .8 : 1.1;g.stroke();
+     for(const [k,c] of [[0,'#172c45'],[.15,'#483967'],[.32,'#ab4263'],[.5,'#eb5738'],[.7,'#ff9931'],[.9,'#ffe08c'],[1,'#fffbd0']])gradient.addColorStop(heightAt(140*(k-1)),c);
+     g.globalAlpha=extra ? .33 : .76;g.strokeStyle=gradient;g.lineWidth=compact ? .8 : 1.1;g.stroke();
      if(t%8===0){g.globalAlpha=.22;g.strokeStyle='#fcd9ac';g.lineWidth=.8;g.stroke()}
      g.lineTo(x+xx,y+xy);g.lineTo(x,y);g.closePath();
-     g.globalAlpha=compact ? .28 : .215;g.fillStyle=gradient;g.fill();g.globalAlpha=1;
+     g.globalAlpha=extra ? .06 : compact ? .28 : .215;g.fillStyle=gradient;g.fill();g.globalAlpha=1;
    }
-   if(backdrop&&backdrop.tag===tag&&backdrop.data===values){
-     g.drawImage(backdrop.image,0,0,w,h);
-   }else{
-     const levels=amp<38?[0,1]:amp<76?[0,.5,1]:[0,.25,.5,.75,1];
-     for(const y of levels){
-       const [x,b]=point(0,0,y);line([x,b],point(1,0,y),dim);
-       label(Math.round(140*(y-1)),x-6,b,'right');
-     }
-     const ticks=compact?[20,100,500,2000,10000]:[20,50,100,200,500,1000,2000,5000,10000];
-     for(const f of ticks){
-       const u=xAt(f),[x,y]=point(u,1);
-       line(point(u,0),point(u,0,1),'#243b47');line(point(u,0),[x,y],edge);
-       line([x,y],[x,y+4],edge);
-       label(f>=1000?f/1000+'k':f,x,y+(compact?13:16));
-     }
-     const [fx,fy]=point(1,1);
-     label('Hz',fx+(compact?16:24),fy+(compact?13:16),'left');
-     const divs=hi-lo>=4&&ty>64?4:hi-lo>=2&&ty>28?2:1;
-     for(let i=0;i<=divs;i++){
-       const t=i/divs;
-       const a=point(0,t),b=point(1,t);
-       line(a,b,t===0||t===1?edge:dim);
-       label((Math.round(lo+t*(hi-lo))/10)+' s',b[0]+6,b[1],'left');
-     }
-     line(point(0,0),point(0,0,1),edge);line(point(0,0),point(0,1),edge);line(point(1,0),point(1,1),edge);
-     if(!values)return;
-     for(let t=0;t<=data.until;t+=step)ridge(t,false);
-     const image=backdrop?.image||document.createElement('canvas');
-     image.width=width;image.height=height;
-     image.getContext('2d').drawImage(canvas,0,0);
-     backdrop={tag,data:values,image};
+   const levels=amp<42?[0,-140]:amp<82?[0,-40,-140]:amp<190?[0,-20,-40,-60,-140]:[0,-20,-40,-60,-80,-140];
+   for(const db of levels){
+     const y=heightAt(db);
+     const [x,b]=point(0,0,y);line([x,b],point(1,0,y),dim);
+     label(db,x-6,b,'right');
    }
-   if(cursor>=0&&values&&cursor<=data.until){
-     line(point(0,cursor/steps),point(1,cursor/steps),'#f1f7fe80');
-     ridge(cursor,true);
+   const ticks=compact?[20,100,500,2000,10000]:[20,50,100,200,500,1000,2000,5000,10000];
+   for(const f of ticks){
+     const u=xAt(f),[x,y]=point(u,1);
+     line(point(u,0),point(u,0,1),'#243b47');line(point(u,0),[x,y],edge);
+     line([x,y],[x,y+4],edge);
+     label(f>=1000?f/1000+'k':f,x,y+(compact?13:16));
    }
+   const [fx,fy]=point(1,1);
+   label('Hz',fx+(compact?16:24),fy+(compact?13:16),'left');
+   const divs=hi-lo>=4&&ty>64?4:hi-lo>=2&&ty>28?2:1;
+   for(let i=0;i<=divs;i++){
+     const t=i/divs;
+     const a=point(0,t),b=point(1,t);
+     line(a,b,t===0||t===1?edge:dim);
+     label((Math.round(lo+t*(hi-lo))/10)+' s',b[0]+6,b[1],'left');
+   }
+   line(point(0,0),point(0,0,1),edge);line(point(0,0),point(0,1),edge);line(point(1,0),point(1,1),edge);
+   // Preserve the last 1.5 seconds even on a compact screen.
+   const fine=hi===durationTicks?Math.max(steps-12,steps-Math.ceil(15*steps/(hi-lo))):steps+1;
+   for(let t=0;t<=steps;t++){
+     if(detail?.length&&t>=detail[0].t)break;
+     if(t%step===0||t>=fine)ridge(t);
+   }
+   if(detail?.length){
+     for(const sample of detail)ridge(sample.t,sample.line);
+     ridge(steps);
+   }
+   follow();
  }
 
  const timeBox=$('spectrumTime'),track=$('spectrumTrack'),all=$('spectrumAll');
  const from=$('spectrumFrom'),to=$('spectrumTo'),low=$('spectrumLow'),high=$('spectrumHigh');
  function syncRange(keep=null){
-   const enabled=!!durationTicks&&!!rows;
+   const enabled=!!durationTicks&&!!(rows||preview);
    timeBox.hidden=!enabled;
    for(const input of [from,to,low,high,all])input.disabled=!enabled;
    if(!enabled)return;
@@ -9318,7 +9473,7 @@ const spectrumView=(()=>{
 
  function paint(){if(active&&!raf)raf=requestAnimationFrame(draw)}
  function cancel(){
-   clearTimeout(timer);revision++;requested='';
+   clearTimeout(timer);cancelAnimationFrame(draftFrame);draftFrame=0;revision++;requested='';
    worker?.terminate();worker=null;
  }
  function report(text,busy=false,progress=false){
@@ -9326,22 +9481,46 @@ const spectrumView=(()=>{
    side.classList.toggle('progress',progress);
    status.textContent=text;
  }
- function changed(delay=240){
+ // Keep recent exact spectra for switching back and forth. The bound
+ // applies to the retained FFT arrays, including the currently shown one.
+ const recent=new Map();
+ function remember(key,ticks){
+   recent.set(key,{ticks,rows,basis:basisModel});
+   const bytes=()=>Array.from(recent.values()).reduce((n,x)=>n+x.rows.byteLength,0);
+   while(recent.size>3||bytes()>20*1024*1024)recent.delete(recent.keys().next().value);
+ }
+ function changed(base,field){
    if(!active)return;
    const p=forStrike(current),key=keyOf(p);
    if(key===requested)return;
-   cancel();cursor=-1;
-   if(key===shown&&rows){follow();paint();return}
-   rows=grid=backdrop=null;shown='';available=0;syncRange();paint();
-   if(!descent(p).v){
+   cancel();clearCursor();
+   if(key===shown&&rows){report('');follow();paint();return}
+   const cached=recent.get(key);
+   if(cached){
+     shown=key;rows=cached.rows;preview=grid=null;basisModel=cached.basis;
+     report('');rangeEnd(cached.ticks);return;
+   }
+   if(!(base||descent(p)).v){
+     preview=rows=grid=null;shown='';syncRange();paint();
      report('振り幅が足りず、鐘に届きません');return;
    }
    const token=revision;
    requested=key;
-   report('一打を解析中…',true);
+   // Keep the previous plot and selection usable until an entire new
+   // modal preview or an entire stereo analysis can replace them.
+   if(latest?.key===key)model(p,latest.result);
+   else{
+     report(rows||preview?'更新中':'一打を解析中…',true,!!(rows||preview));
+     if(base&&field&&field!=='all'&&basisModel){
+       draftFrame=requestAnimationFrame(()=>{
+         draftFrame=0;
+         if(token===revision&&requested===key)estimate(p,base);
+       });
+     }
+   }
    function fail(){
      if(token!==revision)return;
-     cancel();rows=grid=backdrop=null;
+     cancel();preview=rows=grid=null;shown='';
      report('この設定では解析できません');syncRange();paint();
    }
    function start(useBuffer,useWorker){
@@ -9378,27 +9557,19 @@ const spectrumView=(()=>{
        const copy=i=>buffer.getChannelData(i).slice(base,end);
        send({block:{base,n,last:end===n,left:copy(0),right:copy(1)}});
      }
-     let lastPaint=0;
+     let pendingRows=null;
      function receive(data){
        if(token!==revision)return;
        if(!data){fail();return}
        if(data.read!=null){read(data.read);return}
        const {part,start,ticks,last}=data;
-       if(!start){
-         rows=new Float32Array((ticks*2+1)*stride);
-         available=0;grid=backdrop=null;rangeEnd(ticks);
-       }
-       rows.set(part,start*stride);available=start+part.length/stride;
+       if(!start)pendingRows=new Float32Array((ticks*2+1)*stride);
+       pendingRows.set(part,start*stride);
        if(last){
          worker?.terminate();worker=null;requested='';shown=key;
+         rows=pendingRows;preview=grid=null;
          report(rows.every(v=>v<=-140)?'音がありません':'');
-         follow();paint();return;
-       }
-       const now=performance.now();
-       if(!start||now-lastPaint>300){
-         lastPaint=now;
-         report(Math.floor(100*available/(ticks*2+1))+'%',true,true);
-         follow();paint();
+         remember(key,ticks);rangeEnd(ticks);return;
        }
        send({});
      }
@@ -9412,20 +9583,26 @@ const spectrumView=(()=>{
      }
      send({job});
    }
-   // On touch devices allow the existing playback warm-up to start first.
-   timer=setTimeout(()=>start(true,true),preRender&&!preparedHit&&!preparing?Math.max(delay,610):delay);
+   // Coalesce the expensive, full-length render until the gesture settles.
+   // The envelope above is independent of this background pass.
+   const delay=preRender&&!preparedHit&&!preparing?610:field?260:0;
+   timer=setTimeout(()=>start(true,true),delay);
  }
- // Continue beyond the end of the 3D animation, even for very long tails.
+ function clearCursor(){
+   if(hasLine)pen.clearRect(0,0,overlay.width,overlay.height);
+   hasLine=false;
+ }
  function follow(){
-   clearTimeout(clock);
-   if(!active)return;
-   const voice=voices.at(-1),elapsed=(ctx?.currentTime||0)-(voice?.start??Infinity);
-   let next=-1;
-   if(voice&&!voice.dead&&voice.spectrumKey===(requested||shown)&&rows&&elapsed<=hi/10){
-     if(elapsed>=lo/10)next=Math.round((elapsed*10-lo)*steps/(hi-lo));
-     clock=setTimeout(follow,Math.min(250,Math.max(35,(hi-lo)*50/steps)));
+   if(!active||clock)return;
+   const voice=voices.at(-1);
+   if(!voice||voice.dead||voice.spectrumKey!==(requested||shown)||!trace){
+     clearCursor();return;
    }
-   if(next!==cursor){cursor=next;paint()}
+   const seconds=ctx.currentTime-voice.start;
+   clearCursor();
+   if(seconds>hi/10)return;
+   if(seconds>=lo/10)trace(bound((seconds*10-lo)*steps/(hi-lo),0,steps));
+   clock=requestAnimationFrame(()=>{clock=0;follow()});
  }
 
  function rotate(a,b){
@@ -9459,15 +9636,19 @@ const spectrumView=(()=>{
      try{await animation.finished}catch{}
    };
    const from=show?open:close,to=show?close:open;
-   if(show){active=true;changed(0)}
+   if(show){active=true;changed()}
    await turn(0,sign*90,'cubic-bezier(.44,0,.78,.46)');
    const focus=document.activeElement===from;
    active=show;
-   if(!show){cancel();clearTimeout(clock);drag=null;cursor=-1}
+   if(!show){cancel();cancelAnimationFrame(clock);clock=0;drag=null;clearCursor()}
    front.inert=show;side.hidden=!show;
    card.classList.toggle('hasSpectrum',show);
    $('spectrumHint').hidden=!show;
    if(show){follow();paint()}
+   else{
+     if(!swing&&(!diagram||keyOf(diagram.p)!==keyOf(current)))drawBell(current);
+     stage3D.refresh();startFrame();
+   }
    if(focus)to.focus({preventScroll:true});
    await turn(-sign*90,0,'cubic-bezier(.22,.54,.56,1)');
    turning=false;
@@ -9475,7 +9656,7 @@ const spectrumView=(()=>{
  open.onclick=()=>flip(true);
  close.onclick=()=>flip(false);
  new ResizeObserver(paint).observe(canvas);
- return {changed,follow};
+ return {changed,follow,model};
 })();
 
 
