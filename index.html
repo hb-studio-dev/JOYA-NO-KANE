@@ -407,7 +407,9 @@ body:not(.labMode) .physics{padding:0;border:0}
 body:not(.labMode) .controls{min-height:0}
 body:not(.labMode) .controls>.group:first-child{padding-bottom:0}
 body:not(.labMode) .groupHead h2{font-family:var(--mincho);letter-spacing:.07em}
-body:not(.labMode) #about{max-width:min(460px,93vw)}
+#about{max-width:min(460px,93vw);padding:clamp(18px,5vw,28px)}
+#about p{margin:5px 0 0;text-wrap:pretty}
+#about h3{margin-top:20px}
 #editHint{font-size:13px;color:#a6bbc3;text-align:center;margin:6px auto 0;line-height:1.5;min-height:1.5em;text-wrap:balance;padding:0 12px;letter-spacing:.035em}
 #editHint.active{color:var(--gold)}
 #inset{position:absolute;right:14px;bottom:12px;border:1px solid #e9c38a66;border-radius:12px;background:#09171fee;color:var(--gold);font-size:12px;padding:6px;text-align:center;pointer-events:none;z-index:2}
@@ -440,9 +442,9 @@ body:not(.labMode) #about{max-width:min(460px,93vw)}
 .controls .woodHead{margin-top:15px}
 #striker #replaceWood{margin:7px 0 14px}
 #guide,#extraGuide{pointer-events:none}
-#sources a,#about a{color:var(--gold);text-underline-offset:3px}
-body.labMode #editHint{display:none}
-body.labMode #switchMode{color:var(--gold)}
+#sources a,#recordCredit a{color:var(--gold);text-underline-offset:3px}
+#recordCredit{text-align:center;padding:0 10px;font-size:12px;line-height:1.6;margin-top:5px}
+body.labMode #editHint,#recordCredit:not([hidden])+#editHint{display:none}
 @media(min-width:881px){
  main{grid-template-columns:minmax(0,1fr) clamp(366px,32vw,456px)}
  .instrument{min-height:485px}
@@ -513,6 +515,10 @@ body.labMode #switchMode{color:var(--gold)}
 <div class="meter"><span>楕円振動</span><div><b id="freq">—</b><small>Hz</small></div></div>
 <div class="meter"><span>衝突速度</span><div><b id="speed">—</b><small>m/s</small></div></div>
 <div class="meter"><span>打撃エネルギー</span><div><b id="energy">—</b><small>J</small></div></div>
+</div>
+<div id="recordCredit" class="note" hidden>
+ <a id="recordAuthor" target="_blank" rel="noopener noreferrer"></a>
+ <span id="recordLicense"> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>（音量調整）</span>
 </div>
 <div id="editHint"></div>
 <div id="transportSpace"><div class="transport"><button id="strike" class="strike" aria-keyshortcuts="Space"><svg class="ico"><use href="#hitIcon"/></svg><span>鐘を撞く</span></button>
@@ -860,44 +866,13 @@ body.labMode #switchMode{color:var(--gold)}
   <a href="https://github.com/hb-studio-dev/JOYA-NO-KANE/blob/main/PROFILE-CHECK.md" target="_blank" rel="noopener noreferrer">断面・質量と実録音の比較結果 ↗</a>
   <a href="https://www.eng-book.com/pdfs/cc204d064dad453cd627e8781b67f851.pdf#page=1" target="_blank" rel="noopener noreferrer">ケヤキの強度と曲げヤング係数の参考値 ↗</a>
  </div>
-</dialog>
-<dialog id="videoDialog" aria-labelledby="videoTitle">
- <div class="dialogTop">
-  <h2 id="videoTitle"></h2>
-  <button type="button" id="videoClose" aria-label="映像を閉じる" autofocus><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
- </div>
- <div id="videoFrame"></div>
- <footer><a id="videoExternal" target="_blank" rel="noopener noreferrer">YouTubeで開く ↗</a></footer>
-</dialog>
-<dialog id="wavDialog" aria-labelledby="wavHeading" aria-describedby="wavSummary">
- <div class="dialogTop">
-   <h2 id="wavHeading">WAV保存</h2>
-   <button id="wavClose" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
- </div>
- <p id="wavSummary"></p>
- <button class="wavChoice" id="wavFull" aria-labelledby="fullName" aria-describedby="fullDetails">
-   <span><strong id="fullName">落下物の音も含める</strong><small id="fullDetails">鐘と撞木の音に、破損したときの割れる音や破片の衝突音も加えます。</small></span>
-   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
- </button>
- <button class="wavChoice" id="wavBell" aria-labelledby="bellName" aria-describedby="bellDetails">
-   <span><strong id="bellName">鐘本体のみ</strong><small id="bellDetails">鐘の振動と内部の空気の共鳴を残し、撞木の音や破断音、破片の衝突音を除きます。</small></span>
-   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
- </button>
- <p class="note">どちらにも境内の反響が入ります。保存しても損傷は進みません。<br>ステレオ　48 kHz　16 bit</p>
-</dialog>
-<dialog id="about" aria-labelledby="aboutHeading">
-<div class="dialogTop"><h2 id="aboutHeading">使い方</h2><button id="close" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
-<p>「鐘を撞く」か鐘の絵を押すと、撞木が振り下ろされます。鐘や撞木の設定は次の一打から反映されます。再生中でも続けて撞けます。</p>
-<p>録音や映像がある寺院では「鐘を撞く」の隣に比較ボタンが現れます。「実録音」で現地の音を再生し、「鐘を撞く」で試奏に切り替えます。「実録映像」「参考映像」はこの画面で再生できます。映像を閉じると試奏に戻ります。参考映像は同じ寺の別の鐘や復元鐘の場合があります。</p>
-<p>サイコロで一つずつ設定を変えられます。鐘の金色の点を上下に、人の姿を左右にドラッグできます。厚みを調整すると断面が現れます。</p>
-<p>録音の再生と映像の閲覧にはインターネット接続が必要です。</p>
 <details class="expand"><summary>録音の出典</summary>
 <p>増上寺　<a href="https://freesound.org/people/Echograin/sounds/843521/" target="_blank" rel="noreferrer">Gerhard Funabiki-Senz / Echograin #843521</a><br>
 ハワイ平等院　<a href="https://freesound.org/people/Filmscore/sounds/516051/" target="_blank" rel="noreferrer">Filmscore #516051</a><br>Freesound 試聴版（再生時に音量を調整） ・ <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a></p>
 <p>永観堂　<a href="https://www.eikando.or.jp/keidaizu.html" target="_blank" rel="noreferrer">永観堂公式サイト</a></p>
 </details>
-<p><a id="switchMode" href="?lab=1">詳しい検証画面を開く</a></p>
-<div class="labOnly"><p>録音との比較表にある過去の検証結果は、高次の振動と反射を更新する前のものです。現在の試奏と再計算には新しいモデルを使います。</p>
+<details><summary>モデルの詳細と参考資料</summary>
+<p>録音との比較表にある過去の検証結果は、高次の振動と反射を更新する前のものです。現在の試奏と再計算には新しいモデルを使います。</p>
 <h3>形と振動</h3>
 <p>3つの幅は肩、肩と縁の間の中点、口の外径です。実測図や推定断面ではこの基本形に高さごとの補正を加えます。鐘身の高さは笠を含み、竜頭を除きます。裾の垂直部分は縁の上端から上に測ります。肩の厚みの増減は胴の厚さの指定位置までに滑らかにゼロになります。竜頭の高さは吊り位置と揺れに反映します。「断面表示」で内側の形を確認できます。「胴の厚さ」は下端から肩までの高さの4分の3の位置で、縁厚に対する割合を指定します。「下胴の増減」はこの位置から縁の上端までの中間で最も大きくなります。「縁の高さ」は縁厚に対する比率で、最大は鐘全体の高さの14.5%です。天井の厚さも縁の厚さから推定します。半径より厚い部分は軸付近まで金属で埋めます。「内側が厚くなる範囲」は、縁に向かって肉厚が増す区間の長さを標準推定値に対する倍率で指定します。竜頭は揺れに、乳・帯・撞座は揺れと振動に質量を加えます。局所的な補強効果と吊り金具の重さは省略します。</p>
 <p>鐘の縦断面を二次の有限要素に分け、円周方向に0〜16次の波を仮定して、0〜6次は最大14個、それ以上は最大10個の固有振動を求めます。「楕円振動」は口が楕円に変わる最初の2次モードの周波数です。過去の測定と簡略化した断面のずれをもとに、低次の振動、音圧、減衰を補正しています。対に分かれたときは剛性と質量の比が大きい側を表示します。別の成分が最も強く聞こえる場合もあります。</p>
@@ -925,8 +900,7 @@ body.labMode #switchMode{color:var(--gold)}
 <p class="note">実測音の再現や構造設計を保証するものではありません。極端な寸法では誤差が増えます。出力は48 kHz、部分音は約20.6 kHzまで、接触は最長80 ms、再生と書き出しは一打につき最長5分です。再生とWAV保存では、打撃の強弱が残るよう補正幅を抑え、一打ごとに音量を整えます。過大なピークは左右連動のリミッターで抑えます。小さな音量からお試しください。</p>
 
 <h3>保存</h3><p>「WAV保存」で「鐘本体のみ」か「落下物の音も含める」を選ぶと、次の一打をステレオ、48 kHz、16 bit で書き出します。どちらにも聴く位置と反響が反映されます。上部の音量は試聴用です。保存しても損傷は進みません。</p>
-</div><p><a href="./index.html" download="bonsho.html" id="offline">オフライン用HTMLを保存</a></p>
-<div class="labOnly" id="sources"><div class="note">参考資料</div>
+<div id="sources"><div class="note">参考資料</div>
 <a href="https://research.fs.usda.gov/treesearch/37427" target="_blank" rel="noreferrer">米国森林局　木材の力学的性質</a>
 <a href="https://www.sciencedirect.com/science/article/pii/S092150930101721X" target="_blank" rel="noreferrer">木材の繊維に直交する引張力による割裂の研究</a>
 <a href="https://pubmed.ncbi.nlm.nih.gov/22352524/" target="_blank" rel="noreferrer">韓国鐘の空洞共鳴と音響伝達</a>
@@ -935,6 +909,42 @@ body.labMode #switchMode{color:var(--gold)}
 <a href="https://www.jstage.jst.go.jp/article/pscjspe/2024S/0/2024S_651/_article/-char/ja" target="_blank" rel="noreferrer">梵鐘の形状と音色との関係</a>
 <a href="https://www.soundscape-j.org/soudscape/soundscape_vol19.pdf#page=76" target="_blank" rel="noreferrer">真栄寺の梵鐘の振動解析</a>
 <a href="https://kotobank.jp/word/梵鐘-135086" target="_blank" rel="noreferrer">梵鐘の基音と寸法</a></div>
+</details>
+<p><a href="?">試奏画面に戻る</a></p>
+<p><a href="./index.html" download="bonsho.html" id="offline">オフライン用HTMLを保存</a></p>
+</dialog>
+<dialog id="videoDialog" aria-labelledby="videoTitle">
+ <div class="dialogTop">
+  <h2 id="videoTitle"></h2>
+  <button type="button" id="videoClose" aria-label="映像を閉じる" autofocus><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+ </div>
+ <div id="videoFrame"></div>
+ <footer><a id="videoExternal" target="_blank" rel="noopener noreferrer">YouTubeで開く ↗</a></footer>
+</dialog>
+<dialog id="wavDialog" aria-labelledby="wavHeading" aria-describedby="wavSummary">
+ <div class="dialogTop">
+   <h2 id="wavHeading">WAV保存</h2>
+   <button id="wavClose" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M5 19 19 5"/></svg></button>
+ </div>
+ <p id="wavSummary"></p>
+ <button class="wavChoice" id="wavFull" aria-labelledby="fullName" aria-describedby="fullDetails">
+   <span><strong id="fullName">落下物の音も含める</strong><small id="fullDetails">鐘と撞木の音に、破損したときの割れる音や破片の衝突音も加えます。</small></span>
+   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+ </button>
+ <button class="wavChoice" id="wavBell" aria-labelledby="bellName" aria-describedby="bellDetails">
+   <span><strong id="bellName">鐘本体のみ</strong><small id="bellDetails">鐘の振動と内部の空気の共鳴を残し、撞木の音や破断音、破片の衝突音を除きます。</small></span>
+   <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+ </button>
+ <p class="note">どちらにも境内の反響が入ります。保存しても損傷は進みません。<br>ステレオ　48 kHz　16 bit</p>
+</dialog>
+<dialog id="about" aria-labelledby="aboutHeading">
+<div class="dialogTop"><h2 id="aboutHeading">使い方</h2><button id="close" aria-label="閉じる"><svg class="ico" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<h3>鐘の音を聴き比べる</h3>
+<p>サンプルがある鐘では、録音や映像の音と「鐘を撞く」で鳴らすモデリング音を聴き比べられます。</p>
+<h3>パラメータで音を変える</h3>
+<p>鐘の形や材質、撞木の重さ、打つ位置などを自由に調整して、音色や余韻を変えられます。</p>
+<h3>ランダマイズ</h3>
+<p>「すべてランダム」で設定をまとめて変えられます。サイコロを押すと、その項目だけが変わります。</p>
 </dialog>
 <script id="dsp">
 
@@ -5341,8 +5351,6 @@ let templeIndex=-1,templeOriginal=null;
 // Recordings are only auditioned on request. They never enter render() or a WAV.
 const labMode=new URLSearchParams(location.search).get('lab')==='1';
 document.body.classList.toggle('labMode',labMode);
-$('switchMode').href=labMode?'?':'?lab=1';
-$('switchMode').textContent=labMode?'試奏画面に戻る':'詳しい検証画面を開く';
 // Start positions in seconds, including the requested cues for the three short links.
 const videoSources={
  0:{id:'3aMcrTGyrcQ',start:7259,study:true},
@@ -5382,6 +5390,11 @@ const originals={
  14:['https://cdn.freesound.org/previews/516/516051_843915-hq.mp3','https://freesound.org/people/Filmscore/sounds/516051/',9.8]
 };
 const refButton=$('refButton'),refLink=$('refLink'),fieldVideo=$('fieldVideo'),sourceLink=$('sourceLink');
+const recordingCredits={
+ 12:{author:'Gerhard Funabiki-Senz / Echograin #843521',ccBy:true},
+ 13:{author:'永観堂公式サイト'},
+ 14:{author:'Filmscore #516051',ccBy:true}
+};
 let reference=null,failedSource=false;
 // Attenuate audition only. Approximate RMS match over the first three
 // seconds of each unedited preset. Never feed this back into the model.
@@ -5399,6 +5412,13 @@ function setReferenceVolume(a){
 function refreshReference(){
  const original=originals[templeIndex],video=videoSources[templeIndex];
  const canPlay=!!original&&!failedSource;
+ const credit=reference&&recordingCredits[templeIndex];
+ $('recordCredit').hidden=!credit;
+ if(credit){
+   $('recordAuthor').href=original[1];
+   $('recordAuthor').textContent=credit.author;
+   $('recordLicense').hidden=!credit.ccBy;
+ }
  refButton.hidden=!canPlay;
  refButton.textContent=reference?'■ 録音を停止':'▶ 実録音';
  refButton.setAttribute('aria-pressed',!!reference);
