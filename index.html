@@ -7763,6 +7763,7 @@ let motions=[];
 async function play(){
  endReference();
  if(pending||swing)return;
+ if(stage3D.enabled)stage3D.reset();
  if(ctx&&ctx.state!=='running')handOffAudio();
  stopPathAudio();
  if(!descent(current).v){message('振り幅が足りず、鐘に届きません',2400);return}
@@ -8002,10 +8003,7 @@ function syncTracks(t){
  return true;
 }
 
-$('strike').onclick=()=>{
- if(stage3D.enabled)stage3D.reset();
- return play();
-};
+$('strike').onclick=play;
 handles();
 $('scene').onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat)play()}};
 $('stop').onclick=stop;
