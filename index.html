@@ -7799,7 +7799,9 @@ async function play(){
      }
      hideGuide();
      if(p.wear!==diagram.p.wear||p.dents!==diagram.p.dents||fields.some(([k])=>k!=='distance'&&p[k]!==diagram.p[k]))drawBell({...p,distance:current.distance});
-     const start=ctx.currentTime+(preRender ? .10 : .05);
+     // Prepare the sound during the camera move. Schedule the swing and
+     // audio together, allowing only for the part of the return still left.
+     const start=ctx.currentTime+stage3D.resetDelay+(preRender ? .10 : .05);
      const lift=prepareLift(start,p),impact=start+lift.duration+b.flight;
      if(live)bindField(v,scene,impact);
      swing={p,b,start,impact,damage,wear,events,world,timber,curve:scene.curve,key,lift};
@@ -7866,7 +7868,7 @@ function prepareLift(start,p){
  const from=swingAt(curve,q),velocity=(swingAt(curve,q+.003)-swingAt(curve,q-.003))/.006;
  const end=toRad(p.angle);
  const duration=.44+.61*Math.sqrt(Math.abs(end-from)*p.length/155);
- return {from,end,velocity,duration};
+ return {from,end,velocity,duration,previousCurve:curve,previousAge:q};
 }
 function timberAngle(t){
  if(swing){
@@ -7874,7 +7876,7 @@ function timberAngle(t){
    const dt=t-start;
    if(lift.duration>0&&dt<lift.duration){
      const {from,end,velocity,duration}=lift;
-     if(dt<0)return from+velocity*dt;
+     if(dt<0)return swingAt(lift.previousCurve,lift.previousAge+dt);
      const u=dt/duration;
      return from+(end-from)*u**3*(10-15*u+6*u*u)+velocity*duration*u*(1+3*u)*(1-u)**3;
    }
@@ -8268,7 +8270,9 @@ const stage3D=(()=>{
  const lowMotion=matchMedia('(prefers-reduced-motion: reduce)');
  const matte=1,edge=2,cutFace=3,inner=4,wood=5,endgrain=6,rope=7,iron=8,scar=9;
  const cache=document.createElement('canvas'),ctx2=cache.getContext('2d');
- let active=true,cam=-.48,pitch=-.155,zoom=1,request=0,base=null,view=null,metal=null;
+ const home={cam:-.48,pitch:-.155,zoom:1},returnMs=480;
+ let {cam,pitch,zoom}=home,returning=null;
+ let active=true,request=0,base=null,view=null,metal=null;
  let shell,log,cut=false,broken=null,lastRender=-1;
  let dirty=true,rotating=false,disabled=false;
  const clamp=limit;
@@ -8810,7 +8814,7 @@ const stage3D=(()=>{
   if(swing?.world)for(const q of swing.world.bodies)fragment(q);
   if(swing&&shell.body!==swing.b&&!lowMotion.matches)displacement(swing.b,shell);
   const flex=vibration(t),pivot=(base.pivot-base.top)/160;
-  const live=rotating||swing||flex||broken?.world&&t-broken.impact<PIECE_END;
+  const live=rotating||returning||swing||flex||broken?.world&&t-broken.impact<PIECE_END;
   const ratio=live?min(1,740/canvas.width,620/canvas.height):1;
   const w=Math.round(canvas.width*ratio),h=Math.round(canvas.height*ratio);
   if(gpu)gpu.begin();
@@ -8830,6 +8834,8 @@ const stage3D=(()=>{
   marker(t,turn,pivot);
  }
  function paint(t,force=false){
+  // The camera's own animation frame also draws the current bell motion.
+  if(returning&&!force)return;
   try{render(t,force)}
   catch(error){
    console.error('3D display:',error);
@@ -8840,18 +8846,41 @@ const stage3D=(()=>{
  function refresh(open=cut){
   if(open!==cut){shell=null;cut=open}
   dirty=true;
-  if(active&&!request)request=requestAnimationFrame(()=>{
+  if(active&&!request)request=requestAnimationFrame(now=>{
+   if(returning)advanceReturn(now);
    request=0;paint(ctx?.currentTime||0,true);
+   if(returning)refresh();
   });
  }
+ function finishReturn(){
+  ({cam,pitch,zoom}=home);
+  returning=null;
+ }
+ function advanceReturn(now){
+  const u=clamp((now-returning.start)/returnMs,0,1);
+  if(u===1||lowMotion.matches){finishReturn();return}
+  // Ease both ends and interpolate magnification on a logarithmic scale.
+  const left=1-u*u*(3-2*u);
+  cam=home.cam+returning.yaw*left;
+  pitch=home.pitch+returning.tilt*left;
+  zoom=home.zoom*Math.exp(returning.scale*left);
+ }
  function reset(){
-  cam=-.48;pitch=-.155;zoom=1;refresh();
+  if(!active||returning)return;
+  const angle=cam-home.cam;
+  // Take the short route, even after several complete turns.
+  const yaw=Math.atan2(sin(angle),cos(angle)),tilt=pitch-home.pitch,scale=Math.log(zoom/home.zoom);
+  if(lowMotion.matches||hypot(yaw,tilt,scale)<1e-6)finishReturn();
+  else returning={start:performance.now(),yaw,tilt,scale};
+  refresh();
  }
  function adjust(dx,dy,factor=1){
+  returning=null;
   cam+=dx;pitch=clamp(pitch+dy,-1.18,1.18);zoom=clamp(zoom*factor,.72,2.1);refresh();
  }
  function toggle(on){
   active=on&&!disabled;
+  if(!active&&returning)finishReturn();
   scene.classList.toggle('solid',active);
   $('orbitTools').hidden=!active;
   $('viewMode').textContent=active?'2D':'3D';
@@ -8876,6 +8905,7 @@ const stage3D=(()=>{
  toggle(true);
  return {
   get enabled(){return active},
+  get resetDelay(){return returning?max(0,returning.start+returnMs-performance.now())/1000:0},
   refresh,paint,reset,
   parts(bodies,world,impact,face,snapped){broken={bodies,world,impact,face,snapped};refresh()},
   damage(p,metalChanged){
