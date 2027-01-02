@@ -2585,12 +2585,15 @@ function radiation(q,skin,freq,p,b){
  // The low-ka exterior potential of a cylindrical harmonic falls
  // as r^-n. A free-space sheet alone radiates on both sides, giving
  // half the exterior pressure. Include the wall reaction below cutoff.
- // As the annular exit area approaches the bore area, the floor
- // acts as an extension of the wall. Fade back to the open sheet
- // for a freely vented rim. This is an approximation, not a BEM.
+ // Model the bore and the annular opening as competing radiation
+ // paths. Use a bounded power fraction instead of switching off the
+ // reaction at a fixed gap. The unflanged lip still loads the outer
+ // surface for sub-cutoff modes over an axial decay length ~R/n.
  const ratio=q.n?k*p.diameter*.005/q.n:Infinity;
  const port=2*rimHeight(p)/Math.max(.0001,.005*p.diameter-.001*p.wall);
- const reaction=1+rollOff(ratio,.5,1)*rollOff(port,1,2);
+ const confined=1/(1+sq(port));
+ const exterior=rollOff(ratio,0,1)*Math.max(0,1-1/Math.max(1,q.n));
+ const reaction=1+rollOff(ratio,.5,1)*(confined+(1-confined)*exterior);
  for(let j=0;j<skin.length;j++)flux[j]*=reaction;
  skin=skin.concat(q.edge);
  // This angular integral sets radiation loss and cannot depend on the ear.
@@ -3052,7 +3055,12 @@ function describe(p){
      const dr=diffuse*rad.phRe-re,di=diffuse*rad.phIm-im;
      // Only the actual receiving point gets the old receiver fit.
      // The image is a second direction and uses the calculated pressure.
-     const floorScale=parity*view*root;
+     // Coherent part of the first floor return. Treat 4 cm rms
+     // variation of reflection height as a shared effective spread
+     // (floor, steps, plinth), the same phase averaging as walls.
+     const dy=b.sourceHeight+p.micHeight;
+     const incidence=dy/Math.hypot(p.distance,dy);
+     const floorScale=parity*view*root*Math.exp(-.5*sq(2*w/C0*.04*incidence));
      // Store the difference from the diffuse bus. Compute the two
      // signed projections at the wall directions BEFORE mixing modes.
      const side=new Float64Array(4);
@@ -3741,11 +3749,59 @@ function runModes(parts,out,offset){
  }
 }
 
+// First-order returns close to the receiver. Each entry is an excess
+// path length (m) and a pressure reflection coefficient. These are
+// effective acoustic paths, not a survey of individual walls. Unlike the
+// ground image they do not move the rim or alter the strike or cavity.
+// No measured impulse response or per-frequency gain is stored.
+function localPaths(paths,range,rate){
+ return (paths||[]).map(([extra,coefficient])=>({
+   delay:rate*extra/343, gain:coefficient*range/(range+extra)
+ }));
+}
+class EarlyReturns{
+ constructor(rate,scene){
+   this.rate=rate;this.dz=scene.height-scene.micHeight;this.paths=scene.early;
+   this.taps=localPaths(this.paths,Math.hypot(scene.distance,this.dz),rate);
+   // One feed-forward delay line per ear, shared by all paths. Keep
+   // fractional delays at the worklet rate as well as the export rate.
+   const n=2**Math.ceil(Math.log2(2+Math.max(...this.taps.map(x=>x.delay))));
+   this.l=new Float32Array(n);this.r=new Float32Array(n);this.mask=n-1;this.index=0;
+   for(const tap of this.taps){
+     tap.whole=Math.floor(tap.delay);tap.frac=tap.delay-tap.whole;
+     tap.target=tap.gain;
+   }
+   this.smooth=1-Math.exp(-1/(rate*.015));
+ }
+ set target(distance){
+   const range=Math.hypot(distance,this.dz);
+   const next=localPaths(this.paths,range,this.rate);
+   this.taps.forEach((tap,i)=>{tap.target=next[i].gain});
+ }
+ process(left,right,base,count){
+   const {l,r,mask,taps,smooth}=this;
+   for(let i=base;i<base+count;i++){
+     const n=this.index++;
+     let a=l[n&mask]=left[i],b=r[n&mask]=right[i],power=1;
+     for(let k=0;k<taps.length;k++){
+       const t=taps[k],j=(n-t.whole)&mask,h=(j-1)&mask;
+       t.gain+=smooth*(t.target-t.gain);
+       a+=t.gain*(l[j]+t.frac*(l[h]-l[j]));
+       b+=t.gain*(r[j]+t.frac*(r[h]-r[j]));
+       power+=t.gain*t.gain;
+     }
+     const norm=1/Math.sqrt(power);
+     left[i]=a*norm;right[i]=b*norm;
+   }
+ }
+}
+
 // Independent propagation from the swinging bell, the rupture and the
 // paving. The two additional sources are needed only during the first block.
 class SoundField{
  constructor(rate,scene){
    const {curve,arm,height,distance,origin}=scene;
+   if(scene.early?.length)this.early=new EarlyReturns(rate,scene);
    this.main=new Courtyard(rate,curve,arm,height,distance,false,scene.micHeight,scene.courtWidth);
    if(origin){
      const fixed=h=>new Courtyard(rate,new Float32Array(2),0,h,distance+origin.x,true,scene.micHeight,scene.courtWidth);
@@ -3755,10 +3811,12 @@ class SoundField{
  }
  set target(d){
    this.main.target=d;
+   if(this.early)this.early.target=d;
    if(this.snap)this.snap.target=this.floor.target=d+this.dx;
  }
  process(input,left,right,time,base=0,count=left.length){
    this.main.process(input[0],left,right,time,base,count,false,input[1],input[2],input[3],input[4]);
+   if(this.early)this.early.process(left,right,base,count);
    if(this.snap&&time<4.5){
      this.snap.process(input[5],left,right,time,base,count,true);
      this.floor.process(input[6],left,right,time,base,count,true);
@@ -3813,7 +3871,7 @@ function* render(p,live=false,body=null,bellOnly=false){
  const {b,c,before,events,world}=strikeSolution(p,body),n=Math.ceil(duration(b,c)*SR);
  const {bell,timber}=motionCurves(b,c,n/SR);
  const origin=(!bellOnly&&events.length)?{x:before.hitRadius+(c.snap?before.wood.span*.5:0),y:events[0].height,ground:0}:null;
- const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,micHeight:p.micHeight,courtWidth:p.courtWidth,origin};
+ const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,micHeight:p.micHeight,courtWidth:p.courtWidth,early:p.early,origin};
  const space=live?null:new SoundField(SR,scene),guard=live?null:new PeakGuard(SR);
  const images=[],groundDelta=new Float32Array(BLOCK);
  const wallModes=[[],[]],sides=[new Float32Array(BLOCK),new Float32Array(BLOCK)];
@@ -4822,6 +4880,7 @@ function handles(){
 
 'use strict';
 let ctx,master,analyser,limiter,voices=[], pending=false, swing=null, frameId=0, epoch=0;
+const labMode=new URLSearchParams(location.search).get('lab')==='1';
 const ranges={
  bodyParams:[['upper','上部の幅',12,350,.1,'cm'],['middle','中部の幅',12,350,.1,'cm'],['diameter','下部の幅（口径）',20,350,.1,'cm'],['height','鐘身の高さ',20,420,.1,'cm'],['wall','縁の厚さ',1,300,1,'mm'],['bodyRatio','胴の厚さ',5,95,.05,'%'],['belly','下胴の増減',-75,150,1,'%'],['waistGauge','胴中央の厚み補正',-40,70,.1,'%'],['bowGauge','縁の上の厚み補正',-40,70,.1,'%'],['lipScale','縁の高さ',20,220,1,'%'],['returnPct','内側が厚くなる範囲',25,200,1,'%'],['roofRatio','笠の厚さ',10,125,.1,'%'],['crownPct','笠の高さ',4,15,.05,'%'],['loopPct','竜頭の高さ',6,36,.1,'%'],['skirt','裾の垂直部分',0,40,.05,'%'],['shoulder','肩の厚みの増減',-65,85,.5,'%'],['uneven','厚みのむら',0,85,.01,'%'],['castAngle','厚みのむらの向き',0,360,.1,'°']],
  recipeParams:elements.map(([key,name,sym,max])=>[key,name,0,max,1,'%']),
@@ -4830,7 +4889,8 @@ const ranges={
  logParams:[['hit','打つ高さ（下端から）',1,85,.01,'%'],['angle','振り上げ角度',0,90,1,'°'],['mass','撞木の重さ（木部）',.1,500,.1,'kg'],['hardware','金具の重さ',0,100,.1,'kg'],['endCurve','木口の丸み',0,100,1,'%'],['span','撞木の長さ',30,500,1,'cm'],['length','吊り紐の長さ',10,500,1,'m']],
  woodParams:[['woodDensity','木の密度',80,1400,1,'kg/m³'],['woodE','繊維方向のヤング率',.1,40,.1,'GPa'],['hard','圧縮強さ',1,180,1,'MPa'],['cleave','繊維に直交する引張強さ',.1,20,.1,'MPa'],['woodBend','曲げ強さ',.5,220,.5,'MPa']],
  listenerParams:[['azimuth','聴く方角（打点から）',0,180,1,'°'],['distance','聴く距離',.5,100,.5,'m'],['micHeight','受音点の高さ',.05,3,.01,'m'],
-   ['courtWidth','左右の反射面の間隔',4,42,.1,'m'],['clearance','鐘口と床の隙間',5,300,1,'cm'],['wellDiameter','床のくぼみの直径',0,350,1,'cm'],['wellDepth','くぼみの深さ',0,175,1,'cm']]
+   ['courtWidth','左右の反射面の間隔',4,42,.1,'m'],['clearance','鐘口と床の隙間',5,300,1,'cm'],
+   ...(labMode?[['wellDiameter','床のくぼみの直径',0,350,1,'cm'],['wellDepth','くぼみの深さ',0,175,1,'cm']]:[])]
 };
 
 const fields=Object.values(ranges).flat(),ids=elements.map(e=>e[0]);
@@ -5044,17 +5104,17 @@ const photoFits={
  0:{"elastic":81.0,"waistGauge":-35.2,"bowGauge":-29.1921846,"belly":42.362004,"shoulder":-65.0,"returnPct":25.0,"roofRatio":67.1592379,"bodyRatio":40.8474822,"lossPPM":441.8861058,"castAngle":25.3050178,"micHeight":1.449263,"courtWidth":19.2934425,"azimuth":46.8906136,"angle":15.513767,"uneven":2.2558108,"viscNS":151.5309618,"gauges":[-0.3960767,0.0881586,-0.0239012,-0.080427,0,0.2038932,0,-0.0958261,-0.49]},
  1:{"elastic":98.5729744,"waistGauge":9.4768803,"bowGauge":-5.458041,"belly":20.5646643,"shoulder":-65.0,"returnPct":91.0060083,"roofRatio":23.6075997,"angle":15,"lossPPM":178.338,"castAngle":177,"azimuth":115.5,"gauges":[0.0874799,0.0755566,0.0442946,-0.0180057,0,0.0113478,0,-0.1569038,-0.0449611]},
  2:{"elastic":89.1911711,"waistGauge":-8.5647248,"bowGauge":7.203065,"belly":36.7173804,"shoulder":8.8359564,"returnPct":140.6865866,"roofRatio":77.30372,"lossPPM":343.852,"castAngle":22,"endCurve":7,"angle":10,"azimuth":126.0,"gauges":[0.0334051,0.271585,0.1235443,-0.008559,0,0.1350845,0,0.0246707,-0.0347329]},
- 3:{"elastic":119.83581492294387,"waistGauge":12.911979030999728,"bowGauge":-37.451596227712564,"belly":44.035614487489035,"shoulder":-64.53922244761992,"returnPct":107.7866992453293,"roofRatio":28.000510918397794,"lossPPM":366.627,"azimuth":67.8,"uneven":0.246,"distance":5.067,"micHeight":1.756,"castAngle":0.0,"viscNS":73.961,"hit":43.829,"endCurve":0.0,"angle":18.0,"span":75.696,"woodE":16.0,"mass":4.0,"clearance":83.149,"gauges":[0.3226976266408794,0.28958700639047463,0.11695864673655718,-0.19773282282364854,0,-0.07884450735816233,-0.013314364750131525,-0.027519365175244958,-0.011298517199760653]},
- 4:{"elastic":107.84138290789471,"waistGauge":-25.157244897643388,"bowGauge":-33.20137277059882,"belly":-39.00265395392415,"shoulder":-1.2035182180007684,"returnPct":109.15361000272445,"roofRatio":60.18141945045317,"bodyRatio":42.847540170841825,"lossPPM":345.777106,"azimuth":110.269046,"castAngle":122.646422,"endCurve":50.647061,"angle":48.25647,"uneven":2.051199,"viscNS":32.622448,"distance":4.29247,"micHeight":1.865127,"mass":4.000929,"hit":44.110411,"woodE":8.197603,"span":122.260096,"courtWidth":18.564749,"clearance":67.027377,"woodDensity":438.350832,"gauges":[-0.001130209021153517,-0.2320285064560176,0.009901656969251944,0.1959289423651382,0,0.2150511810949977,0.07625580556135123,-0.2902568006635743,-0.04311614214204505]},
- 5:{"elastic":117.78385206604534,"waistGauge":10.87098145770268,"bowGauge":11.292211054734775,"belly":18.137483375493176,"shoulder":-15.994940115447521,"returnPct":113.28817334336065,"roofRatio":34.11922331774281,"lossPPM":325.31428,"azimuth":51.286385,"uneven":0.95153,"castAngle":125.124772,"viscNS":56.021481,"angle":24.804801,"distance":1.796199,"micHeight":2.415999,"mass":6.6,"endCurve":1.332039,"hit":38.77027,"clearance":26.244762,"woodE":16.994521,"woodDensity":316.161209,"span":127.635,"courtWidth":18.03926,"gauges":[0.14274349003650896,0.15955491418335233,-0.05810975688686334,0.19526999233950187,0,0.37601953756378165,0.21309956528206592,0.31953656429682187,-0.0947917992351559]},
+ 3:{"elastic":119.83581492294387,"waistGauge":12.911979030999728,"bowGauge":-37.451596227712564,"belly":44.035614487489035,"shoulder":-64.53922244761992,"returnPct":107.7866992453293,"roofRatio":28.000510918397794,"lossPPM":366.627,"azimuth":67.8,"uneven":0.246,"distance":5.067,"micHeight":1.756,"castAngle":0.0,"viscNS":73.961,"endCurve":0.0,"angle":18.0,"span":75.696,"woodE":16.0,"mass":4.0,"gauges":[0.3226976266408794,0.28958700639047463,0.11695864673655718,-0.19773282282364854,0,-0.07884450735816233,-0.013314364750131525,-0.027519365175244958,-0.011298517199760653]},
+ 4:{"elastic":107.84138290789471,"waistGauge":-25.157244897643388,"bowGauge":-33.20137277059882,"belly":-39.00265395392415,"shoulder":-1.2035182180007684,"returnPct":109.15361000272445,"roofRatio":60.18141945045317,"bodyRatio":42.847540170841825,"lossPPM":345.777106,"azimuth":110.269046,"castAngle":122.646422,"endCurve":50.647061,"angle":48.25647,"uneven":2.051199,"viscNS":32.622448,"distance":4.29247,"micHeight":1.865127,"mass":4.000929,"woodE":8.197603,"span":122.260096,"courtWidth":18.564749,"woodDensity":438.350832,"gauges":[-0.001130209021153517,-0.2320285064560176,0.009901656969251944,0.1959289423651382,0,0.2150511810949977,0.07625580556135123,-0.2902568006635743,-0.04311614214204505]},
+ 5:{"elastic":117.78385206604534,"waistGauge":10.87098145770268,"bowGauge":11.292211054734775,"belly":18.137483375493176,"shoulder":-15.994940115447521,"returnPct":113.28817334336065,"roofRatio":34.11922331774281,"lossPPM":325.31428,"azimuth":51.286385,"uneven":0.95153,"castAngle":125.124772,"viscNS":56.021481,"angle":24.804801,"distance":1.796199,"micHeight":2.415999,"mass":6.6,"endCurve":1.332039,"woodE":16.994521,"woodDensity":316.161209,"span":127.635,"courtWidth":18.03926,"gauges":[0.14274349003650896,0.15955491418335233,-0.05810975688686334,0.19526999233950187,0,0.37601953756378165,0.21309956528206592,0.31953656429682187,-0.0947917992351559]},
  7:{"elastic":85.0,"waistGauge":48.68373,"bowGauge":-3.79332,"belly":-47.30887,"shoulder":-65.0,"returnPct":82.533,"roofRatio":34.48758,"bodyRatio":38.96459,"lossPPM":364.074,"azimuth":19.0,"castAngle":38},
  8:{"elastic":109.54621,"waistGauge":-8.10722,"bowGauge":-15.46856,"belly":-4.01258,"shoulder":41.07398,"returnPct":48.1956,"roofRatio":42.60125,"lossPPM":170.215,"azimuth":131.25},
  10:{"elastic":89.1782785,"waistGauge":4.7815264,"bowGauge":3.9671471,"belly":38.3949546,"shoulder":-32.4232275,"returnPct":142.4748376,"roofRatio":95.5301314,"lossPPM":730.935,"azimuth":91.0,"castAngle":161,"endCurve":63,"angle":19,"gauges":[0.1306918,0.1828898,-0.1712006,0.0729791,0,0.3497152,0,-0.2346517,-0.306985]},
  11:{"elastic":84.9557753,"waistGauge":-17.3887235,"bowGauge":8.6377249,"belly":48.3514076,"shoulder":-14.3567012,"returnPct":92.179724,"roofRatio":49.5154855,"bodyRatio":31.1731164,"lossPPM":455.71,"azimuth":81.5,"castAngle":79,"endCurve":7,"angle":19,"gauges":[0.1880456,-0.0507562,-0.1678263,0.0729695,0,0.0791803,0,0.0438155,0.0583132]},
- 12:{"elastic":79.99993842,"waistGauge":-21.06586319,"bowGauge":-30.09209643,"belly":-44.3598294,"shoulder":63.78252269,"returnPct":96.28693149,"roofRatio":120.3670521,"bodyRatio":77.87357309,"angle":47,"lossPPM":195,"azimuth":18.5005039,"distance":8.43875878,"micHeight":2.45171502,"endCurve":22,"courtWidth":20.73991051,"viscNS":371,"mass":22.16654737,"uneven":1.34817477,"castAngle":97.48720685,"gauges":[-0.14147243,-0.20538622,0.1325244,-0.1033011,0,-0.4187086,-0.06545878,0.18582219,0.21486225],"clearance":18.5775776,"span":89.93068858,"woodE":16.99573739,"woodDensity":295.16729088,"hit":12.17102012,"sling":26.17998249},
+ 12:{"elastic":79.99993842,"waistGauge":-21.06586319,"bowGauge":-30.09209643,"belly":-44.3598294,"shoulder":63.78252269,"returnPct":96.28693149,"roofRatio":120.3670521,"bodyRatio":77.87357309,"angle":47,"lossPPM":195,"azimuth":18.5005039,"distance":8.43875878,"micHeight":2.45171502,"endCurve":22,"courtWidth":20.73991051,"viscNS":371,"mass":22.16654737,"uneven":1.34817477,"castAngle":97.48720685,"gauges":[-0.14147243,-0.20538622,0.1325244,-0.1033011,0,-0.4187086,-0.06545878,0.18582219,0.21486225],"span":89.93068858,"woodE":16.99573739,"woodDensity":295.16729088,"sling":26.17998249},
  13:{"wall":84.1914761,"bodyRatio":32.1766607,"elastic":120.3018967,"waistGauge":0.1713418,"belly":10.2016632,"returnPct":95.4490473,"distance":3.7378675,"angle":10.106567,"micHeight":2.1278732},
  14:{"elastic":87.60628,"waistGauge":3.09071,"bowGauge":8.02336,"belly":5.4523,"shoulder":-26.54998,"returnPct":51.52856,"roofRatio":101.0551,"bodyRatio":28.02843,"wall":141.46487,"lossPPM":647.2019373,"azimuth":159.3830858,"endCurve":45.9778529,"angle":24.8952413,"castAngle":43.0246276,"distance":1.0,"courtWidth":17.7760018,"uneven":0.7547228,"micHeight":1.6499688},
- 15:{"elastic":76.0,"waistGauge":-20.2496898,"bowGauge":-40.0,"belly":-19.3489078,"shoulder":85.0,"returnPct":25.0,"roofRatio":125.0,"bodyRatio":40.8498912,"lossPPM":397.542,"castAngle":158,"azimuth":148.0,"endCurve":7,"angle":10,"gauges":[0.1533724,0.49,-0.4568845,-0.3023854,0,-0.49,0,0.1356111,0.49]}
+ 15:{"elastic":76.0,"waistGauge":-20.2496898,"bowGauge":-40.0,"belly":-19.3489078,"shoulder":85.0,"returnPct":25.0,"roofRatio":125.0,"bodyRatio":40.8498912,"lossPPM":397.542,"castAngle":158,"azimuth":148.0,"endCurve":7,"angle":10,"gauges":[0.1533724,0.49,-0.4568845,-0.3023854,0,-0.49,0,0.1356111,0.49]},
 };
 const sectionCache=new WeakMap();
 // Inferred physical inputs only. See COMPARISON.md for constraints and
@@ -5118,7 +5178,35 @@ function priorParams(r,useEstimate=true,previous=false){
  }
  return {...p,...sectionCache.get(r),...exterior};
 }
+// Fixed installation geometry in cm, in temple order. Rounded photo
+// estimates or provisional working heights, never fitted to audio.
+// The remaining inputs are estimates for the current listening preset.
+// Keep them separate from the fixed dimensions and from historical trials.
+const installations=[
+ {"clearance":155,"sling":38.914569,"viscNS":133.68279,"azimuth":47.809572,"micHeight":2.946356,"courtWidth":19.471114,"castAngle":26.02687,"uneven":2.700562,"angle":15.31328,"mass":167.142733,"span":362.765315,"woodE":9.489292,"woodDensity":463.133517,"distance":11.721677,"lossPPM":591.824804,"elastic":81.355189,"early":[[0.993271,0.450849],[4.023104,0.489657]]}, // 知恩院
+ {"clearance":165,"distance":9,"micHeight":0.78,"elastic":98.505956,"azimuth":115.85}, // 東大寺
+ {"clearance":85,"distance":1.5,"micHeight":2.3,"elastic":89.341319,"azimuth":126.1}, // 方広寺
+ {"clearance":80,"early":[[3.278133,0.472631],[7.351874,0.518858],[4.37284,0.486033]]}, // 妙心寺
+ {"clearance":80,"azimuth":111.70118,"woodE":8.21436,"micHeight":2.03161,"endCurve":42.80532,"lossPPM":396.26788,"uneven":1.95716,"castAngle":123.20048,"mass":4.0,"angle":47.18376,"viscNS":71.33623,"woodDensity":365.63757,"early":[[3.578058,0.185529],[4.303948,0.8],[0.785683,0.681648]]}, // 観世音寺
+ {"clearance":80,"sling":31.973657,"endCurve":10.009118,"azimuth":48.193191,"micHeight":2.974359,"courtWidth":20.986093,"uneven":1.175243,"angle":37.705597,"mass":7.423966,"span":128.585359,"woodE":18,"woodDensity":285,"lossPPM":426.773643,"elastic":117.712305,"early":[[0.350146,0.20807],[1.872208,0.8]]}, // 法隆寺西院
+ {"clearance":80,"lossPPM":223,"micHeight":1.59,"castAngle":33,"elastic":118.207151,"azimuth":53.9}, // 新薬師寺
+ {"clearance":95,"distance":1.5,"micHeight":2.3,"elastic":85.054843,"azimuth":60.55}, // 神護寺
+ {"clearance":100,"lossPPM":102,"distance":8,"micHeight":1.6,"castAngle":43,"elastic":110.473487,"azimuth":11.75}, // 平等院
+ {"clearance":95,"azimuth":61.55}, // 石山寺
+ {"clearance":120,"distance":8,"micHeight":2.1,"elastic":89.172081,"azimuth":32.6}, // 建長寺
+ {"clearance":100,"lossPPM":273,"distance":5,"micHeight":1.7,"castAngle":81,"elastic":85.066056,"azimuth":138.0}, // 円覚寺
+ {"clearance":180,"micHeight":1.62854,"distance":8.20357,"viscNS":345.44489,"azimuth":18.08779,"woodDensity":413.17175,"endCurve":21.52169,"woodE":16.27051,"elastic":80.05768,"uneven":1.29432,"early":[[0.326651,0.8],[4.311163,0.379832],[7.072529,0.521924]]}, // 増上寺
+ {"clearance":105,"early":[[1.472042,0.8],[8.446375,0.637061],[4.6305,0.340201]]}, // 永観堂
+ {"clearance":105,"early":[[1.536354,0.681644],[0.864646,0.655635]]}, // ハワイ平等院
+ {"clearance":175,"sling":46.799129,"viscNS":3.119455,"endCurve":7.569796,"azimuth":145.720336,"micHeight":2.464307,"castAngle":157.298462,"angle":11.908222,"mass":100.600269,"span":203.840372,"woodE":9.38904,"woodDensity":431.779685,"distance":4.007066,"lossPPM":499.294102,"elastic":75.885498,"early":[[3.208479,0.648076],[1.043292,0.471853],[5.3165,0.404487]]}, // 總持寺
+];
 function templeParams(r,useEstimate=true,previous=false){
+ const p=templeShape(r,useEstimate,previous);
+ const site=installations[temples.indexOf(r)];
+ if(previous||!site)return p;
+ return {...p,...(useEstimate?site:{}),clearance:site.clearance,hit:100*r.h/p.height};
+}
+function templeShape(r,useEstimate,previous){
  const index=temples.indexOf(r),fit=photoFits[index];
  const original=priorParams(r,useEstimate,previous);
  if(previous||!fit)return original;
@@ -5349,7 +5437,6 @@ const benchmarks={"12":{"raw":[87.5,213.5,15],"env":[[-13.5,-8.8,-7.1,-3.9,-2.0,
 let templeIndex=-1,templeOriginal=null;
 
 // Recordings are only auditioned on request. They never enter render() or a WAV.
-const labMode=new URLSearchParams(location.search).get('lab')==='1';
 document.body.classList.toggle('labMode',labMode);
 // Start positions in seconds, including the requested cues for the three short links.
 const videoSources={
@@ -5683,6 +5770,14 @@ function interpolateCast(a,b,t){
  const p={...a};
  for(const key of Object.keys(a))if(typeof a[key]==='number'&&typeof b[key]==='number')
     p[key]=a[key]===b[key]?a[key]:blend(a[key],b[key]);
+ // Fade unpaired paths instead of replacing the room at the endpoint.
+ if(a.early||b.early){
+   const left=a.early||[],right=b.early||[];
+   p.early=Array.from({length:Math.max(left.length,right.length)},(_,j)=>{
+     const u=left[j],v=right[j];
+     return [blend(u?.[0]??v[0],v?.[0]??u[0]),blend(u?.[1]??0,v?.[1]??0)];
+   });
+ }
  p.hit=blend(a.height*a.hit,b.height*b.hit)/p.height;
  p.crownPct=blend(a.height*a.crownPct,b.height*b.crownPct)/p.height;
  p.loopPct=blend(a.height*a.loopPct,b.height*b.loopPct)/p.height;
@@ -6822,6 +6917,7 @@ function spectrumAtEar(p,b,d){
  const field=new Courtyard(SR,new Float32Array(2),b.sourceArm,b.sourceHeight,p.distance,false,p.micHeight,p.courtWidth);
  field.paths(0,p.distance,paths);
  const a=airFilter(SR,p.distance);
+ const local=localPaths(p.early,Math.hypot(p.distance,b.sourceHeight-p.micHeight),SR);
  const entries=d.spectrum.map(q=>{
    const r=TAU*q.freq/SR;
    let energy=0;
@@ -6839,7 +6935,14 @@ function spectrumAtEar(p,b,d){
      }
      energy+=.5*(x*x+y*y);
    }
-   const amplitude=Math.sqrt(energy)*a/Math.hypot(1-(1-a)*Math.cos(r),(1-a)*Math.sin(r));
+   let re=1,im=0,norm=1;
+   for(const {delay,gain} of local){
+     const n=Math.floor(delay),u=delay-n;
+     re+=gain*((1-u)*Math.cos(n*r)+u*Math.cos((n+1)*r));
+     im+=gain*((1-u)*Math.sin(n*r)+u*Math.sin((n+1)*r));
+     norm+=gain*gain;
+   }
+   const amplitude=Math.sqrt(energy*(re*re+im*im)/norm)*a/Math.hypot(1-(1-a)*Math.cos(r),(1-a)*Math.sin(r));
    return {...q,amplitude};
  }).sort((a,b)=>b.amplitude-a.amplitude);
  const x=f=>30+Math.log(f/10)/Math.log(2100)*277;
