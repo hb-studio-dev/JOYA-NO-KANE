@@ -1,6 +1,6 @@
 # 断面を決め、重量を照合し、同じ形から鐘の音を計算する
 
-[試奏](https://hb-studio-dev.github.io/JOYA-NO-KANE/) ・ [検証画面](https://hb-studio-dev.github.io/JOYA-NO-KANE/?lab=1) ・ [比較に使った公開版 951151f](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/951151f3bd7e7379dfbfaf51e9e2d0c40bdd1450)
+[試奏](https://hb-studio-dev.github.io/BONSHO/) ・ [検証画面](https://hb-studio-dev.github.io/BONSHO/?lab=1) ・ [比較に使った公開版 951151f](https://github.com/hb-studio-dev/BONSHO/commit/951151f3bd7e7379dfbfaf51e9e2d0c40bdd1450)
 
 **今回確認できた範囲**　同じ個体について図・重量・録音がそろう聖徳大王神鐘では、実測断面を入力し、次に重量を照合すると、実録音との音色の差が段階的に縮まった。新たに調べた川越でも小幅に縮んだ。両方とも録音で最も強い成分を再現できていない。日本の大鐘3口は記載重量に達せず、16口の主要5成分の平均周波数誤差はわずかに増えた。
 

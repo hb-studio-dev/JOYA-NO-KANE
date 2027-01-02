@@ -1,12 +1,12 @@
 # 新薬師寺の鐘　写真から外形を推定
 
-[新薬師寺のプリセット](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=新薬師寺)
+[新薬師寺のプリセット](https://hb-studio-dev.github.io/BONSHO/?temple=新薬師寺)
 
 現在のプリセットは下表の「新ON」に相当する。本文と図のON・OFFは外形の修正時に比較した条件を示す。
 
 ![肩から口までの輪郭を実寸比で比較。上部の幅は79 cm、中部は103.5 cm、口径は104.3 cm。](shin-yakushiji.svg)
 
-直前の公開版 [dc972f6](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/dc972f65e8ab939fb168fe8742e35b76327cda87) は、OFFで中部を口径の89%と仮定。ONでは音響資料に合わせて上部・中部を同じ88.216 cmまで絞ったため、幅の変化が下半分に集中した。図は竜頭・笠・装飾を除いた外形で、点線が口径の両端。
+直前の公開版 [dc972f6](https://github.com/hb-studio-dev/BONSHO/commit/dc972f65e8ab939fb168fe8742e35b76327cda87) は、OFFで中部を口径の89%と仮定。ONでは音響資料に合わせて上部・中部を同じ88.216 cmまで絞ったため、幅の変化が下半分に集中した。図は竜頭・笠・装飾を除いた外形で、点線が口径の両端。
 
 ## 外形を先に決める
 

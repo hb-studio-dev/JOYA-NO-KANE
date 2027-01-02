@@ -1,6 +1,6 @@
 # 梵鐘の肉厚、重量と低音の検証
 
-[試奏する](https://hb-studio-dev.github.io/JOYA-NO-KANE/)　[断面を比較する](https://hb-studio-dev.github.io/JOYA-NO-KANE/?lab=1)　[比較元 6fcfac8](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/6fcfac863aee3bf9ce6f8d9804c6d750dbb50542)
+[試奏する](https://hb-studio-dev.github.io/BONSHO/)　[断面を比較する](https://hb-studio-dev.github.io/BONSHO/?lab=1)　[比較元 6fcfac8](https://github.com/hb-studio-dev/BONSHO/commit/6fcfac863aee3bf9ce6f8d9804c6d750dbb50542)
 
 **形状を先に決め、重量で未測定部分を推定し、その断面を使って発音する。** 聖徳大王神鐘の低音は周波数、相対音圧とも録音に近づいた。正面の計算では打撃直後の最強音はまだ約183 Hz。新しい比較用の真如堂でも重量と音の両方を再現できていない。
 
@@ -13,7 +13,7 @@
 
 ## 前回悪化した要因
 
-前々版 [951151f](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/951151f3bd7e7379dfbfaf51e9e2d0c40bdd1450) と前版の組合せを入れ替えた。16口の各5成分を同じ順序で対応させた平均絶対百分率誤差。測定周波数を使う個別調整はすべてオフ。
+前々版 [951151f](https://github.com/hb-studio-dev/BONSHO/commit/951151f3bd7e7379dfbfaf51e9e2d0c40bdd1450) と前版の組合せを入れ替えた。16口の各5成分を同じ順序で対応させた平均絶対百分率誤差。測定周波数を使う個別調整はすべてオフ。
 
 | 断面入力 | 振動・音響計算 | 平均 | 第1 | 第2 | 第3 | 第4 | 第5 |
 |---|---|---:|---:|---:|---:|---:|---:|

@@ -1,6 +1,6 @@
 # 個別の音合わせを外したときの断面推定と実録音の照合
 
-[予測画面](https://hb-studio-dev.github.io/JOYA-NO-KANE/?lab=1)で寺を選び、個別調整を外した状態が対象。比較元は [952a302](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/952a302f3a84bc8bb260e6a6d54aa6d57988f114)、変更後の計算は [d92f81f](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/d92f81f661326afcc00284edbce881b34280a4d9)。通常の試奏用に保存した個別調整値と、全体で共有する既存の回帰係数は変更していない。
+[予測画面](https://hb-studio-dev.github.io/BONSHO/?lab=1)で寺を選び、個別調整を外した状態が対象。比較元は [952a302](https://github.com/hb-studio-dev/BONSHO/commit/952a302f3a84bc8bb260e6a6d54aa6d57988f114)、変更後の計算は [d92f81f](https://github.com/hb-studio-dev/BONSHO/commit/d92f81f661326afcc00284edbce881b34280a4d9)。通常の試奏用に保存した個別調整値と、全体で共有する既存の回帰係数は変更していない。
 
 ## 何が変わったか
 

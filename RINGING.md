@@ -1,6 +1,6 @@
 # 増上寺の打撃音と、あとから膨らむ余韻
 
-このページは [1079859](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/10798598f34067a61c45a38709987999b23c2bde) 公開時の検証記録です。ここでの「改善前」は [6a9c0de](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/6a9c0de49fb4ea557cec42308285f6518f44051a) を指します。[現在の聴き比べ画面](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=zojoji&compare=1) の「前回版」が下表の「改善後」に当たります。[最新の全鐘比較](COMPARISON.md)
+このページは [1079859](https://github.com/hb-studio-dev/BONSHO/commit/10798598f34067a61c45a38709987999b23c2bde) 公開時の検証記録です。ここでの「改善前」は [6a9c0de](https://github.com/hb-studio-dev/BONSHO/commit/6a9c0de49fb4ea557cec42308285f6518f44051a) を指します。[現在の聴き比べ画面](https://hb-studio-dev.github.io/BONSHO/?temple=zojoji&compare=1) の「前回版」が下表の「改善後」に当たります。[最新の全鐘比較](COMPARISON.md)
 
 録音は [Gerhard Funabiki-Senz / Echograin #843521](https://freesound.org/people/Echograin/sounds/843521/) の試聴版（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)）。聴き比べ時は再生音量を調整。以下はこの一打から算出した測定値で、現地の音圧レベルを示すものではない。生成音はすべて形状・材質・衝突・放射・伝搬から合成し、録音の混合や録音から取り出した包絡の乗算は行わない。
 

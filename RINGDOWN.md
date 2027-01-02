@@ -1,8 +1,8 @@
 # 永観堂と總持寺の打撃音と余韻
 
-[永観堂を試す](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=eikan)　[總持寺を試す](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=總持寺)
+[永観堂を試す](https://hb-studio-dev.github.io/BONSHO/?temple=eikan)　[總持寺を試す](https://hb-studio-dev.github.io/BONSHO/?temple=總持寺)
 
-[変更前の版](https://github.com/hb-studio-dev/JOYA-NO-KANE/commit/e1b33e34302f834d6a9d7bb2c3a68c118fe57727) と同じ寸法、肉厚分布、材質、撞木、打点、聴取位置で、発音モデルだけを変えた。全16口のプリセットは変更していない。試奏とWAVは共通の計算を使う。音源は比較時にだけ使用し、アプリには含めていない。
+[変更前の版](https://github.com/hb-studio-dev/BONSHO/commit/e1b33e34302f834d6a9d7bb2c3a68c118fe57727) と同じ寸法、肉厚分布、材質、撞木、打点、聴取位置で、発音モデルだけを変えた。全16口のプリセットは変更していない。試奏とWAVは共通の計算を使う。音源は比較時にだけ使用し、アプリには含めていない。
 
 ## 実録と生成音の比較
 

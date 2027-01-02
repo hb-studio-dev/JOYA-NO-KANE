@@ -1,6 +1,6 @@
 # 増上寺の聴き比べと16口の推定条件
 
-[増上寺の推定条件](https://hb-studio-dev.github.io/JOYA-NO-KANE/?temple=zojoji)　[検証画面](https://hb-studio-dev.github.io/JOYA-NO-KANE/?lab=1&temple=zojoji)
+[増上寺の推定条件](https://hb-studio-dev.github.io/BONSHO/?temple=zojoji)　[検証画面](https://hb-studio-dev.github.io/BONSHO/?lab=1&temple=zojoji)
 
 寺院を選ぶと、実録音や文献をもとに調整したプリセットを読み込む。手動で変更した後は「元に戻す」で同じ設定に戻る。増上寺・永観堂・ハワイ平等院では「実録音」と「鐘を撞く」を交互に操作できる。聴き比べ用の録音音量は、未編集の設定で打撃から3秒のモノラル実効値をおよそそろえた。録音は合成やWAV出力には入らない。
 
