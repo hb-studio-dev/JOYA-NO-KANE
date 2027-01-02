@@ -5109,7 +5109,12 @@ function handles(){
      limit(Math.round(200**((drag.d-(pt.x-drag.pt.x)/(diagram.scale*100)-listenerBase())/.98))*.5,.5,100);
    if(current[k]!==val){current=withValue(current,k,val);update(k)}
  });
- scene.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId){drag=null;stage3D.end()}});
+ // A mouse click can arrive before lostpointercapture. End the gesture
+ // on release, retaining skipClick to distinguish a drag from a strike.
+ const finishDrag=e=>{if(drag?.id===e.pointerId){drag=null;stage3D.end()}};
+ scene.addEventListener('pointerup',finishDrag);
+ scene.addEventListener('pointercancel',finishDrag);
+ scene.addEventListener('lostpointercapture',finishDrag);
  scene.onclick=e=>{if(!drag&&!skipClick&&!e.target.dataset.handle)play();skipClick=false};
 }
 
@@ -7997,7 +8002,11 @@ function syncTracks(t){
  return true;
 }
 
-$('strike').onclick=play;handles();
+$('strike').onclick=()=>{
+ if(stage3D.enabled)stage3D.reset();
+ return play();
+};
+handles();
 $('scene').onkeydown=e=>{if(e.key==='Enter'||e.code==='Space'){e.preventDefault();if(!e.repeat)play()}};
 $('stop').onclick=stop;
 $('reset').onclick=()=>{if(templeIndex>=0){chooseTemple();return}if(studyCase){setCase(studyCase);return}clearTemple();current={...defaults};stop();update()};
@@ -8869,7 +8878,7 @@ const stage3D=(()=>{
  toggle(true);
  return {
   get enabled(){return active},
-  refresh,paint,
+  refresh,paint,reset,
   parts(bodies,world,impact,face,snapped){broken={bodies,world,impact,face,snapped};refresh()},
   damage(p,metalChanged){
    if(!diagram)return;
