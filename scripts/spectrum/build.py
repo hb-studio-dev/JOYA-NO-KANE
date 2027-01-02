@@ -37,6 +37,12 @@ line = "const spectrumModules=" + json.dumps(modules, separators=(",", ":")) + "
 result, count = re.subn(r"^const spectrumModules=.*;$", line, original, flags=re.M)
 if count != 1:
     sys.exit("Expected one inline module declaration")
+shaders = {name: (here / f"{name}.wgsl").read_text(encoding="utf-8")
+           for name in ("double", "fft", "field")}
+line = "const spectrumShaders=" + json.dumps(shaders, separators=(",", ":")) + ";"
+result, count = re.subn(r"^const spectrumShaders=.*;$", lambda _: line, result, flags=re.M)
+if count != 1:
+    sys.exit("Expected one inline shader declaration")
 if "--check" in sys.argv:
     if result != original:
         sys.exit("Embedded modules differ from the current build")

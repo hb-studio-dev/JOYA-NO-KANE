@@ -26,7 +26,24 @@ static inline double tap(const float *bus,double time){
     int j=(int)start;
     return bus[j&MASK]*(1-f)+bus[(j+1)&MASK]*f;
 }
-API(field) void field(int base,int len,double cutoff){
+// Only the first full block is eligible for parallel path sampling.
+// Save both the exact ring history and the packed values for the GPU.
+static double arrivals[BLOCK][3];
+API(arrivals) double *arrivalBuffer(void){return arrivals[0];}
+API(stage) void stage(void){
+    for(int i=0;i<BLOCK;i++){
+        int index=i&MASK;
+        double dry=input[0][i],d=dry+input[1][i];
+        ring[0][index]=dry;
+        input[1][i]=ring[1][index]=dry+input[2][i];
+        input[2][i]=ring[2][index]=d;
+        input[3][i]=ring[3][index]=d+input[3][i];
+        input[4][i]=ring[4][index]=d+input[4][i];
+    }
+}
+// Mode 0 is the one-pass reference. Mode 1 measures propagation alone
+// for the speed/accuracy test. Mode 2 consumes CPU or GPU arrivals.
+API(field) void field(int base,int len,double cutoff,int mode){
     float *e[6];
     e[0]=echo;
     for(int j=1;j<6;j++)e[j]=e[j-1]+lengths[j-1];
@@ -36,18 +53,27 @@ API(field) void field(int base,int len,double cutoff){
         const double *u=path[k/STEP],*v=u+13;
         for(int i=k;i<k+count;i++){
             int n=base+i,index=n&MASK;
-            double dry=input[0][i],d=dry+input[1][i];
-            ring[0][index]=dry;ring[1][index]=dry+input[2][i];
-            ring[2][index]=d;ring[3][index]=d+input[3][i];ring[4][index]=d+input[4][i];
-            double f=(double)(i-k)/count;
-            #define AT(j) ((1-f)*u[j]+f*v[j])
-            double direct=tap(ring[0],n-AT(0))*AT(2);
-            double ground=tap(ring[1],n-AT(1))*AT(3);
-            double first=tap(ring[3],n-AT(4))*AT(6)+tap(ring[4],n-AT(5))*AT(7);
-            double second=tap(ring[3],n-AT(8))*AT(10)+tap(ring[4],n-AT(9))*AT(11);
-            double l=direct+ground+first,r=direct+ground+second;
-            double scatter=tap(ring[2],n-AT(0))*AT(12);
-            #undef AT
+            double l,r,scatter;
+            if(mode==2){
+                l=arrivals[i][0];r=arrivals[i][1];scatter=arrivals[i][2];
+            }else{
+                double dry=input[0][i],d=dry+input[1][i];
+                ring[0][index]=dry;ring[1][index]=dry+input[2][i];
+                ring[2][index]=d;ring[3][index]=d+input[3][i];ring[4][index]=d+input[4][i];
+                double f=(double)(i-k)/count;
+                #define AT(j) ((1-f)*u[j]+f*v[j])
+                double direct=tap(ring[0],n-AT(0))*AT(2);
+                double ground=tap(ring[1],n-AT(1))*AT(3);
+                double first=tap(ring[3],n-AT(4))*AT(6)+tap(ring[4],n-AT(5))*AT(7);
+                double second=tap(ring[3],n-AT(8))*AT(10)+tap(ring[4],n-AT(9))*AT(11);
+                l=direct+ground+first;r=direct+ground+second;
+                scatter=tap(ring[2],n-AT(0))*AT(12);
+                #undef AT
+                if(mode==1){
+                    arrivals[i][0]=l;arrivals[i][1]=r;arrivals[i][2]=scatter;
+                    continue;
+                }
+            }
             double mid=e[0][pos[0]],side=e[1][pos[1]];
             e[0][pos[0]]=e[1][pos[1]]=scatter;
             for(int j=2;j<6;j+=2){
