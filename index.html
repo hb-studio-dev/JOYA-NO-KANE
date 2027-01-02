@@ -3516,7 +3516,7 @@ function eventAudio(events,world,scene=null){
 }
 
 // Keep the physical decay cutoff independent of playback normalization.
-const GAIN=.02, MAX_LIFT=1.75, PEAK_LIMIT=.87;
+const GAIN=.02, MAX_LIFT=1.75, TARGET_LUFS=-14, PEAK_LIMIT=10**(-.1/20);
 // Interpolate the point and disk excitations at every sub-sample.
 // Rod modes already embed the drive in their transfer.
 function modalImpulse(c,q,i){
@@ -3834,10 +3834,10 @@ class PeakGuard{
    this.current=this.previous=this.release=1;
    this.speed=1-Math.exp(-1/(.14*rate));this.i=0;
  }
- process(l,r,L,R){
+ process(l,r,L,R,scale=1){
    const n=this.l.length;
    for(let k=0;k<L.length;k++){
-     const i=this.i,a=l?.[k]||0,b=r?.[k]||0;
+     const i=this.i,a=(l?.[k]||0)*scale,b=(r?.[k]||0)*scale;
      const peak=Math.max(Math.abs(a),Math.abs(b));
      if(peak>PEAK_LIMIT)this.current=Math.min(this.current,PEAK_LIMIT/peak);
      // Current and preceding window cover every sample still in the delay.
@@ -3853,26 +3853,162 @@ class PeakGuard{
  }
 }
 function strikeGain(dry,fx,offAxis){
- // Keep the same safety margin as the listener moves. Do not normalize
- // the mix after propagation, which would lift distant collisions back up.
+ // Intermediate headroom for the source channels, before spatial mixing.
  let peak=0;
  for(let i=0;i<dry.length;i++){
    const extra=fx?Math.abs(fx[0][i])+Math.abs(fx[1][i]):0;
    peak=Math.max(peak,.89*Math.max(Math.abs(dry[i]),.50*Math.abs(dry[i]+offAxis[i]))+extra);
  }
- // One gain for the entire strike, before propagation. Limit the lift
- // for quiet sources so a light tap remains quiet. Intermediate samples
- // are floating point. PeakGuard bounds the stereo output after the field.
+ // This gain is constant across every source in a strike. The final
+ // loudness adjustment comes after propagation and includes debris.
  return Math.min(GAIN*MAX_LIFT,1.20/Math.max(.001,peak));
 }
 
-function* render(p,live=false,body=null,bellOnly=false){
+// Stereo BS.1770 K-weighting at the synthesis rate (48 kHz). Carry both
+// filter states across render blocks. Each hop holds 100 ms of L² + R².
+const HOP=SR/10;
+class StrikeMeter{
+ constructor(){
+   this.states=[new Float64Array(4),new Float64Array(4)];
+   this.power=[];
+ }
+ add(left,right,analysis=null){
+   // Render blocks are multiples of a hop except for the file's last block.
+   const start=this.power.length,hops=Math.floor(left.length/HOP);
+   for(const [ch,x] of [left,right].entries()){
+     let [s,t,u,v]=this.states[ch];
+     const out=analysis?.[ch];
+     for(let j=0;j<hops;j++){
+       let energy=0;
+       for(let i=j*HOP,end=i+HOP;i<end;i++){
+         const a=1.53512485958697*x[i]+s;
+         s=-2.69169618940638*x[i]+1.69065929318241*a+t;
+         t=1.19839281085285*x[i]-.73248077421585*a;
+         const b=a+u;
+         u=-2*a+1.99004745483398*b+v;
+         v=a-.99007225036621*b;
+         if(out)out[i]=b;
+         energy+=b*b;
+       }
+       this.power[start+j]=(ch?this.power[start+j]:0)+energy/HOP;
+     }
+     this.states[ch].set([s,t,u,v]);
+   }
+ }
+}
+// 400 ms windows, 75% overlap, absolute and relative gates. Measure at
+// the candidate output level because lifting a long tail changes the gate.
+function integratedLUFS(power,scale=1){
+ const abs=10**((-70+.691)/10);
+ let threshold=abs,mean=0;
+ for(let pass=0;pass<2;pass++){
+   let sum=0,count=0;
+   for(let i=3;i<power.length;i++){
+     const p=(power[i]+power[i-1]+power[i-2]+power[i-3])*.25*scale;
+     if(p>threshold){sum+=p;count++}
+   }
+   if(!count)return -Infinity;
+   mean=sum/count;
+   threshold=Math.max(abs,.1*mean);
+ }
+ return -.691+10*Math.log10(mean);
+}
+// Streaming cannot wait minutes for the last sample. Measure the sustained
+// modes of the first stereo block with a Hann window over its final 2 s.
+// Only extrapolate metering energy. Never synthesize audio from this estimate.
+function projectTail(power,analysis,first,frames){
+ const decimate=8,rate=SR/decimate,size=2*rate,center=BLOCK/SR-1;
+ const signals=analysis.map(channel=>{
+   const x=new Float64Array(size);
+   for(let i=0;i<size;i++){
+     const start=BLOCK-2*SR+i*decimate;
+     for(let j=0;j<decimate;j++)x[i]+=channel[start+j];
+     x[i]*=(1-Math.cos(TAU*i/size))/(size*decimate);
+   }
+   return x;
+ });
+ const start=power.length;
+ while(power.length<Math.floor(frames/HOP))power.push(0);
+ let prior=0;
+ const modes=first.b.list.filter(q=>q.life>3&&q.freq>4&&q.freq<rate*.45).sort((a,b)=>a.freq-b.freq);
+ for(const {freq,life} of modes){
+   if(freq-prior<.9*rate/size)continue; // unresolved pair
+   prior=freq;
+   const c=2*Math.cos(TAU*freq/rate);
+   let energy=0;
+   for(const x of signals){
+     let a=0,b=0;
+     for(let i=0;i<size;i++){
+       const v=x[i]+c*a-b;b=a;a=v;
+     }
+     energy+=2*Math.max(0,a*a+b*b-c*a*b);
+   }
+   const decay=Math.log(1e6)/life,step=Math.exp(-.1*decay);
+   energy*=Math.exp(-decay*((start+.5)*.1-center));
+   for(let i=start;i<power.length;i++){
+     power[i]+=energy;
+     energy*=step;
+   }
+ }
+}
+// One stereo-linked gain per strike. Audition the same look-ahead limiter
+// used for output, so a large transient does not leave the body too quiet.
+function loudnessGain(chunks,streaming){
+ const meter=new StrikeMeter(),peaks=[];
+ const {n,first}=chunks[0];
+ const forecast=streaming&&n>BLOCK?[new Float32Array(BLOCK),new Float32Array(BLOCK)]:null;
+ for(const {left,right} of chunks){
+   meter.add(left,right,forecast);
+   let peak=0;
+   for(let i=0;i<left.length;i++)peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));
+   peaks.push(peak);
+ }
+ if(forecast)projectTail(meter.power,forecast,first,n);
+ const peak=Math.max(...peaks);
+ if(!(peak>1e-9))return 1;
+ const testL=new Float32Array(BLOCK),testR=new Float32Array(BLOCK);
+ function measure(gain){
+   let last=peaks.length-1;
+   while(last>=0&&peaks[last]*gain<=PEAK_LIMIT)last--;
+   if(last<0)return integratedLUFS(meter.power,gain*gain);
+   const m=new StrikeMeter(),guard=new PeakGuard(SR);
+   for(let i=0;i<=last;i++){
+     const {left,right}=chunks[i];
+     const l=testL.subarray(0,left.length),r=testR.subarray(0,right.length);
+     guard.process(left,right,l,r,gain);
+     m.add(l,r);
+   }
+   for(let i=m.power.length;i<meter.power.length;i++)m.power.push(meter.power[i]*gain*gain);
+   return integratedLUFS(m.power);
+ }
+ // Start at the measured loudness and iterate in dB. Bound the trim on
+ // pathological impulses instead of driving the limiter indefinitely.
+ const initial=integratedLUFS(meter.power);
+ let gain=Math.min(8*PEAK_LIMIT/peak,10**((TARGET_LUFS-initial)/20)),best=1,error=Infinity;
+ for(let i=0;i<8;i++){
+   const value=measure(gain);
+   if(!Number.isFinite(value))break;
+   const diff=TARGET_LUFS-value;
+   if(Math.abs(diff)<error){best=gain;error=Math.abs(diff)}
+   if(error<.035)break;
+   gain=Math.min(PEAK_LIMIT*8/peak,gain*10**(diff/20));
+   if(gain===best)break;
+ }
+ return best;
+}
+
+function stereoBlock(space,input,base,len){
+ const left=new Float32Array(len),right=new Float32Array(len);
+ for(let i=0;i<len;i+=128)space.process(input,left,right,(base+i)/SR,i,Math.min(128,len-i));
+ return {left,right};
+}
+function* sourceBlocks(p,live=false,body=null,bellOnly=false){
  p=forStrike(p);
  const {b,c,before,events,world}=strikeSolution(p,body),n=Math.ceil(duration(b,c)*SR);
  const {bell,timber}=motionCurves(b,c,n/SR);
  const origin=(!bellOnly&&events.length)?{x:before.hitRadius+(c.snap?before.wood.span*.5:0),y:events[0].height,ground:0}:null;
  const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,micHeight:p.micHeight,courtWidth:p.courtWidth,early:p.early,origin};
- const space=live?null:new SoundField(SR,scene),guard=live?null:new PeakGuard(SR);
+ const space=live?null:new SoundField(SR,scene);
  const images=[],groundDelta=new Float32Array(BLOCK);
  const wallModes=[[],[]],sides=[new Float32Array(BLOCK),new Float32Array(BLOCK)];
  const parts=[],dry=new Float32Array(BLOCK),reflections=[],offAxis=new Float32Array(BLOCK);
@@ -3917,19 +4053,56 @@ function* render(p,live=false,body=null,bellOnly=false){
    const block={base,n,first,last:base+len===n};
    if(live)yield {...block,left:dry.slice(0,len),offAxis:offAxis.slice(0,len),groundDelta:groundDelta.slice(0,len),sides:sides.map(s=>s.slice(0,len)),fx};
    else{
-     const left=new Float32Array(len),right=new Float32Array(len);
      const input=fx?[dry,offAxis,groundDelta,...sides,...fx]:[dry,offAxis,groundDelta,...sides];
-     for(let i=0;i<len;i+=128)space.process(input,left,right,(base+i)/SR,i,Math.min(128,len-i));
-     guard.process(left,right,left,right);
-     yield {...block,left,right};
+     yield {...block,...stereoBlock(space,input,base,len)};
    }
  }
 }
 
 
+// Streaming measures the room once at the initial listening position.
+// Subsequent blocks retain the trim, even when the listener moves.
+function* render(p,live=false,body=null,bellOnly=false){
+ const source=sourceBlocks(p,live,body,bellOnly);
+ const guard=live?null:new PeakGuard(SR);
+ let gain;
+ for(const block of source){
+   if(block.first){
+     let preview=block;
+     if(live){
+       const space=new SoundField(SR,block.first.scene);
+       const input=[block.left,block.offAxis,block.groundDelta,...block.sides,...(block.fx||[])];
+       preview={...block,...stereoBlock(space,input,0,block.left.length)};
+     }
+     gain=loudnessGain([preview],true);
+   }
+   if(live){
+     // The worklet applies the linked limiter once, after summation.
+     for(const x of [block.left,block.offAxis,block.groundDelta,...block.sides,...(block.fx||[])]){
+       for(let i=0;i<x.length;i++)x[i]*=gain;
+     }
+   }else{
+     const {left,right}=block;
+     guard.process(left,right,left,right,gain);
+   }
+   yield block;
+ }
+}
+
 function waveFile(p,progress,bellOnly=false){
+ // Measure the entire decay in float, then limit and quantise only once.
+ // Keep the chunks in the export worker and release them as they are written.
+ const chunks=[],guard=new PeakGuard(SR);
+ for(const block of sourceBlocks(p,false,null,bellOnly)){
+   chunks.push(block);
+   if(progress)progress(Math.floor(90*(block.base+block.left.length)/block.n));
+ }
+ const gain=loudnessGain(chunks,false);
  let buf,dv;
- for(const {left,right,n,base} of render(p,false,null,bellOnly)){
+ for(let j=0;j<chunks.length;j++){
+   const {left,right,n,base}=chunks[j];
+   chunks[j]=null;
+   guard.process(left,right,left,right,gain);
    if(!base){
      const bytes=4*n;buf=new ArrayBuffer(44+bytes);dv=new DataView(buf);
      const put=(off,str)=>{for(let i=0;i<str.length;i++)dv.setUint8(off+i,str.charCodeAt(i))};
@@ -3941,7 +4114,7 @@ function waveFile(p,progress,bellOnly=false){
       dv.setInt16(44+(i+base)*4,Math.round(left[i]*32767),true);
       dv.setInt16(46+(i+base)*4,Math.round(right[i]*32767),true);
    }
-   if(progress)progress(Math.round(100*(base+left.length)/n));
+   if(progress)progress(90+Math.round(10*(base+left.length)/n));
  }
  return buf;
 }
@@ -4247,7 +4420,7 @@ function conditionBank(p,tick){
    for(const [distance,micHeight] of sites){
      const site={...trial,distance,micHeight};
      const same=distance===trial.distance&&micHeight===trial.micHeight;
-     const dry=render(site,true,same?d:null).next().value;
+     const dry=sourceBlocks(site,true,same?d:null).next().value;
      const scene=dry.first.scene;
      const field=new SoundField(SR,scene),guard=new PeakGuard(SR);
      const n=Math.min(dry.left.length,Math.ceil(SR*(1.52+distance/343)));
@@ -7162,7 +7335,7 @@ function chunkPlayer(p,live,first,fail){
  next();
  return {free(){queued--;next()},close(){closed=true;worker?.terminate()}};
 }
-// Mobile playback uses the complete stereo WAV render (before quantisation).
+// Mobile playback buffers the full stereo stream before starting.
 // Native Web Audio handles playback, with no script on the audio thread.
 // Keep just one prepared result. The key includes wear, debris and listener.
 const preRender=!!navigator.userAgentData?.mobile||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||
