@@ -1960,21 +1960,24 @@ function diagonalize(A,n){
  }
  return Array.from({length:n},(_,i)=>({val:A[i*n+i],col:Float64Array.from({length:n},(_,j)=>V[j*n+i])})).sort((x,y)=>y.val-x.val);
 }
-function modesOf(K,M,N,order,band=26){
+// Store the symmetric band only. Row i has its diagonal at
+// i*(stride+1), so (i,j) is i*stride+j for |i-j| <= band.
+function modesOf(K,M,N,order,band){
+ const stride=2*band;
  for(let i=0;i<N;i++){
    const low=Math.max(0,i-band);
    for(let j=low;j<=i;j++){
-     let v=K[i*N+j];
-     for(let k=low;k<j;k++)v-=K[i*N+k]*K[j*N+k];
+     let v=K[i*stride+j];
+     for(let k=low;k<j;k++)v-=K[i*stride+k]*K[j*stride+k];
      if(j===i&&!(v>0))throw Error('Singular cross-section');
-     K[i*N+j]=i===j?Math.sqrt(v):v/K[j*N+j];
+     K[i*stride+j]=i===j?Math.sqrt(v):v/K[j*stride+j];
    }
  }
  function back(x){
    for(let i=N-1;i>=0;i--){
      let v=x[i],end=Math.min(N,i+band+1);
-     for(let j=i+1;j<end;j++)v-=K[j*N+i]*x[j];
-     x[i]=v/K[i*N+i];
+     for(let j=i+1;j<end;j++)v-=K[j*stride+i]*x[j];
+     x[i]=v/K[i*stride+i];
    }
    return x;
  }
@@ -1989,9 +1992,10 @@ function modesOf(K,M,N,order,band=26){
    for(let i=0;i<N;i++){
      const low=Math.max(0,i-band),end=Math.min(N,i+band+1);
      let y=0;
-     for(let j=low;j<end;j++)y+=M[i*N+j]*x[j];
-     for(let j=low;j<i;j++)y-=K[i*N+j]*v[j];
-     v[i]=y/K[i*N+i];
+     // Mass couples only like components of a node. Keep their order.
+     for(let j=low+(i-low)%3;j<end;j+=3)y+=M[i*stride+j]*x[j];
+     for(let j=low;j<i;j++)y-=K[i*stride+j]*v[j];
+     v[i]=y/K[i*stride+i];
    }
    T[k*m+k]=dot(v,a);
    for(let pass=0;pass<2;pass++)for(const q of Q){
@@ -2244,7 +2248,7 @@ function quadrature(rows,bodyOnly=false,p=null){
 // rides on the outer bronze, not on the air cavity. Integrate each
 // Fourier harmonic over the equivalent ring (mean cos² = 1/2 for n>0).
 function attachHead(mesh,K,M,m,n){
- const {N,seat,head}=mesh;
+ const {seat,head}=mesh,stride=2*seat;
  const {wire,arches,base,h}=head;
  const E=m.E*1e9,L=Math.PI*.295*h;
  const I=PI*wire**4/4,A=PI*wire**2;
@@ -2261,8 +2265,8 @@ function attachHead(mesh,K,M,m,n){
    // the change of curvature scales as (n²-1)/r² for a Fourier displacement.
    const ring=2*TAU*E*I/(.295*h)**3*sq(Math.max(0,n*n-1));
    const top=factor*((j===2?kAxial:kBend)+ring);
-   K[i*N+i]+=k;K[i*N+j]-=k;K[j*N+j]+=k+top;
-   M[i*N+i]+=factor*base;M[j*N+j]+=factor*arches;
+   K[i*stride+i]+=k;K[i*stride+j]-=k;K[j*stride+j]+=k+top;
+   M[i*stride+i]+=factor*base;M[j*stride+j]+=factor*arches;
    springs.push({i,j,k,top});
  }
  return q=>{
@@ -2270,7 +2274,7 @@ function attachHead(mesh,K,M,m,n){
    for(const {i,j,k,top} of springs){
      potential+=k*sq(q[i]-q[j])+top*sq(q[j]);
      headSpeed+=factor*sq(q[j]);
-     kinetic+=M[j*N+j]*sq(q[j])+factor*base*sq(q[i]);
+     kinetic+=M[j*stride+j]*sq(q[j])+factor*base*sq(q[i]);
    }
    return {potential,kinetic,headSpeed};
  };
@@ -2281,7 +2285,13 @@ function attachHead(mesh,K,M,m,n){
 // Solve each order before projecting the casting asymmetry.
 function assemble(mesh,m,n,shift=0){
  const E=m.E*1e9,mu=E/(2*(1+m.nu)),lambda=2*mu*m.nu/(1-2*m.nu);
- const {N,points}=mesh,K=new Float64Array(N*N),M=new Float64Array(N*N);
+ // All element spans are <=26. The hanger seat is at least 27
+ // coordinates away and sets the half-bandwidth. Reuse the workspace
+ // across angular orders, after each mode is fully projected.
+ const {N,points}=mesh,stride=2*mesh.seat;
+ const K=mesh.K??=new Float64Array(N*(stride+1));
+ const M=mesh.M??=new Float64Array(K.length);
+ K.fill(0);M.fill(0);
  const zone=new Float64Array(N*27);
  const cells=Array.from({length:27},()=>new Float64Array(9));
  for(const {shape,r,volume,stiffness,attachment} of points){
@@ -2295,7 +2305,7 @@ function assemble(mesh,m,n,shift=0){
    }
    const vol=volume*(n?PI:TAU);
    for(let i=0;i<k;i++){
-     const a=cells[i],ia=a[0],row=ia*N;
+     const a=cells[i],ia=a[0],row=ia*stride;
      for(let j=0;j<=i;j++){
        const b=cells[j],ib=b[0];
        const kij=vol*(lambda*a[1]*b[1]+mu*(2*(a[2]*b[2]+a[3]*b[3]+a[4]*b[4])+a[5]*b[5]+a[6]*b[6]+a[7]*b[7]));
@@ -2304,13 +2314,13 @@ function assemble(mesh,m,n,shift=0){
        if((ia-ib)%3===0){
          const mass=m.rho*vol*a[8]*b[8];
          M[row+ib]+=mass;
-         if(i!==j)M[ib*N+ia]+=mass;
+         if(i!==j)M[ib*stride+ia]+=mass;
        }
      }
    }
  }
  const motion=attachHead(mesh,K,M,m,n);
- if(!n)for(let i=1;i<N;i+=3)K[i*N+i]=1;
+ if(!n)for(let i=1;i<N;i+=3)K[i*stride+i]=1;
  // Under a very thin hanger the near-rigid tilt can lose positive
  // definiteness in floating point. Reassemble (Cholesky is in-place),
  // solve (K + σM)q = (ω² + σ)Mq and remove σ from the eigenvalues.
@@ -2326,7 +2336,7 @@ function assemble(mesh,m,n,shift=0){
  return modes.map(mode=>{
    const {potential,kinetic,headSpeed}=motion(mode.q);
    let energy=0;
-   for(let i=0;i<N;i++)for(let j=0;j<27&&j<=i;j++)
+   if(mesh.hasDamage)for(let i=0;i<N;i++)for(let j=0;j<27&&j<=i;j++)
      energy+=mode.q[i]*mode.q[i-j]*zone[i*27+j]*(j?2:1);
    return {...mode,q:mode.q.slice(3),affected:limit(energy/sq(TAU*mode.freq),0,1),support:limit(potential/sq(TAU*mode.freq),0,1),hanger:kinetic,headSpeed};
  });
@@ -2343,6 +2353,7 @@ const maxOrder=16;
 function solveShape(p,m,refine=1){
  const rows=section(p,refine),mesh=quadrature(rows,false,p),out=[];
  mesh.seat=3+9*(2*refine)+6;
+ mesh.hasDamage=mesh.points.some(v=>v.stiffness>0&&v.stiffness<1);
  mesh.head=headStock(p,m.rho);
  for(let n=0;n<=maxOrder;n++){
    let branch=0,local=0;
@@ -2652,7 +2663,7 @@ function pairs(p,n,damage,stock,moment=0){
  });
 }
 // Fourier integral over a radiating ring, i^n J_n(x) with i^n applied later.
-const tables=new Map();
+const tables=Array.from({length:maxOrder+1},()=>[]);
 function ringFactor(n,x){
  // Tabulate every 1/16 rad and use cubic interpolation. Avoid angular
  // aliasing at short wavelengths by increasing the quadrature order.
@@ -2661,8 +2672,13 @@ function ringFactor(n,x){
    return lead*(1-x*x/(4*(n+1)))*(n%4>=2?-1:1);
  }
  const u=x*16,i=Math.floor(u),t=u-i;
- if(!tables.has(n))tables.set(n,[]);
- const table=tables.get(n);
+ const table=tables[n]??=[];
+ if(table[i-1]===undefined||table[i]===undefined||table[i+1]===undefined||table[i+2]===undefined)
+   tabulateRing(table,i,n);
+ const a=table[i-1],b=table[i],c=table[i+1],d=table[i+2];
+ return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+}
+function tabulateRing(table,i,n){
  for(let j=i-1;j<=i+2;j++){
    if(table[j]!==undefined)continue;
    const a=j/16,N=32*Math.ceil((a*1.3+n+25)/32);
@@ -2673,8 +2689,6 @@ function ringFactor(n,x){
    }
    table[j]=value/N;
  }
- const a=table[i-1],b=table[i],c=table[i+1],d=table[i+2];
- return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
 }
 // Exterior, free-space single-layer approximation. Integrate mass-normalised
 // normal velocity over the actual surface, retaining phase cancellation.
@@ -3717,7 +3731,7 @@ function strikeSolution(p,prepared){
 function forStrike(p){
  return p.wear.snapped?{...p,wear:cleanWood()}:p;
 }
-function inspect(p){
+function inspect(p,forSpectrum=false){
  p=forStrike(p);
  const {before,b,c,events,world}=strikeSolution(p);
  const spectrum=b.list.map((q,i)=>{
@@ -3741,7 +3755,10 @@ function inspect(p){
  const {force,seconds,crush,shortening,dent,work,exceeded}=c;
  const collisions=world?.hits.filter(q=>q.kind==='pair')||[];
  const landing=world?.hits.find(q=>q.kind==='floor'&&q.t>c.seconds);
- return {before,events,collisions,landing,fragments:world?.bodies.filter(q=>q.t>0).length||0,maxStress:c.maxStress,snap:c.snap,body:b,mark:c.mark,critical:c.critical,woodAdded:c.woodAdded,woodBroken:c.woodBroken,woodWork:c.woodWork,added:c.added,fractureWork:c.fractureWork,changed:c.changed,f:b.f,decay:b.decay,split:b.split,spectrum,force,seconds,crush,shortening,dent,work,exceeded,time:duration(b,c)};
+ // The graph can render this exact solve without repeating contact,
+ // fracture and debris simulation. No changes are committed to the bell.
+ const prepared=forSpectrum?{strike:{before,b,c,events,world}}:null;
+ return {...prepared,before,events,collisions,landing,fragments:world?.bodies.filter(q=>q.t>0).length||0,maxStress:c.maxStress,snap:c.snap,body:b,mark:c.mark,critical:c.critical,woodAdded:c.woodAdded,woodBroken:c.woodBroken,woodWork:c.woodWork,added:c.added,fractureWork:c.fractureWork,changed:c.changed,f:b.f,decay:b.decay,split:b.split,spectrum,force,seconds,crush,shortening,dent,work,exceeded,time:duration(b,c)};
 }
 
 // Both AudioWorklet and WAV use these same moving paths. A facing listener
@@ -4189,7 +4206,7 @@ function stereoBlock(space,input,base,len){
 }
 function prepareSources(p,body,bellOnly){
  p=forStrike(p);
- const {b,c,before,events,world}=strikeSolution(p,body),n=Math.ceil(duration(b,c)*SR);
+ const {b,c,before,events,world}=body?.strike||strikeSolution(p,body),n=Math.ceil(duration(b,c)*SR);
  const {bell,timber}=motionCurves(b,c,n/SR);
  const origin=(!bellOnly&&events.length)?{x:before.hitRadius+(c.snap?before.wood.span*.5:0),y:events[0].height,ground:0}:null;
  const scene={curve:bell,arm:b.sourceArm,height:b.sourceHeight,distance:p.distance,micHeight:p.micHeight,courtWidth:p.courtWidth,early:p.early,origin};
@@ -4719,6 +4736,7 @@ function sectionArt(p,geo){
  </g>`;
 }
 function paintGuide(){
+ if($('bellFace').inert)return;
  const {R,top,sy,bottom,radius,cx,px,p,ty}=diagram;
  let k=guideKey,marks='';
  const cut=cross||['wall','bodyRatio','belly','waistGauge','bowGauge','lipScale','returnPct','roofRatio','shoulder','crownPct'].includes(k);
@@ -6891,7 +6909,7 @@ function fillControls(){
     el.onpointerdown=()=>{origin=current;showGuide(key)};
     el.onfocus=()=>showGuide(key);
     el.closest('.tune').addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!e.buttons)showGuide(key)});
-    el.oninput=()=>{current=withValue(origin||current,key,+el.value);update(key)};
+    el.oninput=()=>{current=withValue(origin||current,key,+el.value);update(key,true)};
     el.onblur=()=>{origin=null;if(guideKey===key)hideGuide()};
     el.onchange=el.onpointercancel=el.onpointerup=()=>{origin=null};
   });
@@ -7397,8 +7415,8 @@ function showResult(p,d){
    row('直接音が届くまで',(Math.hypot(p.distance,b.sourceHeight-p.micHeight)/.343).toFixed(1)+' ms');
  $('detailValues').textContent=`${b.s.name}・${b.m.name}　鐘の質量は約 ${b.bellMass.toFixed(1)} kg、吊り下げた鐘の揺れの周期は約 ${(TAU/Math.sqrt(b.omega2)).toFixed(2)} 秒。計算した鐘の部分音は ${d.spectrum.filter(v=>!v.wood&&!v.air).length} 成分です。`;
 }
-function schedulePreview(base){
- const immediate=spectrumView.changed(base);
+function schedulePreview(base,field){
+ const immediate=spectrumView.changed(base,field);
  clearTimeout(analysisTimer);queuedInspection=null;
  const key=keyOf(current),rev=++version;
  if(latest?.key===key){showResult(current,latest.result);warmHit();return}
@@ -7406,13 +7424,17 @@ function schedulePreview(base){
  $('freq').textContent='…';$('calcState').textContent='解析中…';$('warning').textContent='';
  $('peaks').textContent='';$('numbers').setAttribute('aria-busy','true');$('partials').replaceChildren();
  const p=current;
- // Keep the solver warm. If input outruns it, the next job is always
- // the newest setting. Never publish a superseded result.
+ // The inspector takes only the newest waiting input. Only a current
+ // solve can update the instrument or prepare a strike. During a drag
+ // Spectrum can also consume exact solves between those two settings.
  function finish(result){
    waiting=false;
    if(rev===version){
-     latest={key,result};showResult(p,result);spectrumView.model(p);warmHit();
-   }else queuedInspection?.();
+     latest={key,result};showResult(p,result);spectrumView.model(p,result,immediate);warmHit();
+   }else{
+     if(result&&field)spectrumView.model(p,result,immediate);
+     queuedInspection?.();
+   }
  }
  function local(){
    try{finish(inspect(p))}catch(e){
@@ -7421,8 +7443,14 @@ function schedulePreview(base){
      $('warning').textContent='形状の計算限界';console.error(e);
    }
  }
- function run(){
+ function run(force=false){
+   clearTimeout(analysisTimer);
    if(waiting){queuedInspection=run;return}
+   if(!force&&spectrumView.defer(immediate)){
+     // One waiting value, replaced on every input. A pause or release
+     // must start the final solve even if a renderer is still occupied.
+     queuedInspection=run;analysisTimer=setTimeout(()=>run(true),260);return;
+   }
    queuedInspection=null;
    inspector??=engineWorker();
    if(!inspector){local();return}
@@ -7432,19 +7460,22 @@ function schedulePreview(base){
      e.preventDefault();inspector.terminate();inspector=null;
      if(rev===version)local();else finish(null);
    };
-   inspector.postMessage({inspect:p});
+   inspector.postMessage({inspect:p,spectrum:!!immediate});
  }
  if(immediate&&window.Worker)run();
  else analysisTimer=setTimeout(run,95);
 }
 
-let refresh=0;
-function update(key){
+let refresh=0,detailTimer=0;
+function update(key,sliding=false){
  invalidateGauge();
  if(preRender){
    changedInputs();
    if(pendingStream){pendingStream.close();pendingStream=null}
  }
+ const dragging=sliding&&!labMode&&$('bellFace').inert;
+ clearTimeout(detailTimer);
+ if(dragging)schedulePreview(descent(current),key);
  clearFit();checkBatch();activeCase();
  $('reset').title=studyCase?'資料から再設定':templeIndex<0?'初期値に戻す':'この寺院の設定に戻す';
  $('reset').setAttribute('aria-label',$('reset').title);
@@ -7458,15 +7489,23 @@ function update(key){
  const mixChanged=templeOriginal&&ids.some(k=>Math.abs(current[k]-templeOriginal[k])>=1e-7);
  $('metalTag').textContent=mixChanged?'配合を変更中':!templeOriginal&&selected.metal==='custom'?'自由配合':'';
  for(const [k,name,lo,hi,step,unit] of fields){
-   const el=$(k); el.value=current[k];track(el);
+   const el=$(k);
+   if(!dragging||k===key||ids.includes(key)){el.value=current[k];track(el)}
    const val=valueText(k,+current[k].toFixed(3),unit);
-   $(k+'Val').textContent=val;el.setAttribute('aria-valuetext',val);
+   if(!dragging||el.getAttribute('aria-valuetext')!==val){
+     $(k+'Val').textContent=val;el.setAttribute('aria-valuetext',val);
+   }
  }
- const b=basics(current);
- $('speed').textContent=b.v.toFixed(2);$('energy').textContent=b.energy.toFixed(b.energy<1000?1:0);
- materialView(current,b);schedulePreview(b);
- if(labMode)refreshSection();
- highlights(current,b);
+ function details(){
+   const b=basics(current);
+   $('speed').textContent=b.v.toFixed(2);$('energy').textContent=b.energy.toFixed(b.energy<1000?1:0);
+   materialView(current,b);
+   if(!dragging)schedulePreview(b);
+   if(labMode)refreshSection();
+   highlights(current,b);
+ }
+ if(dragging)detailTimer=setTimeout(details,140);
+ else details();
  if(key)showGuide(key);else hideGuide();
  if(!key||key==='distance'||key==='all')listenHere(current.distance);
  if(key==='distance'&&diagram){
@@ -7505,7 +7544,7 @@ function engineWorker(handler){
      return;
    }
    if(data.scan){postMessage(measureCast(data.scan));return}
-   if(data.inspect){postMessage(inspect(data.inspect));return}
+   if(data.inspect){postMessage(inspect(data.inspect,data.spectrum));return}
    if(data.export){
      const buffer=waveFile(data.export,progress=>postMessage({progress}),data.bellOnly);
      postMessage({buffer},[buffer]);return;
@@ -7535,19 +7574,23 @@ function exportAudio(p,show,bellOnly){
 // a sum. Each path retains exactly the same Float32 accumulation order.
 function spectrumRenderer(){
  const lanes=[];
- let stream,serial,work;
+ let stream,serial,work,workNotify;
  function mix(batch){
    for(const [modes,channel] of batch)runModes(modes,channel,0);
  }
  function publish(){
    const block=stream.next().value;
    if(!block)return;
+   // Intermediate renders need only the PCM, not a second clone of
+   // the solver, motion curves and debris graph on the UI thread.
+   if(workNotify)block.first=null;
    block.serial=serial;
    postMessage(block,[block.left.buffer,block.right.buffer]);
  }
  function finish(){
    const {seed,p}=work;
    work=null;
+   if(workNotify)postMessage({mixing:true,serial});
    stream=render(p,false,null,false,seed);
    publish();
  }
@@ -7585,13 +7628,13 @@ function spectrumRenderer(){
    if(data.stop){work=stream=null;serial=0;return}
    if(!data.start){if(stream&&serial===data.serial)publish();return}
    const p=data.start;
-   serial=data.serial;stream=null;
+   serial=data.serial;stream=null;workNotify=data.notify;
    const seed=prepareSources(p,data.body,false);
    const [direct,scatter,ground,left,right]=seed.buses;
    const groups=lanes.length===4?[[direct],[scatter],[ground],[left],[right]]:
-     lanes.length===3?[[direct],[scatter],[ground],[left,right]]:
+     lanes.length===3?[[direct,scatter],[ground],[left],[right]]:
      lanes.length===2?[[direct],[scatter],[ground,left,right]]:
-     lanes.length===1?[[direct,scatter],[ground,left,right]]:[seed.buses];
+     lanes.length===1?[[direct,scatter,ground],[left,right]]:[seed.buses];
    work={seed,p,groups,remaining:groups.length,done:[]};
    for(let i=0;i<groups.length;i++){
      const buses=groups[i];
@@ -7615,8 +7658,9 @@ function parkRenderer(worker){
  idleRenderer=worker;
  rendererTimer=setTimeout(()=>{idleRenderer?.terminate();idleRenderer=null},20000);
 }
-function chunkPlayer(p,live,first,fail,accelerate=false){
- const body=latest?.key===keyOf(p)?{before:latest.result.before,body:latest.result.body}:null;
+function chunkPlayer(p,live,first,fail,accelerate=false,solved=null,onMix=null){
+ const result=solved||(latest?.key===keyOf(p)?latest.result:null);
+ const body=accelerate&&result?.strike?{strike:result.strike}:result?{before:result.before,body:result.body}:null;
  const worker=accelerate?takeRenderer():engineWorker();
  const serial=accelerate?++rendererSerial:0;
  let released=false;
@@ -7628,10 +7672,10 @@ function chunkPlayer(p,live,first,fail,accelerate=false){
  }
  let local,closed=false,done=false,queued=0;
  const next=()=>{
-  if(closed||done||queued>=(accelerate?2:3))return;
+  if(closed||done||queued>=(onMix?1:accelerate?2:3))return;
   queued++;
   if(local)setTimeout(()=>{if(!closed)try{accept(local.next().value)}catch(e){fail(e)}},0);
-  else worker.postMessage(queued===1&&!started?{start:p,live,body,serial}:{next:true,serial});
+  else worker.postMessage(queued===1&&!started?{start:p,live,body,serial,notify:!!onMix}:{next:true,serial});
  };
  let started=false;
  function accept(block){
@@ -7641,7 +7685,10 @@ function chunkPlayer(p,live,first,fail,accelerate=false){
    try{first(block);next()}catch(e){fail(e)}
  }
  if(worker){
-   worker.onmessage=({data})=>{if(!accelerate||data.serial===serial)accept(data)};
+   worker.onmessage=({data})=>{
+     if(accelerate&&data.serial!==serial)return;
+     if(data.mixing)onMix?.();else accept(data);
+   };
    worker.onerror=e=>{
     e.preventDefault();release(true);
     if(started){fail(e);return}
@@ -9208,6 +9255,11 @@ const spectrumView=(()=>{
    const scale=1/(sum*sum);
    let frame=0,offset=0;
    return block=>{
+     // A new strike can reuse the FFT tables, but never the overlap
+     // samples from the preceding strike.
+     if(!block.base&&offset){
+       offset=frame=0;left.fill(0,0,N);right.fill(0,0,N);
+     }
      if(block.base!==offset)throw Error("PCM order");
      const {n,base,last}=block,len=block.left.length;
      left.set(block.left,N);right.set(block.right,N);
@@ -9248,7 +9300,7 @@ const spectrumView=(()=>{
        // Publish completed windows during a block, without waiting for
        // all four seconds or dispatching a message for every FFT bin.
        const next=frame+1,done=next===end;
-       if(done||performance.now()-stamp>=16){
+       if(done||((!block.batch||sent===start)&&performance.now()-stamp>=16)){
          const packet=part.subarray((sent-start)*stride,(next-start)*stride);
          const data=sent===start&&done?packet:packet.slice();
          emit({part:data,start:sent,ticks,done,last:done&&last});
@@ -9581,20 +9633,50 @@ const spectrumView=(()=>{
  };
  track.onlostpointercapture=()=>{scrub=null};
 
- function closeStream(){
+ // A single gesture can have one solve, one stereo render and one
+ // completed solve ready for the renderer. Never replay an input backlog.
+ let edit=null,rendering=null,nextRender=null;
+ function moving(group){
+   return group&&group===edit&&performance.now()-group.time<(group.held?900:180);
+ }
+ function defer(group){
+   return moving(group)&&rendering?.group===group&&(rendering.busy||nextRender);
+ }
+ function closeStream(reuseFFT=false){
+   revision++;rendering=null;
    clearTimeout(timer);source?.close();source=null;
-   worker?.terminate();worker=null;
+   if(reuseFFT&&worker)worker.onmessage=worker.onerror=null;
+   else{worker?.terminate();worker=null}
  }
  function cancel(){
+   edit=nextRender=null;requested='';
+   closeStream();retain();
+ }
+ function advance(complete=false){
+   const next=nextRender;
+   // Reuse a worker only on a completed FFT block within one drag.
+   nextRender=null;closeStream(complete&&moving(next?.group));retain();
+   if(next)model(next.p,next.result,next.group);
+   if(!rendering)queuedInspection?.();
+ }
+ function endEdit(){
+   if(!edit)return;
+   edit=null;
+   if(rendering&&rendering.key!==requested)advance();
+   queuedInspection?.(true);
+ }
+ window.addEventListener('pointerup',endEdit,true);
+ window.addEventListener('pointercancel',endEdit,true);
+ window.addEventListener('blur',endEdit);
+ function retain(){
    // An exact prefix can be shown immediately on a return gesture.
    // Save it before filling the unmeasured part with the previous strike.
-   if(requested&&incoming?.through){
+   if(incoming?.through){
      const count=Math.min(128,incoming.through);
-     prefixes.delete(requested);
-     prefixes.set(requested,{ticks:durationTicks,frames:incoming.data.slice(0,count*stride)});
+     prefixes.delete(incoming.key);
+     prefixes.set(incoming.key,{ticks:durationTicks,frames:incoming.data.slice(0,count*stride)});
      if(prefixes.size>8)prefixes.delete(prefixes.keys().next().value);
    }
-   revision++;requested='';closeStream();
    if(!incoming)return;
    // An interrupted pass is a display background only. Never cache it
    // under the new settings or write into a previously cached array.
@@ -9602,7 +9684,7 @@ const spectrumView=(()=>{
    data.fill(-140,offset);
    if(rows&&offset<rows.length)data.set(rows.subarray(offset,data.length),offset);
    rows=data;incoming=null;shown='';
-   if(grid)grid.through=durationTicks*2+1;
+   grid=null;
  }
  function report(text,busy=false,progress=false){
    if(side.getAttribute('aria-busy')!==String(busy))side.setAttribute('aria-busy',String(busy));
@@ -9622,15 +9704,22 @@ const spectrumView=(()=>{
    report(reason);syncRange();paint();
  }
  function failed(p){
-   if(active&&keyOf(forStrike(p))===requested)empty('この設定では解析できません');
+   if(!active)return;
+   const key=keyOf(forStrike(p));
+   if(key===requested)empty('この設定では解析できません');
+   else if(key===rendering?.key)advance();
  }
- function changed(base){
+ function changed(base,field){
    if(!active)return false;
    const p=forStrike(current),key=keyOf(p);
-   if(key===requested)return true;
-   cancel();clearCursor();
+   if(key===requested)return edit||true;
+   const group=field?(edit?.field===field&&moving(edit)?edit:{field}):null;
+   if(group){group.time=performance.now();group.held=$(field).matches(':active')}
+   const cached=recent.get(key),saved=prefixes.get(key);
+   const keep=group&&rendering?.group===group&&!rendering.visible&&!saved&&!cached&&key!==shown;
+   if(!keep)cancel();
+   clearCursor();
    if(key===shown&&rows){report('');follow();return false}
-   const cached=recent.get(key);
    if(cached){
      shown=key;rows=cached.rows;grid=null;
      report('');rangeEnd(cached.ticks);remember(key);return false;
@@ -9638,34 +9727,50 @@ const spectrumView=(()=>{
    if(!(base||descent(p)).v){
      empty('振り幅が足りず、鐘に届きません');return false;
    }
-   requested=key;
-   const saved=prefixes.get(key);
+   requested=key;edit=group;
    if(saved){
-     beginPass(saved.ticks);
+     beginPass(saved.ticks,key);
      incoming.data.set(saved.frames);incoming.through=saved.frames.length/stride;
    }
    report(rows||saved?'解析中':'一打を解析中…',true,!!(rows||saved));
-   if(latest?.key===key)model(p);
-   return true;
+   if(latest?.key===key)model(p,latest.result,group);
+   return group||true;
  }
- function beginPass(ticks){
-   incoming={data:new Float32Array((ticks*2+1)*stride),through:0};
+ function beginPass(ticks,key){
+   incoming={key,data:new Float32Array((ticks*2+1)*stride),through:0};
    shown='';grid=null;
    rangeEnd(ticks);
  }
- function model(params){
+ function model(params,result,group){
    const p=forStrike(params),key=keyOf(p);
-   if(!active||key!==requested||worker||source)return;
+   if(!active||!requested||rendering?.key===key)return;
+   if(group===true)group=null;
+   if(key!==requested&&!moving(group))return;
+   if(rendering){
+     if(moving(group)&&rendering.group===group&&!rendering.visible){
+       nextRender={p,result,group};return;
+     }
+     nextRender=null;closeStream();retain();
+   }
+   rendering={key,group,busy:!!group&&key!==requested};
    const token=revision;
+   function mixing(){
+     if(token!==revision||!rendering.busy)return;
+     // The oscillator lanes are free. Overlap the next physics solve
+     // with stereo propagation and loudness metering, not the whole bank.
+     rendering.busy=false;
+     queuedInspection?.();
+   }
    // Share the existing strike preparation on mobile. On desktop the
    // streaming renderer can synthesize the next block during the FFT.
-   if(preRender&&!preparedHit&&!preparing&&!pending&&!swing&&!voices.length&&
+   if(key===requested&&preRender&&!preparedHit&&!preparing&&!pending&&!swing&&!voices.length&&
       !reference&&!previewVoice&&!document.hidden&&window.Worker&&window.AudioBuffer){
      prepareHit(p,()=>{},()=>{},true);
    }
    function receive({part,start,ticks,done,last}){
      if(token!==revision)return;
-     if(!start&&!incoming)beginPass(ticks);
+     if(key!==requested&&!moving(group)){advance();return}
+     if(!start&&!incoming)beginPass(ticks,key);
      if(!incoming||ticks!==durationTicks||start>incoming.through){failed(p);return}
      // Replaying a known prefix for the renderer's state must not
      // rewind either the visible boundary or the progress indicator.
@@ -9673,6 +9778,13 @@ const spectrumView=(()=>{
      if(end>incoming.through){
        incoming.data.set(part.subarray((incoming.through-start)*stride),incoming.through*stride);
        incoming.through=end;
+     }
+     // Keep producing the measured prefix until it reaches the
+     // selected time interval. Never discard a block halfway through
+     // just because another input arrived while its FFT was running.
+     if(done&&(end>2*lo||last))rendering.visible=true;
+     if(key!==requested&&rendering.visible){
+       advance(true);paint();return;
      }
      if(last){
        closeStream();
@@ -9682,9 +9794,9 @@ const spectrumView=(()=>{
        paint();return;
      }
      const percent=Math.floor(100*incoming.through/(ticks*2+1));
-     report('解析中 '+percent+'%',true,true);
+     if(key===requested)report('解析中 '+percent+'%',true,true);
      // Several FFT packets may belong to just one visible ridge.
-     if(!grid||incoming.through>=grid.next)paint();
+     if(key===requested&&(!grid||incoming.through>=grid.next))paint();
      if(done){
        if(source)source.free();
        else read();
@@ -9694,9 +9806,11 @@ const spectrumView=(()=>{
    let base=0,local=null;
    function send(block){
      if(token!==revision)return;
+     if(key!==requested&&!moving(group)){advance();return}
+     mixing();
      if(block.base<base){source.free();return}
      const {n,last,left,right}=block;
-     const message={base,n,last,left,right};
+     const message={base,n,last,left,right,batch:key!==requested};
      base+=left.length;
      try{
        if(worker)worker.postMessage(message,[left.buffer,right.buffer]);
@@ -9709,7 +9823,7 @@ const spectrumView=(()=>{
      const pending=preparing?.key===key?preparing:null;
      if(!done&&!pending){
        // Warm-up can be interrupted by Stop. Resume at the first missing block.
-       source=chunkPlayer(p,false,send,()=>{if(token===revision)failed(p)},true);
+       source=chunkPlayer(p,false,send,()=>{if(token===revision)failed(p)},true,result,group&&key!==requested?mixing:null);
        return;
      }
      const buffer=(done||pending).buffer;
@@ -9720,14 +9834,15 @@ const spectrumView=(()=>{
      const copy=i=>buffer.getChannelData(i).slice(base,end);
      send({base,n,last:end===n,left:copy(0),right:copy(1)});
    }
-   worker=engineWorker(spectrumAnalyzer.toString()+
+   worker??=engineWorker(spectrumAnalyzer.toString()+
      '\nconst processBlock=spectrumAnalyzer(m=>postMessage(m,[m.part.buffer]));self.onmessage=e=>processBlock(e.data);');
    if(worker){
      worker.onmessage=e=>receive(e.data);
      worker.onerror=e=>{
        e.preventDefault();
        if(token!==revision)return;
-       closeStream();base=0;local=spectrumAnalyzer(receive);read();
+       source?.close();source=null;worker.terminate();worker=null;
+       base=0;local=spectrumAnalyzer(receive);read();
      };
    }else local=spectrumAnalyzer(receive);
    read();
@@ -9739,7 +9854,7 @@ const spectrumView=(()=>{
  function follow(){
    if(!active||clock)return;
    const voice=voices.at(-1);
-   if(!voice||voice.dead||voice.spectrumKey!==(incoming?requested:shown)||!trace){
+   if(!voice||voice.dead||voice.spectrumKey!==(incoming?.key||shown)||!trace){
      clearCursor();return;
    }
    const seconds=ctx.currentTime-voice.start;
@@ -9800,7 +9915,7 @@ const spectrumView=(()=>{
  open.onclick=()=>flip(true);
  close.onclick=()=>flip(false);
  new ResizeObserver(paint).observe(canvas);
- return {changed,follow,model,failed};
+ return {changed,follow,model,failed,defer};
 })();
 
 

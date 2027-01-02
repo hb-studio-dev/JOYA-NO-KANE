@@ -861,21 +861,24 @@ function diagonalize(A,n){
  }
  return Array.from({length:n},(_,i)=>({val:A[i*n+i],col:Float64Array.from({length:n},(_,j)=>V[j*n+i])})).sort((x,y)=>y.val-x.val);
 }
-function modesOf(K,M,N,order,band=26){
+// Store the symmetric band only. Row i has its diagonal at
+// i*(stride+1), so (i,j) is i*stride+j for |i-j| <= band.
+function modesOf(K,M,N,order,band){
+ const stride=2*band;
  for(let i=0;i<N;i++){
    const low=Math.max(0,i-band);
    for(let j=low;j<=i;j++){
-     let v=K[i*N+j];
-     for(let k=low;k<j;k++)v-=K[i*N+k]*K[j*N+k];
+     let v=K[i*stride+j];
+     for(let k=low;k<j;k++)v-=K[i*stride+k]*K[j*stride+k];
      if(j===i&&!(v>0))throw Error('Singular cross-section');
-     K[i*N+j]=i===j?Math.sqrt(v):v/K[j*N+j];
+     K[i*stride+j]=i===j?Math.sqrt(v):v/K[j*stride+j];
    }
  }
  function back(x){
    for(let i=N-1;i>=0;i--){
      let v=x[i],end=Math.min(N,i+band+1);
-     for(let j=i+1;j<end;j++)v-=K[j*N+i]*x[j];
-     x[i]=v/K[i*N+i];
+     for(let j=i+1;j<end;j++)v-=K[j*stride+i]*x[j];
+     x[i]=v/K[i*stride+i];
    }
    return x;
  }
@@ -890,9 +893,10 @@ function modesOf(K,M,N,order,band=26){
    for(let i=0;i<N;i++){
      const low=Math.max(0,i-band),end=Math.min(N,i+band+1);
      let y=0;
-     for(let j=low;j<end;j++)y+=M[i*N+j]*x[j];
-     for(let j=low;j<i;j++)y-=K[i*N+j]*v[j];
-     v[i]=y/K[i*N+i];
+     // Mass couples only like components of a node. Keep their order.
+     for(let j=low+(i-low)%3;j<end;j+=3)y+=M[i*stride+j]*x[j];
+     for(let j=low;j<i;j++)y-=K[i*stride+j]*v[j];
+     v[i]=y/K[i*stride+i];
    }
    T[k*m+k]=dot(v,a);
    for(let pass=0;pass<2;pass++)for(const q of Q){
@@ -1145,7 +1149,7 @@ function quadrature(rows,bodyOnly=false,p=null){
 // rides on the outer bronze, not on the air cavity. Integrate each
 // Fourier harmonic over the equivalent ring (mean cos² = 1/2 for n>0).
 function attachHead(mesh,K,M,m,n){
- const {N,seat,head}=mesh;
+ const {seat,head}=mesh,stride=2*seat;
  const {wire,arches,base,h}=head;
  const E=m.E*1e9,L=Math.PI*.295*h;
  const I=PI*wire**4/4,A=PI*wire**2;
@@ -1162,8 +1166,8 @@ function attachHead(mesh,K,M,m,n){
    // the change of curvature scales as (n²-1)/r² for a Fourier displacement.
    const ring=2*TAU*E*I/(.295*h)**3*sq(Math.max(0,n*n-1));
    const top=factor*((j===2?kAxial:kBend)+ring);
-   K[i*N+i]+=k;K[i*N+j]-=k;K[j*N+j]+=k+top;
-   M[i*N+i]+=factor*base;M[j*N+j]+=factor*arches;
+   K[i*stride+i]+=k;K[i*stride+j]-=k;K[j*stride+j]+=k+top;
+   M[i*stride+i]+=factor*base;M[j*stride+j]+=factor*arches;
    springs.push({i,j,k,top});
  }
  return q=>{
@@ -1171,7 +1175,7 @@ function attachHead(mesh,K,M,m,n){
    for(const {i,j,k,top} of springs){
      potential+=k*sq(q[i]-q[j])+top*sq(q[j]);
      headSpeed+=factor*sq(q[j]);
-     kinetic+=M[j*N+j]*sq(q[j])+factor*base*sq(q[i]);
+     kinetic+=M[j*stride+j]*sq(q[j])+factor*base*sq(q[i]);
    }
    return {potential,kinetic,headSpeed};
  };
@@ -1182,7 +1186,13 @@ function attachHead(mesh,K,M,m,n){
 // Solve each order before projecting the casting asymmetry.
 function assemble(mesh,m,n,shift=0){
  const E=m.E*1e9,mu=E/(2*(1+m.nu)),lambda=2*mu*m.nu/(1-2*m.nu);
- const {N,points}=mesh,K=new Float64Array(N*N),M=new Float64Array(N*N);
+ // All element spans are <=26. The hanger seat is at least 27
+ // coordinates away and sets the half-bandwidth. Reuse the workspace
+ // across angular orders, after each mode is fully projected.
+ const {N,points}=mesh,stride=2*mesh.seat;
+ const K=mesh.K??=new Float64Array(N*(stride+1));
+ const M=mesh.M??=new Float64Array(K.length);
+ K.fill(0);M.fill(0);
  const zone=new Float64Array(N*27);
  const cells=Array.from({length:27},()=>new Float64Array(9));
  for(const {shape,r,volume,stiffness,attachment} of points){
@@ -1196,7 +1206,7 @@ function assemble(mesh,m,n,shift=0){
    }
    const vol=volume*(n?PI:TAU);
    for(let i=0;i<k;i++){
-     const a=cells[i],ia=a[0],row=ia*N;
+     const a=cells[i],ia=a[0],row=ia*stride;
      for(let j=0;j<=i;j++){
        const b=cells[j],ib=b[0];
        const kij=vol*(lambda*a[1]*b[1]+mu*(2*(a[2]*b[2]+a[3]*b[3]+a[4]*b[4])+a[5]*b[5]+a[6]*b[6]+a[7]*b[7]));
@@ -1205,13 +1215,13 @@ function assemble(mesh,m,n,shift=0){
        if((ia-ib)%3===0){
          const mass=m.rho*vol*a[8]*b[8];
          M[row+ib]+=mass;
-         if(i!==j)M[ib*N+ia]+=mass;
+         if(i!==j)M[ib*stride+ia]+=mass;
        }
      }
    }
  }
  const motion=attachHead(mesh,K,M,m,n);
- if(!n)for(let i=1;i<N;i+=3)K[i*N+i]=1;
+ if(!n)for(let i=1;i<N;i+=3)K[i*stride+i]=1;
  // Under a very thin hanger the near-rigid tilt can lose positive
  // definiteness in floating point. Reassemble (Cholesky is in-place),
  // solve (K + σM)q = (ω² + σ)Mq and remove σ from the eigenvalues.
@@ -1227,7 +1237,7 @@ function assemble(mesh,m,n,shift=0){
  return modes.map(mode=>{
    const {potential,kinetic,headSpeed}=motion(mode.q);
    let energy=0;
-   for(let i=0;i<N;i++)for(let j=0;j<27&&j<=i;j++)
+   if(mesh.hasDamage)for(let i=0;i<N;i++)for(let j=0;j<27&&j<=i;j++)
      energy+=mode.q[i]*mode.q[i-j]*zone[i*27+j]*(j?2:1);
    return {...mode,q:mode.q.slice(3),affected:limit(energy/sq(TAU*mode.freq),0,1),support:limit(potential/sq(TAU*mode.freq),0,1),hanger:kinetic,headSpeed};
  });
@@ -1244,6 +1254,7 @@ const maxOrder=16;
 function solveShape(p,m,refine=1){
  const rows=section(p,refine),mesh=quadrature(rows,false,p),out=[];
  mesh.seat=3+9*(2*refine)+6;
+ mesh.hasDamage=mesh.points.some(v=>v.stiffness>0&&v.stiffness<1);
  mesh.head=headStock(p,m.rho);
  for(let n=0;n<=maxOrder;n++){
    let branch=0,local=0;
@@ -1553,7 +1564,7 @@ function pairs(p,n,damage,stock,moment=0){
  });
 }
 // Fourier integral over a radiating ring, i^n J_n(x) with i^n applied later.
-const tables=new Map();
+const tables=Array.from({length:maxOrder+1},()=>[]);
 function ringFactor(n,x){
  // Tabulate every 1/16 rad and use cubic interpolation. Avoid angular
  // aliasing at short wavelengths by increasing the quadrature order.
@@ -1562,8 +1573,13 @@ function ringFactor(n,x){
    return lead*(1-x*x/(4*(n+1)))*(n%4>=2?-1:1);
  }
  const u=x*16,i=Math.floor(u),t=u-i;
- if(!tables.has(n))tables.set(n,[]);
- const table=tables.get(n);
+ const table=tables[n]??=[];
+ if(table[i-1]===undefined||table[i]===undefined||table[i+1]===undefined||table[i+2]===undefined)
+   tabulateRing(table,i,n);
+ const a=table[i-1],b=table[i],c=table[i+1],d=table[i+2];
+ return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+}
+function tabulateRing(table,i,n){
  for(let j=i-1;j<=i+2;j++){
    if(table[j]!==undefined)continue;
    const a=j/16,N=32*Math.ceil((a*1.3+n+25)/32);
@@ -1574,8 +1590,6 @@ function ringFactor(n,x){
    }
    table[j]=value/N;
  }
- const a=table[i-1],b=table[i],c=table[i+1],d=table[i+2];
- return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
 }
 // Exterior, free-space single-layer approximation. Integrate mass-normalised
 // normal velocity over the actual surface, retaining phase cancellation.
@@ -2618,7 +2632,7 @@ function strikeSolution(p,prepared){
 function forStrike(p){
  return p.wear.snapped?{...p,wear:cleanWood()}:p;
 }
-function inspect(p){
+function inspect(p,forSpectrum=false){
  p=forStrike(p);
  const {before,b,c,events,world}=strikeSolution(p);
  const spectrum=b.list.map((q,i)=>{
@@ -2642,7 +2656,10 @@ function inspect(p){
  const {force,seconds,crush,shortening,dent,work,exceeded}=c;
  const collisions=world?.hits.filter(q=>q.kind==='pair')||[];
  const landing=world?.hits.find(q=>q.kind==='floor'&&q.t>c.seconds);
- return {before,events,collisions,landing,fragments:world?.bodies.filter(q=>q.t>0).length||0,maxStress:c.maxStress,snap:c.snap,body:b,mark:c.mark,critical:c.critical,woodAdded:c.woodAdded,woodBroken:c.woodBroken,woodWork:c.woodWork,added:c.added,fractureWork:c.fractureWork,changed:c.changed,f:b.f,decay:b.decay,split:b.split,spectrum,force,seconds,crush,shortening,dent,work,exceeded,time:duration(b,c)};
+ // The graph can render this exact solve without repeating contact,
+ // fracture and debris simulation. No changes are committed to the bell.
+ const prepared=forSpectrum?{strike:{before,b,c,events,world}}:null;
+ return {...prepared,before,events,collisions,landing,fragments:world?.bodies.filter(q=>q.t>0).length||0,maxStress:c.maxStress,snap:c.snap,body:b,mark:c.mark,critical:c.critical,woodAdded:c.woodAdded,woodBroken:c.woodBroken,woodWork:c.woodWork,added:c.added,fractureWork:c.fractureWork,changed:c.changed,f:b.f,decay:b.decay,split:b.split,spectrum,force,seconds,crush,shortening,dent,work,exceeded,time:duration(b,c)};
 }
 
 // Both AudioWorklet and WAV use these same moving paths. A facing listener
